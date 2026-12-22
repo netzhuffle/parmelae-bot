@@ -106,18 +106,7 @@ export const pokemonCardAddTool = tool(
       return NO_CARDS_IN_DB_MESSAGE(operation);
     }
 
-    function eligibleForOperation(candidate: (typeof cards)[number]) {
-      const status = candidate.ownership.find((owner) => owner.userId === userId)?.status;
-      switch (operation) {
-        case 'add':
-          return status !== OwnershipStatus.OWNED;
-        case 'remove':
-          return status !== undefined;
-        default:
-          return true;
-      }
-    }
-    const filteredCards = cards.filter(eligibleForOperation);
+    const filteredCards = service.filterCardsForOperation(cards, userId, operation);
     if (filteredCards.length === 0) {
       const displayName = await service.getDisplayName(userId);
       const cardDetails = await service.formatCardsAsCsv(cards, userId);

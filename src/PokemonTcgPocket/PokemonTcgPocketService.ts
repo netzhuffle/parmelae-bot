@@ -951,6 +951,24 @@ export class PokemonTcgPocketService {
     return cardDetails;
   }
 
+  filterCardsForOperation(
+    cards: PokemonCardWithRelations[],
+    userId: bigint,
+    operation: PokemonCardOperation,
+  ): PokemonCardWithRelations[] {
+    return cards.filter((candidate) => {
+      const status = candidate.ownership.find((owner) => owner.userId === userId)?.status;
+      switch (operation) {
+        case 'add':
+          return status !== OwnershipStatus.OWNED;
+        case 'remove':
+          return status !== undefined;
+        default:
+          return true;
+      }
+    });
+  }
+
   async processCards(
     cards: PokemonCardWithRelations[],
     userId: bigint,
