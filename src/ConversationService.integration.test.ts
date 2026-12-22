@@ -2,6 +2,7 @@ import { describe, beforeEach, it, afterEach, expect } from 'bun:test';
 
 import { AIMessage, HumanMessage, ToolMessage } from '@langchain/core/messages';
 
+import { ToolCallAnnouncementNodeFactory } from './AgentStateGraph/ToolCallAnnouncementNodeFactory.js';
 import { BotIdentityContext } from './BotIdentityContext.js';
 import { ConversationService } from './ConversationService.js';
 import { MessageRepositoryFake } from './Fakes/MessageRepositoryFake.js';
@@ -32,6 +33,37 @@ describe('ConversationService Integration', () => {
   });
 
   describe('getConversation with tool call messages', () => {
+    it('restores assistant prose after announcing multiline tool arguments', async () => {
+      const content = 'Okay.\n[intermediate-answer]';
+      const toolCalls = [
+        { id: '1', name: 'intermediate-answer', args: { input: 'Working' } },
+        { id: '2', name: 'schedule-message', args: { input: '60,hello\nworld' } },
+      ];
+      const announce = new ToolCallAnnouncementNodeFactory().create(async (text) => {
+        return messageRepository.addMessage({
+          id: 1,
+          text,
+          toolCalls,
+          from: {
+            id: BigInt(789),
+            isBot: true,
+            firstName: 'Bot',
+            lastName: null,
+            username: 'testbot',
+            languageCode: null,
+          },
+        }).id;
+      });
+      await announce({
+        messages: [new AIMessage({ content, tool_calls: toolCalls })],
+        toolExecution: {},
+        toolCallMessageIds: [],
+      });
+
+      const conversation = await conversationService.getConversation(1, 1, botContext);
+      expect(conversation.messages[0]).toMatchObject({ content, tool_calls: toolCalls });
+    });
+
     it('should include tool call messages in chronological order in the conversation flow', async () => {
       const chatId = BigInt(100);
       const botUserId = BigInt(999);
