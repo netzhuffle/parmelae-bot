@@ -4,16 +4,12 @@ import { ErrorService } from '../ErrorService.js';
 import { ScheduledMessageRepository } from '../Repositories/ScheduledMessageRepository.js';
 import { ScheduledMessageService } from '../ScheduledMessageService.js';
 
-/** RegExp to check for numeric string. */
 const NUMERIC_REGEXP = /^\d+$/;
 
-/** Number of milliseconds in a second. */
 const MILLISECONDS_IN_SECOND = 1000;
 
-/** Tool name constant for ScheduleMessageTool */
 export const SCHEDULE_MESSAGE_TOOL_NAME = 'schedule-message';
 
-/** Tool to schedule a message for later. */
 export class ScheduleMessageTool extends Tool {
   name = SCHEDULE_MESSAGE_TOOL_NAME;
 

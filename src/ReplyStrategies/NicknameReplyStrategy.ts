@@ -4,7 +4,6 @@ import { ReplyStrategy } from '../ReplyStrategy.js';
 import { TelegramMessage } from '../Repositories/Types.js';
 import { TelegramService } from '../TelegramService.js';
 
-/** Adjectives: First word of nickname. */
 const ADJECTIVES = [
   'Gummy',
   'Pink',
@@ -38,7 +37,6 @@ const ADJECTIVES = [
   'Swooping',
 ];
 
-/** Nouns: Second word of nickname. */
 const NOUNS = [
   'Worm',
   'Bear',

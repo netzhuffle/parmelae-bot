@@ -7,7 +7,6 @@ import type { BotConfig, BotConfiguration } from './ConfigInterfaces.js';
 import { GptModel, GptModels } from './GptModelsProvider.js';
 import { Identity } from './MessageGenerators/Identities/Identity.js';
 
-/** The configuration options, taken from .env */
 @injectable()
 export class Config implements BotConfig {
   /** Which GPT language model to use for LangChain agent and tools. Defaults to the cheap model. */
@@ -22,16 +21,12 @@ export class Config implements BotConfig {
   /** All configured bots (includes primary bot as first element). */
   public readonly bots: readonly BotConfiguration[];
 
-  /** The OpenAI API auth key. */
   public readonly openAiKey: string;
 
-  /** The Helicone API auth key. */
   public readonly heliconeApiKey: string;
 
-  /** The Sentry DSN (optional). */
   public readonly sentryDsn: string | null;
 
-  /** The SerpAPI API key. */
   public readonly serpApiApiKey: string;
 
   /**
@@ -42,7 +37,6 @@ export class Config implements BotConfig {
   public readonly chatAllowlist: readonly bigint[];
 
   constructor() {
-    // Parse bot configurations
     const bots = this.parseBotConfigurations();
     assert(bots.length > 0, 'At least one bot must be configured');
     this.bots = bots;
@@ -70,19 +64,10 @@ export class Config implements BotConfig {
     });
   }
 
-  /**
-   * Parses bot configurations from environment variables.
-   * Primary bot uses USERNAME, TELEGRAM_TOKEN, DEFAULT_IDENTITY.
-   * Additional bots use USERNAME_2-9, TELEGRAM_TOKEN_2-9, DEFAULT_IDENTITY_2-9.
-   *
-   * @returns Array of bot configurations, with primary bot first
-   * @throws {Error} If partial bot configurations are found or duplicate usernames exist
-   */
   private parseBotConfigurations(): BotConfiguration[] {
     const bots: BotConfiguration[] = [];
     const seenUsernames = new Set<string>();
 
-    // Parse primary bot (bot 1)
     const primaryUsername = Bun.env.USERNAME;
     const primaryToken = Bun.env.TELEGRAM_TOKEN;
     const primaryIdentity = Bun.env.DEFAULT_IDENTITY ?? null;
@@ -100,7 +85,6 @@ export class Config implements BotConfig {
       assert(false, 'Primary bot requires both USERNAME and TELEGRAM_TOKEN to be set');
     }
 
-    // Parse additional bots (2-9)
     for (let i = 2; i <= 9; i++) {
       const username = Bun.env[`USERNAME_${i}`];
       const token = Bun.env[`TELEGRAM_TOKEN_${i}`];

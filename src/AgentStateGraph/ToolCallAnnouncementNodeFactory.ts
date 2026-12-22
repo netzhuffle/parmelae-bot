@@ -75,7 +75,6 @@ export class ToolCallAnnouncementNodeFactory {
       if (lines.length > 0) {
         const messageId = await announceToolCall(lines.join('\n'));
 
-        // Store context for later persistence (only if a message was actually stored)
         if (messageId !== null && toolCalls.length > 0) {
           return {
             toolExecution: {

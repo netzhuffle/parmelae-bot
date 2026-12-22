@@ -7,7 +7,6 @@ import { MessageRepository } from '../Repositories/MessageRepository.js';
 import { TelegramMessage } from '../Repositories/Types.js';
 import { TelegramService } from '../TelegramService.js';
 
-/** How likely the bot randomly replies to a message. 1 = 100%. */
 const RANDOM_REPLY_PROBABILITY = 0.02;
 
 /** Picks a message by random chance to reply with the reply generator. */
@@ -38,7 +37,6 @@ export class RandomizedGeneratedReplyStrategy extends AllowlistedReplyStrategy {
     const response = await this.replyGenerator.generate(message, announceToolCall, streamSession);
     const replyMessageId = await streamSession.sendFinalText(response.text);
 
-    // Link the final response message to its tool call messages
     await this.messageRepository.updateToolCallMessages(
       replyMessageId,
       response.toolCallMessageIds,

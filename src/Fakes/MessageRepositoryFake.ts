@@ -6,9 +6,6 @@ import {
   UnstoredMessageWithRelations,
 } from '../Repositories/Types.js';
 
-/**
- * Fake implementation of MessageRepository for testing.
- */
 export class MessageRepositoryFake {
   private messages: MessageWithUserReplyToToolMessagesAndToolCallMessages[] = [];
   private nextId = 1;
@@ -45,11 +42,18 @@ export class MessageRepositoryFake {
     return Promise.resolve(messagesInChat[0] ?? null);
   }
 
-  updateToolCalls(messageId: number, toolCalls: Prisma.JsonValue): Promise<void> {
+  updateToolCalls(
+    messageId: number,
+    toolCalls: Prisma.JsonValue,
+    responses: { toolCallId: string; text: string }[],
+  ): Promise<void> {
     this.updateToolCallsCallArgs.push({ messageId, toolCalls });
     const message = this.messages.find((m) => m.id === messageId);
     if (message) {
       message.toolCalls = toolCalls;
+      message.toolMessages.push(
+        ...responses.map((response) => ({ ...response, messageId, id: this.nextId++ })),
+      );
     }
     return Promise.resolve();
   }
@@ -58,7 +62,6 @@ export class MessageRepositoryFake {
     _finalResponseMessageId: number,
     _toolCallMessageIds: number[],
   ): Promise<void> {
-    // For testing purposes, we don't need to implement the full logic
     return Promise.resolve();
   }
 
@@ -94,8 +97,6 @@ export class MessageRepositoryFake {
     this.messages.push(fullMessage);
     return fullMessage;
   }
-
-  // Additional methods required by MessageRepository interface
 
   async store(_message: UnstoredMessageWithRelations): Promise<TelegramMessageWithRelations> {
     return Promise.reject(new Error('store not implemented in fake'));

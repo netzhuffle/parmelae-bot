@@ -64,7 +64,7 @@ describe('CommandService', () => {
       ) => {
         expect(replyTarget.id).toBe(messageToReplyTo.id);
         const messageId = await announceToolCall('Using tool X');
-        expect(messageId).toBeNull(); // Should return null since no message is stored
+        expect(messageId).toBeNull();
         return {
           text: 'This is a comment',
           toolCallMessageIds: [],

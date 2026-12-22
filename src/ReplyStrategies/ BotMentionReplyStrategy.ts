@@ -40,7 +40,6 @@ export class BotMentionReplyStrategy extends AllowlistedReplyStrategy {
     const response = await this.replyGenerator.generate(message, announceToolCall, streamSession);
     const replyMessageId = await streamSession.sendFinalText(response.text);
 
-    // Link the final response message to its tool call messages
     await this.messageRepository.updateToolCallMessages(
       replyMessageId,
       response.toolCallMessageIds,

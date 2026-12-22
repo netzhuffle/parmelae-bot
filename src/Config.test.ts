@@ -45,7 +45,7 @@ describe('Config', () => {
     });
 
     it('should throw error if USERNAME is set but TELEGRAM_TOKEN is missing', () => {
-      delete Bun.env.TELEGRAM_TOKEN; // Ensure it's not set
+      delete Bun.env.TELEGRAM_TOKEN;
       Bun.env.USERNAME = 'testbot';
 
       expect(() => new Config()).toThrow(
@@ -54,7 +54,7 @@ describe('Config', () => {
     });
 
     it('should throw error if TELEGRAM_TOKEN is set but USERNAME is missing', () => {
-      delete Bun.env.USERNAME; // Ensure it's not set
+      delete Bun.env.USERNAME;
       Bun.env.TELEGRAM_TOKEN = 'test-token';
 
       expect(() => new Config()).toThrow(
@@ -63,8 +63,8 @@ describe('Config', () => {
     });
 
     it('should throw error if no bots are configured', () => {
-      delete Bun.env.USERNAME; // Ensure it's not set
-      delete Bun.env.TELEGRAM_TOKEN; // Ensure it's not set
+      delete Bun.env.USERNAME;
+      delete Bun.env.TELEGRAM_TOKEN;
 
       expect(() => new Config()).toThrow('At least one bot must be configured');
     });
@@ -102,7 +102,6 @@ describe('Config', () => {
 
     it('should throw error if USERNAME_2 is set but TELEGRAM_TOKEN_2 is missing', () => {
       Bun.env.USERNAME_2 = 'bot2';
-      // TELEGRAM_TOKEN_2 not set
 
       expect(() => new Config()).toThrow(
         'Bot 2 requires both USERNAME_2 and TELEGRAM_TOKEN_2 to be set',
@@ -111,7 +110,6 @@ describe('Config', () => {
 
     it('should throw error if TELEGRAM_TOKEN_2 is set but USERNAME_2 is missing', () => {
       Bun.env.TELEGRAM_TOKEN_2 = 'token2';
-      // USERNAME_2 not set
 
       expect(() => new Config()).toThrow(
         'Bot 2 requires both USERNAME_2 and TELEGRAM_TOKEN_2 to be set',
@@ -138,8 +136,8 @@ describe('Config', () => {
     });
 
     it('should throw error for duplicate usernames (case-insensitive)', () => {
-      Bun.env.USERNAME_2 = 'TestBot'; // Same as primary but different case
-      Bun.env.TELEGRAM_TOKEN_2 = 'token2'; // Required for bot 2
+      Bun.env.USERNAME_2 = 'TestBot';
+      Bun.env.TELEGRAM_TOKEN_2 = 'token2';
 
       expect(() => new Config()).toThrow('Duplicate bot username: TestBot');
     });
@@ -147,8 +145,8 @@ describe('Config', () => {
     it('should throw error for duplicate usernames in additional bots', () => {
       Bun.env.USERNAME_2 = 'bot2';
       Bun.env.TELEGRAM_TOKEN_2 = 'token2';
-      Bun.env.USERNAME_3 = 'BOT2'; // Duplicate of bot2
-      Bun.env.TELEGRAM_TOKEN_3 = 'token3'; // Required for bot 3
+      Bun.env.USERNAME_3 = 'BOT2';
+      Bun.env.TELEGRAM_TOKEN_3 = 'token3';
 
       expect(() => new Config()).toThrow('Duplicate bot username: BOT2');
     });

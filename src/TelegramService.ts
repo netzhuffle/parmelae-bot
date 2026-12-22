@@ -147,7 +147,6 @@ class TelegramDraftSession implements FinalizableStreamingTextSink {
   }
 }
 
-/** Service to interact with Telegram. */
 @injectable()
 export class TelegramService {
   private readonly primaryTelegraf: Telegraf;
@@ -163,11 +162,6 @@ export class TelegramService {
     this.primaryTelegraf = this.botManager.getPrimaryBot();
   }
 
-  /**
-   * Display typing.
-   *
-   * @param chat - The chat to be typing in.
-   */
   async sendTyping(chatId: bigint): Promise<void> {
     await this.primaryTelegraf.telegram.sendChatAction(chatId.toString(), 'typing');
   }

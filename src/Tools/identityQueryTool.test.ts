@@ -43,15 +43,12 @@ describe('identityQueryTool', () => {
   });
 
   it('should return correct identity for different chat IDs', async () => {
-    // Set different identities for different chats
     identityByChatId.set(BigInt(TEST_CHAT_ID_1), emulatorIdentity);
     identityByChatId.set(BigInt(TEST_CHAT_ID_2), schiParmelaeIdentity);
 
-    // Test first chat
     const result1 = await identityQueryTool.invoke({}, config);
     expect(result1).toBe('Emulator');
 
-    // Test second chat
     const config2 = createTestToolConfig({
       chatId: BigInt(TEST_CHAT_ID_2),
       identityByChatId,
@@ -65,16 +62,13 @@ describe('identityQueryTool', () => {
   });
 
   it('should return default identity for chat without explicit identity setting', async () => {
-    // Set identity for different chat
     identityByChatId.set(BigInt(TEST_CHAT_ID_2), emulatorIdentity);
 
-    // Test current chat should still return default
     const result = await identityQueryTool.invoke({}, config);
     expect(result).toBe('Schi Parmelä');
   });
 
   it('should handle empty identityByChatId map correctly', async () => {
-    // Ensure map is empty
     identityByChatId.clear();
 
     const result = await identityQueryTool.invoke({}, config);

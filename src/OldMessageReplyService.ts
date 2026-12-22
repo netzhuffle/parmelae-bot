@@ -7,17 +7,10 @@ import { OldMessageReplyGenerator } from './MessageGenerators/OldMessageReplyGen
 import { MessageWithUser, TelegramMessage } from './Repositories/Types.js';
 import { TelegramService } from './TelegramService.js';
 
-/**
- * Minimum length to consider reply to a message.
- *
- * Shorter message likely have not enough good information for GPT.
- */
 const MINIMUM_MESSAGE_REPLY_LENGTH = 100;
 
-/** Probability to reply to an old message per day and chat (1 = 100%). */
 const OLD_MESSAGE_REPLY_PROBABILITY = 0.15;
 
-/** Replies to random old messages. */
 @injectable()
 export class OldMessageReplyService {
   constructor(
@@ -37,10 +30,7 @@ export class OldMessageReplyService {
     while (replyCandidates.length > 0) {
       const randomMessageIndex = Math.floor(Math.random() * replyCandidates.length);
       const randomMessage = replyCandidates[randomMessageIndex];
-      if (!this.isTelegramMessage(randomMessage)) {
-        // Should never happen as mayReplyToOldMessage filtered out non-telegram messages.
-        continue;
-      }
+
       if (Math.random() < OLD_MESSAGE_REPLY_PROBABILITY) {
         // oxlint-disable-next-line no-await-in-loop -- replies should stay throttled to one random message at a time
         await this.replyToMessage(randomMessage);
@@ -64,39 +54,34 @@ export class OldMessageReplyService {
     await streamSession.sendFinalText(reply);
   }
 
-  private mayReplyToOldMessage(message: MessageWithUser): boolean {
+  private mayReplyToOldMessage(
+    message: MessageWithUser,
+  ): message is MessageWithUser & TelegramMessage {
     if (!this.isTelegramMessage(message)) {
-      // Only reply to telegram messages.
       return false;
     }
 
     if (message.text === null) {
-      // Only reply to messages with text.
       return false;
     }
 
     if (!this.config.chatAllowlist.includes(message.chatId)) {
-      // Restrict to messages in allowlisted chats.
       return false;
     }
 
     if (message.text.length < MINIMUM_MESSAGE_REPLY_LENGTH) {
-      // Short messages likely have not good enough content for GPT.
       return false;
     }
 
     if (message.text.length >= ChatGptService.MAX_INPUT_TEXT_LENGTH) {
-      // Message too expensive to send to GPT.
       return false;
     }
 
     if (message.from.username === this.config.primaryBot.username) {
-      // Don't reply to own messages.
       return false;
     }
 
     if (message.text.includes('@' + this.config.primaryBot.username)) {
-      // Message that mentions the bot already received a reply.
       return false;
     }
 

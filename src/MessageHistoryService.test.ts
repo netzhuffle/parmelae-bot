@@ -145,7 +145,6 @@ describe('MessageHistoryService', () => {
     it('should handle complex reply chain with tool messages', async () => {
       const chatId = BigInt(100);
 
-      // Message 1: Original with tool calls
       const message1 = repository.addMessage({
         id: 1,
         chatId,
@@ -161,7 +160,6 @@ describe('MessageHistoryService', () => {
         ],
       });
 
-      // Message 2: Reply to message 1
       const message2 = repository.addMessage({
         id: 2,
         chatId,
@@ -171,7 +169,6 @@ describe('MessageHistoryService', () => {
         toolMessages: [],
       });
 
-      // Message 3: Reply to message 2 with tools
       repository.addMessage({
         id: 3,
         chatId,
@@ -202,7 +199,6 @@ describe('MessageHistoryService', () => {
     it('should include multiple tool call messages', async () => {
       const chatId = BigInt(100);
 
-      // Create user message
       const originalMessage = repository.addMessage({
         id: 9,
         chatId,
@@ -210,7 +206,6 @@ describe('MessageHistoryService', () => {
         toolMessages: [],
       });
 
-      // Create tool call announcement messages
       const toolCallMessage1 = repository.addMessage({
         id: 10,
         chatId,
@@ -241,7 +236,6 @@ describe('MessageHistoryService', () => {
         },
       });
 
-      // Create final response message that links to tool call messages
       repository.addMessage({
         id: 12,
         chatId,
@@ -249,12 +243,11 @@ describe('MessageHistoryService', () => {
         replyToMessage: originalMessage,
         replyToMessageId: 9,
         toolMessages: [],
-        toolCallMessages: [toolCallMessage1, toolCallMessage2], // Link to tool call messages
+        toolCallMessages: [toolCallMessage1, toolCallMessage2],
       });
 
       const result = await service.getHistory(12, 4);
 
-      // Should include all 4 messages in chronological order
       expect(result).toHaveLength(4);
       expect(result[0].id).toBe(9);
       expect(result[0].text).toBe('User question');
@@ -269,7 +262,6 @@ describe('MessageHistoryService', () => {
     it('should include multiple tool call messages in reply chain', async () => {
       const chatId = BigInt(100);
 
-      // Create user message
       const originalMessage = repository.addMessage({
         id: 9,
         chatId,
@@ -277,7 +269,6 @@ describe('MessageHistoryService', () => {
         toolMessages: [],
       });
 
-      // Create tool call announcement messages
       const toolCallMessage1 = repository.addMessage({
         id: 10,
         chatId,
@@ -308,7 +299,6 @@ describe('MessageHistoryService', () => {
         },
       });
 
-      // Create final response message that links to tool call messages
       const finalResponseMessage = repository.addMessage({
         id: 12,
         chatId,
@@ -316,10 +306,9 @@ describe('MessageHistoryService', () => {
         replyToMessage: originalMessage,
         replyToMessageId: 9,
         toolMessages: [],
-        toolCallMessages: [toolCallMessage1, toolCallMessage2], // Link to tool call messages
+        toolCallMessages: [toolCallMessage1, toolCallMessage2],
       });
 
-      // Create user reply
       repository.addMessage({
         id: 13,
         chatId,
@@ -331,7 +320,6 @@ describe('MessageHistoryService', () => {
 
       const result = await service.getHistory(13, 2);
 
-      // Should include all 4 messages in chronological order
       expect(result).toHaveLength(4);
       expect(result[0].id).toBe(10);
       expect(result[0].text).toBe('Calling search tool...');
@@ -346,7 +334,6 @@ describe('MessageHistoryService', () => {
     it('should include multiple tool call messages in history chain', async () => {
       const chatId = BigInt(100);
 
-      // Create user message
       const originalMessage = repository.addMessage({
         id: 9,
         chatId,
@@ -354,7 +341,6 @@ describe('MessageHistoryService', () => {
         toolMessages: [],
       });
 
-      // Create tool call announcement message
       const toolCallMessage1 = repository.addMessage({
         id: 10,
         chatId,
@@ -385,7 +371,6 @@ describe('MessageHistoryService', () => {
         },
       });
 
-      // Create final response message that links to tool call messages
       repository.addMessage({
         id: 12,
         chatId,
@@ -393,21 +378,18 @@ describe('MessageHistoryService', () => {
         replyToMessage: originalMessage,
         replyToMessageId: 9,
         toolMessages: [],
-        toolCallMessages: [toolCallMessage1, toolCallMessage2], // Link to tool call messages
+        toolCallMessages: [toolCallMessage1, toolCallMessage2],
       });
 
-      // Create user reply
       repository.addMessage({
         id: 13,
         chatId,
         text: 'Thanks',
-        // Not a reply
         toolMessages: [],
       });
 
       const result = await service.getHistory(13, 2);
 
-      // Should include all 4 messages in chronological order
       expect(result).toHaveLength(4);
       expect(result[0].id).toBe(10);
       expect(result[0].text).toBe('Calling search tool...');

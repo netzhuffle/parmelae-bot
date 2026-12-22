@@ -359,7 +359,6 @@ describe('ToolCallAnnouncementNodeFactory', () => {
         args: { foo: 1 },
       },
       {
-        // Missing id
         name: 'AnotherTool',
         args: { bar: 2 },
       },
@@ -380,7 +379,7 @@ describe('ToolCallAnnouncementNodeFactory', () => {
       toolExecution: {
         announcementMessageId: 123,
         originalAIMessage: aiMessage,
-        currentToolCallIds: ['call-123'], // Only the one with id
+        currentToolCallIds: ['call-123'],
       },
       toolCallMessageIds: [123],
     });

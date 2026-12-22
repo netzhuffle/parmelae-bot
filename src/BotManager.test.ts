@@ -139,8 +139,8 @@ describe('BotManager', () => {
       const usernames = botManager.getNormalizedBotUsernames();
 
       expect(usernames).toHaveLength(2);
-      expect(usernames).toContain('primarybot'); // normalized
-      expect(usernames).toContain('bot2'); // normalized
+      expect(usernames).toContain('primarybot');
+      expect(usernames).toContain('bot2');
     });
   });
 

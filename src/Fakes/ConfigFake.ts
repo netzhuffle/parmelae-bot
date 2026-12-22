@@ -2,9 +2,6 @@ import { normalizeUsername } from '../BotIdentityContext.js';
 import type { BotConfig, BotConfiguration, GptConfig } from '../ConfigInterfaces.js';
 import { GptModels } from '../GptModelsProvider.js';
 
-/**
- * Fake implementation of Config for testing.
- */
 export class ConfigFake implements BotConfig, GptConfig {
   public gptModel = GptModels.Cheap;
   public identityByChatId = new Map();

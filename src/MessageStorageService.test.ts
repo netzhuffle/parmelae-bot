@@ -29,7 +29,6 @@ describe('MessageStorageService', () => {
 
   describe('startDailyDeletion', () => {
     it('should immediately delete and schedule next when called during main chat time', async () => {
-      // Set time to 15:00 (3 PM) - within main chat time (11-23)
       const testTime = new Date('2024-01-15T15:00:00Z');
       jest.setSystemTime(testTime);
 
@@ -64,7 +63,6 @@ describe('MessageStorageService', () => {
         oldMessageReplyService as unknown as OldMessageReplyService,
       );
 
-      // Wait for promise chain to complete (deleteOld().then(reply))
       await new Promise<void>((resolve) => {
         setImmediate(() => {
           setImmediate(() => {
@@ -73,15 +71,12 @@ describe('MessageStorageService', () => {
         });
       });
 
-      // Verify deleteOld was called immediately
       expect(messageRepository.deleteOldCallArgs.length).toBeGreaterThan(0);
-      // Verify reply was called with deleted messages
       expect(oldMessageReplyService.replyCallArgs.length).toBeGreaterThan(0);
       expect(oldMessageReplyService.replyCallArgs[0]).toEqual(deletedMessages);
     });
 
     it('should schedule for next main chat window when called outside main chat time', () => {
-      // Set time to 05:00 (5 AM) - outside main chat time (11-23)
       const testTime = new Date('2024-01-15T05:00:00Z');
       jest.setSystemTime(testTime);
 
@@ -89,10 +84,8 @@ describe('MessageStorageService', () => {
         oldMessageReplyService as unknown as OldMessageReplyService,
       );
 
-      // Should not call deleteOld immediately
       expect(messageRepository.deleteOldCallArgs.length).toBe(0);
 
-      // Should have scheduled a timer (verify by checking timer count)
       const timerCount = jest.getTimerCount();
       expect(timerCount).toBeGreaterThan(0);
     });
@@ -100,16 +93,13 @@ describe('MessageStorageService', () => {
 
   describe('scheduleNextDeletion', () => {
     it('should schedule a timer when called outside main chat time', () => {
-      // Set time to 00:00 (midnight) - outside main chat time
       const testTime = new Date('2024-01-15T00:00:00Z');
       jest.setSystemTime(testTime);
 
-      // Access private method through startDailyDeletion which calls scheduleNextDeletion
       messageStorageService.startDailyDeletion(
         oldMessageReplyService as unknown as OldMessageReplyService,
       );
 
-      // Should have scheduled a timer
       const timerCount = jest.getTimerCount();
       expect(timerCount).toBeGreaterThan(0);
     });

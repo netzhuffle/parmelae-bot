@@ -17,7 +17,6 @@ import { TelegramMessageService } from './TelegramMessageService.js';
 import { TelegramPollingHealthService } from './TelegramPollingHealthService.js';
 import { TelegramPollingSupervisor } from './TelegramPollingSupervisor.js';
 
-/** The most helpful bot in the world. */
 @injectable()
 export class Bot {
   constructor(

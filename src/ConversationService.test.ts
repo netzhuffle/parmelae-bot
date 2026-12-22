@@ -177,7 +177,7 @@ describe('ConversationService', () => {
           sentAt: new Date(),
           editedAt: null,
           replyToMessageId: null,
-          text: 'I will search for that information.\n[search_tool: {query: "test"}]',
+          text: '[Sources](https://example.org)\nI will search for that information.\n[search_tool: {query: "test"}]',
           imageFileId: null,
           stickerFileId: null,
           toolCalls: toolCalls,
@@ -200,7 +200,9 @@ describe('ConversationService', () => {
       expect(result.messages).toHaveLength(1);
       expect(result.messages[0]).toBeInstanceOf(AIMessage);
       const aiMessage = result.messages[0] as AIMessage;
-      expect(aiMessage.content).toBe('I will search for that information.');
+      expect(aiMessage.content).toBe(
+        '[Sources](https://example.org)\nI will search for that information.',
+      );
       expect(aiMessage.tool_calls).toEqual(toolCalls);
     });
 
@@ -414,7 +416,7 @@ describe('ConversationService', () => {
     });
 
     it('should skip messages that are too long', async () => {
-      const longText = 'a'.repeat(10000); // Assuming MAX_INPUT_TEXT_LENGTH is less than this
+      const longText = 'a'.repeat(10000);
       const messages: MessageWithUserAndToolMessages[] = [
         {
           id: 1,
@@ -448,7 +450,7 @@ describe('ConversationService', () => {
     });
 
     it('should not skip messages with tool calls even if text is too long', async () => {
-      const longText = 'a'.repeat(10000); // Text that would normally be skipped
+      const longText = 'a'.repeat(10000);
       const toolCalls = [{ id: 'call-123', name: 'search_tool', args: { query: 'test' } }];
       const messages: MessageWithUserAndToolMessages[] = [
         {
@@ -568,7 +570,6 @@ describe('ConversationService', () => {
     it('should classify messages correctly with explicit bot context', async () => {
       const respondingBot = { username: 'assistant_bot' };
 
-      // Messages from different bots and users
       const messages: MessageWithUserAndToolMessages[] = [
         {
           id: 1,
@@ -589,7 +590,7 @@ describe('ConversationService', () => {
             isBot: true,
             firstName: 'Assistant',
             lastName: null,
-            username: 'assistant_bot', // This should be treated as assistant
+            username: 'assistant_bot',
             languageCode: null,
           },
         },
@@ -612,7 +613,7 @@ describe('ConversationService', () => {
             isBot: true,
             firstName: 'Other',
             lastName: null,
-            username: 'other_bot', // This should be treated as user
+            username: 'other_bot',
             languageCode: null,
           },
         },
@@ -647,16 +648,13 @@ describe('ConversationService', () => {
 
       expect(result.messages).toHaveLength(3);
 
-      // Only assistant_bot messages should be AIMessage
       const aiMessages = result.messages.filter((m) => m instanceof AIMessage);
       expect(aiMessages).toHaveLength(1);
       expect(aiMessages[0]?.content).toBe('I am the assistant');
 
-      // Other bot and human messages should be HumanMessage
       const humanMessages = result.messages.filter((m) => m instanceof HumanMessage);
       expect(humanMessages).toHaveLength(2);
 
-      // Verify the human messages contain the expected content
       const humanContents = humanMessages.map((m) => m.content);
       expect(humanContents).toContain('I am another bot');
       expect(humanContents).toContain('Hello from human');
@@ -671,7 +669,6 @@ describe('ConversationService', () => {
     });
 
     it('should handle case-insensitive bot username matching', async () => {
-      // Setup messages with mixed case usernames
       const messages = [
         {
           id: 1,
@@ -716,7 +713,7 @@ describe('ConversationService', () => {
             isBot: true,
             firstName: 'Bot',
             lastName: null,
-            username: 'TestBot', // Mixed case username
+            username: 'TestBot',
             languageCode: null,
           },
           chat: { id: BigInt(1), title: 'Test Chat' },
@@ -727,7 +724,6 @@ describe('ConversationService', () => {
 
       messageHistory.setMessages(messages);
 
-      // Bot context with lowercase username
       const caseInsensitiveBotContext = { username: 'testbot' };
 
       const conversation = await service.getConversation(2, 2, caseInsensitiveBotContext);

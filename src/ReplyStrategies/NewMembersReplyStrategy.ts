@@ -7,7 +7,6 @@ import { TelegramMessageWithRelations } from '../Repositories/Types.js';
 import { Sticker } from '../Sticker.js';
 import { TelegramService } from '../TelegramService.js';
 
-/** Possible messages. %u will be replaced with the user’s first name. */
 const MESSAGES = [
   'Ich grüsse Sie, %u',
   'Herzlich willkommen, %u!',

@@ -7,12 +7,6 @@ import { BotManager } from '../BotManager.js';
 import type { BotConfig } from '../ConfigInterfaces.js';
 import { TelegrafStub } from './TelegrafStub.js';
 
-/**
- * Fake implementation of BotManager for testing.
- *
- * Uses lightweight TelegrafStub instances instead of real Telegraf instances
- * for better test isolation and reduced coupling.
- */
 export class BotManagerFake extends BotManager {
   private readonly fakeBots: Map<string, Telegraf>;
   private readonly fakePrimaryBot: Telegraf;
@@ -20,14 +14,11 @@ export class BotManagerFake extends BotManager {
   constructor(config: BotConfig) {
     super(config);
     this.fakeBots = new Map();
-    // Create lightweight stub instances for all bots
     for (const botConfig of config.bots) {
       const normalized = normalizeUsername(botConfig.username);
-      // Use stub instead of real Telegraf for test isolation
       const stub = new TelegrafStub() as unknown as Telegraf;
       this.fakeBots.set(normalized, stub);
     }
-    // Store primary bot reference
     const primaryNormalized = normalizeUsername(config.primaryBot.username);
     const primary = this.fakeBots.get(primaryNormalized);
     assert(

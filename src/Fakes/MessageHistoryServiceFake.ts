@@ -1,8 +1,5 @@
 import { MessageWithUserAndToolMessages } from '../Repositories/Types.js';
 
-/**
- * Fake implementation of MessageHistoryService for testing.
- */
 export class MessageHistoryServiceFake {
   private messages: MessageWithUserAndToolMessages[] = [];
 

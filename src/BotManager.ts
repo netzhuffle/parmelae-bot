@@ -21,14 +21,12 @@ export class BotManager {
   constructor(@inject(Config) private readonly config: BotConfig) {
     this.bots = new Map();
 
-    // Create Telegraf instance for each configured bot
     for (const botConfig of config.bots) {
       const telegraf = new Telegraf(botConfig.telegramToken);
       const normalizedUsername = normalizeUsername(botConfig.username);
       this.bots.set(normalizedUsername, telegraf);
     }
 
-    // Primary bot is always bots[0], so it must exist in the map
     const primaryNormalized = normalizeUsername(config.primaryBot.username);
     const primary = this.bots.get(primaryNormalized);
     assert(

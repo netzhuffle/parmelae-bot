@@ -14,24 +14,20 @@ export class MessageRepetitionReplyStrategy implements ReplyStrategy {
 
   willHandle(message: MessageModel): boolean {
     if (this.lastMessage?.fromId === message.fromId) {
-      // Same author: Don’t repeat.
       this.lastMessage = message;
       return false;
     }
 
     if (this.lastMessage?.text === message.text) {
-      // Same text: Repeat.
       this.lastMessage = null;
       return true;
     }
 
     if (message.stickerFileId && this.lastMessage?.stickerFileId === message.stickerFileId) {
-      // Same sticker: Repeat.
       this.lastMessage = null;
       return true;
     }
 
-    // Different message: Don’t repeat.
     this.lastMessage = message;
     return false;
   }

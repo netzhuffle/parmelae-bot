@@ -8,7 +8,6 @@ describe('WebBrowserToolFactory', () => {
   let factory: WebBrowserToolFactory;
 
   beforeEach(() => {
-    // Mock required environment variables for DI container resolution
     Bun.env.USERNAME = 'test-bot';
     Bun.env.TELEGRAM_TOKEN = 'test-token';
     Bun.env.OPENAI_API_KEY = 'test-openai-key';
@@ -26,8 +25,6 @@ describe('WebBrowserToolFactory', () => {
 
   test('should have cheerio declared in package.json (required dependency for WebBrowser tool)', () => {
     // The WebBrowser tool from @langchain/classic requires cheerio as a peer dependency
-    // This test verifies that cheerio is properly declared in package.json dependencies
-    // (not devDependencies, as it's needed at runtime)
     const dependencies = packageJson.dependencies ?? {};
     const hasCheerio = 'cheerio' in dependencies;
 
@@ -42,10 +39,8 @@ describe('WebBrowserToolFactory', () => {
   });
 
   test('should have cheerio installed and importable (required dependency for WebBrowser tool)', async () => {
-    // Verify that cheerio can actually be imported at runtime
     let cheerioModule: unknown;
     try {
-      // Try to dynamically import cheerio to verify it's available
       cheerioModule = await import('cheerio');
     } catch {
       throw new Error(
@@ -54,13 +49,10 @@ describe('WebBrowserToolFactory', () => {
       );
     }
 
-    // Verify cheerio module is actually loaded
     expect(cheerioModule).toBeDefined();
     expect(typeof cheerioModule).toBe('object');
     expect(cheerioModule).not.toBeNull();
 
-    // Cheerio exports a default function (load) or named exports
-    // Verify the module has the expected structure
     const module = cheerioModule as Record<string, unknown>;
     const hasDefaultExport = 'default' in module && typeof module.default === 'function';
     const hasLoadExport = 'load' in module && typeof module.load === 'function';
@@ -78,7 +70,6 @@ describe('WebBrowserToolFactory', () => {
   test('should be able to initialize WebBrowser tool internals', () => {
     const tool = factory.create();
 
-    // Verify tool properties are accessible
     expect(tool.description).toBeDefined();
     expect(tool.name).toBe('web-browser');
   });

@@ -6,7 +6,6 @@ import { TelegramService } from './TelegramService.js';
 
 const ONE_SECOND_IN_MILLISECONDS = 1000;
 
-/** Schedule scheduled messages */
 @injectable()
 export class ScheduledMessageService {
   constructor(

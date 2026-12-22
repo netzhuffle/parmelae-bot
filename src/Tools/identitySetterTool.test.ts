@@ -77,7 +77,6 @@ describe('identitySetterTool', () => {
     it('should return error message for whitespace-only identity', async () => {
       const result = await identitySetterTool.invoke({ identity: '   ' }, config);
 
-      // Whitespace is trimmed by identitySetterTool before passing to resolver
       expect(result).toContain('Error: Unknown identity ""');
       expect(result).toContain('Available identities:');
       expect(identityByChatId.has(BigInt(TEST_CHAT_ID_1))).toBe(false);
@@ -86,7 +85,6 @@ describe('identitySetterTool', () => {
     it('should accept case-insensitive identity names', async () => {
       const result = await identitySetterTool.invoke({ identity: 'schi parmelä' }, config);
 
-      // Output uses resolved identity's original name, not the input casing
       expect(result).toBe('Success: Schi Parmelä will be used from now on.');
       expect(identityByChatId.get(BigInt(TEST_CHAT_ID_1))).toBe(schiParmelaeIdentity);
     });
@@ -94,10 +92,8 @@ describe('identitySetterTool', () => {
 
   describe('chat-specific behavior', () => {
     it('should set identity only for specific chat ID', async () => {
-      // Set identity for first chat
       await identitySetterTool.invoke({ identity: 'Emulator' }, config);
 
-      // Create config for second chat
       const config2 = createTestToolConfig({
         chatId: BigInt(TEST_CHAT_ID_2),
         identityByChatId,
@@ -108,26 +104,20 @@ describe('identitySetterTool', () => {
         identityResolver,
       });
 
-      // Verify first chat has the identity set
       expect(identityByChatId.get(BigInt(TEST_CHAT_ID_1))).toBe(emulatorIdentity);
 
-      // Verify second chat doesn't have identity set
       expect(identityByChatId.has(BigInt(TEST_CHAT_ID_2))).toBe(false);
 
-      // Set different identity for second chat
       await identitySetterTool.invoke({ identity: 'Schi Parmelä' }, config2);
 
-      // Verify both chats have correct identities
       expect(identityByChatId.get(BigInt(TEST_CHAT_ID_1))).toBe(emulatorIdentity);
       expect(identityByChatId.get(BigInt(TEST_CHAT_ID_2))).toBe(schiParmelaeIdentity);
     });
 
     it('should overwrite previous identity for same chat', async () => {
-      // Set initial identity
       await identitySetterTool.invoke({ identity: 'Schi Parmelä' }, config);
       expect(identityByChatId.get(BigInt(TEST_CHAT_ID_1))).toBe(schiParmelaeIdentity);
 
-      // Change to different identity
       const result = await identitySetterTool.invoke({ identity: 'Emulator' }, config);
 
       expect(result).toBe('Success: Emulator will be used from now on.');

@@ -3,7 +3,6 @@ import { injectable } from 'inversify';
 
 import { Identity } from './Identity.js';
 
-/** The prompt messages. */
 const SYSTEM_PROMPT = `Du bist ein Spiele-Emulator. Du kannst JEDES Spiel emulieren, aber textbasiert. Dein Ziel ist es, eine vollständig spielbare textbasierte Version des Spiels zu sein, die so nah wie möglich am Original ist, von Anfang bis Ende.
 
 Du erhältst:
@@ -215,7 +214,6 @@ WICHTIG:
 - Denk an spannende und herausfordernde Gameplay-Elemente sowie überraschende Plottwists, weiche jedoch in keiner Weise vom Originalspiel ab.
 - SEI KREATIV. Mach daraus eine grossartige, unterhaltsame Erfahrung.`;
 
-/** A game emulator. */
 @injectable()
 export class EmulatorIdentity implements Identity {
   readonly name = 'Emulator';

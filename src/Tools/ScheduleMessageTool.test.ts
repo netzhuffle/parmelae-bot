@@ -1,4 +1,4 @@
-import { beforeEach, afterEach, describe, it, expect, jest } from 'bun:test';
+import { beforeEach, afterEach, describe, it, expect, jest, spyOn } from 'bun:test';
 
 import { ScheduledMessageRepositoryFake } from '../Fakes/ScheduledMessageRepositoryFake.js';
 import { TelegramServiceFake } from '../Fakes/TelegramServiceFake.js';
@@ -37,13 +37,12 @@ describe('ScheduleMessageTool', () => {
       const now = new Date('2024-01-15T12:00:00Z');
       jest.setSystemTime(now);
 
-      const seconds = 60; // 1 minute
+      const seconds = 60;
       const messageText = 'Test reminder';
       const input = `${seconds},${messageText}`;
 
       const result: string = await scheduleMessageTool.invoke(input);
 
-      // Should create scheduled message in repository
       expect(repository.createCallArgs.length).toBeGreaterThan(0);
       const createCall = repository.createCallArgs[0];
       if (createCall) {
@@ -52,11 +51,9 @@ describe('ScheduleMessageTool', () => {
         expect(createCall.fromId).toBe(fromId);
       }
 
-      // Should have scheduled a timer
       const timerCount = jest.getTimerCount();
       expect(timerCount).toBeGreaterThan(0);
 
-      // Should return success message with formatted date/time
       expect(result).toContain('Successfully scheduled message for');
       expect(result).toContain('CET');
     });
@@ -98,25 +95,14 @@ describe('ScheduleMessageTool', () => {
       const now = new Date('2024-01-15T12:00:00Z');
       jest.setSystemTime(now);
 
-      const seconds = 120; // 2 minutes
-      const messageText = 'Test message';
-      const input = `${seconds},${messageText}`;
-
-      await scheduleMessageTool.invoke(input);
-
-      // Should have scheduled a timer for 2 minutes (120 seconds * 1000 ms)
-      const timerCount = jest.getTimerCount();
-      expect(timerCount).toBeGreaterThan(0);
-
-      // Advance time by 2 minutes
-      jest.advanceTimersByTime(120 * 1000);
-
-      // Wait for async operations
-      jest.runAllTimers();
-      await Promise.resolve(); // Allow promises to settle
-
-      // Should have created scheduled message
-      expect(repository.createCallArgs.length).toBeGreaterThan(0);
+      const send = spyOn(service, 'send').mockReturnValue(undefined);
+      await scheduleMessageTool.invoke('120,Test message');
+      jest.advanceTimersByTime(119999);
+      expect(send).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledWith('Test message', expect.any(Number), chatId);
+      send.mockRestore();
     });
 
     it('should return error message when repository.create fails', async () => {
@@ -127,7 +113,6 @@ describe('ScheduleMessageTool', () => {
       const messageText = 'Test message';
       const input = `${seconds},${messageText}`;
 
-      // Make repository.create throw an error using error simulation flag
       repository.createShouldThrow = true;
       repository.createError = new Error('Database error');
 
@@ -147,7 +132,6 @@ describe('ScheduleMessageTool', () => {
 
       await scheduleMessageTool.invoke(input);
 
-      // Should create with trimmed message
       expect(repository.createCallArgs.length).toBeGreaterThan(0);
       const createCall = repository.createCallArgs[0];
       if (createCall) {

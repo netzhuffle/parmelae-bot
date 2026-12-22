@@ -27,7 +27,6 @@ export class IdentityResolverService {
     private readonly schiParmelaeIdentity: SchiParmelaeIdentity,
     private readonly emulatorIdentity: EmulatorIdentity,
   ) {
-    // Build map with normalized keys (lowercase) for case-insensitive lookup
     this.identityMap = new Map<string, Identity>();
     this.identityMap.set(this.normalizeName(schiParmelaeIdentity.name), schiParmelaeIdentity);
     this.identityMap.set(this.normalizeName(emulatorIdentity.name), emulatorIdentity);
@@ -56,7 +55,6 @@ export class IdentityResolverService {
     const identity = this.identityMap.get(normalizedName);
 
     if (!identity) {
-      // Use original identity names (not normalized keys) for error message
       const availableNames = Array.from(this.identityMap.values()).map((id) => id.name);
       throw new UnknownIdentityError(identityName, availableNames);
     }
@@ -64,14 +62,6 @@ export class IdentityResolverService {
     return identity;
   }
 
-  /**
-   * Normalizes an identity name for case-insensitive comparison.
-   *
-   * Trims whitespace and converts to lowercase.
-   *
-   * @param name - The identity name to normalize
-   * @returns The normalized name (trimmed and lowercase)
-   */
   private normalizeName(name: string): string {
     return name.trim().toLowerCase();
   }

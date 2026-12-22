@@ -36,7 +36,7 @@ describe('ScheduledMessageService', () => {
         id: 1,
         chatId: BigInt(456),
         fromId: BigInt(789),
-        sendAt: new Date('2024-01-15T11:00:00Z'), // 1 hour ago
+        sendAt: new Date('2024-01-15T11:00:00Z'),
         scheduledAt: new Date('2024-01-15T10:00:00Z'),
         text: 'Past message',
       };
@@ -46,7 +46,6 @@ describe('ScheduledMessageService', () => {
 
       await scheduledMessageService.schedule();
 
-      // Should send immediately (within 1 second threshold)
       expect(telegram.sendCallArgs.length).toBeGreaterThan(0);
       expect(telegram.sendCallArgs[0]?.message).toBe('Past message');
       expect(telegram.sendCallArgs[0]?.chatId).toBe(BigInt(456));
@@ -60,7 +59,7 @@ describe('ScheduledMessageService', () => {
         id: 2,
         chatId: BigInt(456),
         fromId: BigInt(789),
-        sendAt: new Date('2024-01-15T12:00:00.500Z'), // 500ms in the future
+        sendAt: new Date('2024-01-15T12:00:00.500Z'),
         scheduledAt: new Date('2024-01-15T10:00:00Z'),
         text: 'Soon message',
       };
@@ -70,7 +69,6 @@ describe('ScheduledMessageService', () => {
 
       await scheduledMessageService.schedule();
 
-      // Should send immediately (within 1 second threshold)
       expect(telegram.sendCallArgs.length).toBeGreaterThan(0);
       expect(telegram.sendCallArgs[0]?.message).toBe('Soon message');
     });
@@ -83,7 +81,7 @@ describe('ScheduledMessageService', () => {
         id: 3,
         chatId: BigInt(456),
         fromId: BigInt(789),
-        sendAt: new Date('2024-01-15T12:05:00Z'), // 5 minutes in the future
+        sendAt: new Date('2024-01-15T12:05:00Z'),
         scheduledAt: new Date('2024-01-15T10:00:00Z'),
         text: 'Future message',
       };
@@ -93,21 +91,16 @@ describe('ScheduledMessageService', () => {
 
       await scheduledMessageService.schedule();
 
-      // Should not send immediately
       expect(telegram.sendCallArgs.length).toBe(0);
 
-      // Should have scheduled a timer
       const timerCount = jest.getTimerCount();
       expect(timerCount).toBeGreaterThan(0);
 
-      // Advance time by 5 minutes
       jest.advanceTimersByTime(5 * 60 * 1000);
 
-      // Wait for async operations
       jest.runAllTimers();
-      await Promise.resolve(); // Allow promises to settle
+      await Promise.resolve();
 
-      // Should send after timeout
       expect(telegram.sendCallArgs.length).toBeGreaterThan(0);
       expect(telegram.sendCallArgs[0]?.message).toBe('Future message');
       expect(telegram.sendCallArgs[0]?.chatId).toBe(BigInt(456));
@@ -122,7 +115,7 @@ describe('ScheduledMessageService', () => {
           id: 1,
           chatId: BigInt(456),
           fromId: BigInt(789),
-          sendAt: new Date('2024-01-15T11:00:00Z'), // Past - send immediately
+          sendAt: new Date('2024-01-15T11:00:00Z'),
           scheduledAt: new Date('2024-01-15T10:00:00Z'),
           text: 'Past message',
         },
@@ -130,7 +123,7 @@ describe('ScheduledMessageService', () => {
           id: 2,
           chatId: BigInt(456),
           fromId: BigInt(789),
-          sendAt: new Date('2024-01-15T12:02:00Z'), // 2 minutes future - schedule
+          sendAt: new Date('2024-01-15T12:02:00Z'),
           scheduledAt: new Date('2024-01-15T10:00:00Z'),
           text: 'Future message',
         },
@@ -141,20 +134,16 @@ describe('ScheduledMessageService', () => {
 
       await scheduledMessageService.schedule();
 
-      // Past message should be sent immediately
       expect(telegram.sendCallArgs.length).toBeGreaterThan(0);
       expect(telegram.sendCallArgs[0]?.message).toBe('Past message');
 
-      // Future message should be scheduled
       const timerCount = jest.getTimerCount();
       expect(timerCount).toBeGreaterThan(0);
 
-      // Advance time by 2 minutes
       jest.advanceTimersByTime(2 * 60 * 1000);
       jest.runAllTimers();
-      await Promise.resolve(); // Allow promises to settle
+      await Promise.resolve();
 
-      // Both messages should be sent
       expect(telegram.sendCallArgs.length).toBeGreaterThanOrEqual(2);
     });
   });
@@ -165,7 +154,6 @@ describe('ScheduledMessageService', () => {
       const messageId = 123;
       const messageText = 'Test message';
 
-      // Add a scheduled message to the repository so delete can find it
       repository.addScheduledMessage({
         id: messageId,
         chatId,
@@ -179,10 +167,7 @@ describe('ScheduledMessageService', () => {
 
       scheduledMessageService.send(messageText, messageId, chatId);
 
-      // Wait for async operations - send() uses .then() which needs time to resolve
-      // Run timers and allow promise microtasks to execute
       jest.runAllTimers();
-      // Use setImmediate to wait for promise chain
       await new Promise<void>((resolve) => {
         setImmediate(() => {
           setImmediate(() => {
@@ -202,13 +187,11 @@ describe('ScheduledMessageService', () => {
       const messageId = 123;
       const messageText = 'Test message';
 
-      // Make send throw an error using error simulation flag
       telegram.sendShouldThrow = true;
       telegram.sendError = new Error('Send failed');
 
       scheduledMessageService.send(messageText, messageId, chatId);
 
-      // Wait for async operations
       jest.runAllTimers();
       await new Promise<void>((resolve) => {
         setImmediate(() => {
@@ -219,7 +202,6 @@ describe('ScheduledMessageService', () => {
       });
 
       expect(telegram.sendCallArgs.length).toBeGreaterThan(0);
-      // Repository delete should not be called on error
       expect(repository.deleteCallArgs).not.toContain(messageId);
     });
   });

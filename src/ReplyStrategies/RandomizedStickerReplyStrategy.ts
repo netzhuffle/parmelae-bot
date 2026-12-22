@@ -5,10 +5,8 @@ import { TelegramMessage } from '../Repositories/Types.js';
 import { Sticker } from '../Sticker.js';
 import { TelegramService } from '../TelegramService.js';
 
-/** How likely the bot randomly replies to a message. 1 = 100%. */
 const RANDOM_REPLY_PROBABILITY = 0.00035;
 
-/** Possible stickers. */
 const STICKERS = [
   new Sticker('CAACAgQAAxkBAAEDe-9hHCedKTkqD5q28fNC_QPskmoeggACCQADGzHQB7YWKGObHwqcIAQ'),
   new Sticker('CAACAgQAAxkBAAEDe_FhHChKNUTKx7ClLPi8LnVqgBoWiwACFwADGzHQB5n_p7uFvNX5IAQ'),

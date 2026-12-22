@@ -15,7 +15,6 @@
 
 import { Tool } from '@langchain/core/tools';
 
-// Copied over from `serpapi` package
 interface BaseParameters {
   /**
    * Parameter defines the device to use to get the results. It can be set to
@@ -40,15 +39,6 @@ interface BaseParameters {
 }
 
 interface GoogleParameters extends BaseParameters {
-  /**
-   * Search Query
-   * Parameter defines the query you want to search. You can use anything that you
-   * would use in a regular Google search. e.g. `inurl:`, `site:`, `intitle:`. We
-   * also support advanced search query parameters such as as_dt and as_eq. See the
-   * [full list](https://serpapi.com/advanced-google-query-parameters) of supported
-   * advanced search query parameters.
-   */
-  q: string;
   /**
    * Location
    * Parameter defines from where you want the search to originate. If several
@@ -293,11 +283,6 @@ function buildUrl(path: string, parameters: UrlParameters): string {
   return `https://serpapi.com/${path}?${searchParams.toString()}`;
 }
 
-/**
- * Wrapper around SerpAPI.
- *
- * To use, you should have the `serpapi` package installed and the SERPAPI_API_KEY environment variable set.
- */
 export class SerpAPI extends Tool {
   protected key: string;
 
@@ -323,9 +308,6 @@ export class SerpAPI extends Tool {
 
   name = 'search';
 
-  /**
-   * Run query through SerpAPI and parse result
-   */
   async _call(input: string) {
     const { timeout, ...params } = this.params;
     const resp = await fetch(

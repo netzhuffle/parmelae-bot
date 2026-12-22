@@ -8,7 +8,6 @@ import { GptModel, GptModelsProvider } from './GptModelsProvider.js';
 import { ChatGptMessage, ChatGptRoles } from './MessageGenerators/ChatGptMessage.js';
 import { StreamingTextSink } from './StreamingTextSink.js';
 
-/** ChatGPT Service */
 @injectable()
 export class ChatGptService {
   /** Maximum number of characters in input text to avoid high cost. */

@@ -3,21 +3,14 @@ import { describe, beforeEach, it, expect, mock } from 'bun:test';
 import { AIMessage, HumanMessage, ToolMessage } from '@langchain/core/messages';
 
 import { MessageRepository } from '../Repositories/MessageRepository.js';
-import { ToolMessageRepository } from '../Repositories/ToolMessageRepository.js';
 import { StateAnnotation } from './StateAnnotation.js';
 import { ToolResponsePersistenceNodeFactory } from './ToolResponsePersistenceNodeFactory.js';
 
-// Create mock functions separately for proper assertion tracking
 const mockUpdateToolCalls = mock(() => Promise.resolve());
-const mockStore = mock();
 
 const mockMessageRepository = {
   updateToolCalls: mockUpdateToolCalls,
 } as unknown as MessageRepository;
-
-const mockToolMessageRepository = {
-  store: mockStore,
-} as unknown as ToolMessageRepository;
 
 describe('ToolResponsePersistenceNodeFactory', () => {
   let factory: ToolResponsePersistenceNodeFactory;
@@ -25,10 +18,7 @@ describe('ToolResponsePersistenceNodeFactory', () => {
 
   beforeEach(() => {
     mock.clearAllMocks();
-    factory = new ToolResponsePersistenceNodeFactory(
-      mockMessageRepository,
-      mockToolMessageRepository,
-    );
+    factory = new ToolResponsePersistenceNodeFactory(mockMessageRepository);
     node = factory.create();
   });
 
@@ -76,20 +66,11 @@ describe('ToolResponsePersistenceNodeFactory', () => {
       };
 
       await node(state);
-
-      expect(mockUpdateToolCalls).toHaveBeenCalledWith(456, originalAIMessage.tool_calls);
-
-      expect(mockStore).toHaveBeenCalledTimes(2);
-      expect(mockStore).toHaveBeenCalledWith({
-        toolCallId: 'call-123',
-        text: 'Weather is sunny, 22°C',
-        messageId: 456,
-      });
-      expect(mockStore).toHaveBeenCalledWith({
-        toolCallId: 'call-124',
-        text: 'Current time is 14:30',
-        messageId: 456,
-      });
+      expect(mockUpdateToolCalls).toHaveBeenCalledTimes(1);
+      expect(mockUpdateToolCalls).toHaveBeenCalledWith(456, originalAIMessage.tool_calls, [
+        { toolCallId: 'call-123', text: 'Weather is sunny, 22°C' },
+        { toolCallId: 'call-124', text: 'Current time is 14:30' },
+      ]);
     });
 
     it('should only persist tool messages from current execution', async () => {
@@ -111,32 +92,29 @@ describe('ToolResponsePersistenceNodeFactory', () => {
 
       const oldToolMessage = new ToolMessage({
         content: 'Old response',
-        tool_call_id: 'call-999', // Not in current execution
+        tool_call_id: 'call-999',
       });
 
       const state: typeof StateAnnotation.State = {
         messages: [
           new HumanMessage('What is the weather?'),
-          oldToolMessage, // This should be ignored
+          oldToolMessage,
           originalAIMessage,
           currentToolMessage,
         ],
         toolExecution: {
           announcementMessageId: 456,
           originalAIMessage,
-          currentToolCallIds: ['call-123'], // Only current call
+          currentToolCallIds: ['call-123'],
         },
         toolCallMessageIds: [],
       };
 
       await node(state);
-
-      expect(mockStore).toHaveBeenCalledTimes(1);
-      expect(mockStore).toHaveBeenCalledWith({
-        toolCallId: 'call-123',
-        text: 'Weather is sunny, 22°C',
-        messageId: 456,
-      });
+      expect(mockUpdateToolCalls).toHaveBeenCalledTimes(1);
+      expect(mockUpdateToolCalls).toHaveBeenCalledWith(456, originalAIMessage.tool_calls, [
+        { toolCallId: 'call-123', text: 'Weather is sunny, 22°C' },
+      ]);
     });
 
     it('should only persist tool calls that have responses', async () => {
@@ -156,7 +134,6 @@ describe('ToolResponsePersistenceNodeFactory', () => {
         ],
       });
 
-      // Only one tool response available
       const toolMessage1 = new ToolMessage({
         content: 'Weather is sunny, 22°C',
         tool_call_id: 'call-123',
@@ -166,43 +143,36 @@ describe('ToolResponsePersistenceNodeFactory', () => {
         messages: [
           new HumanMessage('What is the weather and time?'),
           originalAIMessage,
-          toolMessage1, // Only response for call-123
+          toolMessage1,
         ],
         toolExecution: {
           announcementMessageId: 456,
           originalAIMessage,
-          currentToolCallIds: ['call-123', 'call-124'], // Both tool calls attempted
+          currentToolCallIds: ['call-123', 'call-124'],
         },
         toolCallMessageIds: [],
       };
 
       await node(state);
-
-      // Should only store the tool call that has a response
+      expect(mockUpdateToolCalls).toHaveBeenCalledTimes(1);
       expect(mockUpdateToolCalls).toHaveBeenCalledWith(
         456,
-        [originalAIMessage.tool_calls![0]], // Only the first tool call
+        [originalAIMessage.tool_calls![0]],
+        [{ toolCallId: 'call-123', text: 'Weather is sunny, 22°C' }],
       );
-
-      expect(mockStore).toHaveBeenCalledTimes(1);
-      expect(mockStore).toHaveBeenCalledWith({
-        toolCallId: 'call-123',
-        text: 'Weather is sunny, 22°C',
-        messageId: 456,
-      });
     });
 
     it('should skip persistence when no tool execution context', async () => {
       const state: typeof StateAnnotation.State = {
         messages: [new HumanMessage('Hello'), new AIMessage('Hi there')],
-        toolExecution: {}, // Empty context
+        toolExecution: {},
         toolCallMessageIds: [],
       };
 
       const result = await node(state);
 
       expect(mockUpdateToolCalls).not.toHaveBeenCalled();
-      expect(mockStore).not.toHaveBeenCalled();
+
       expect(result).toEqual({});
     });
 
@@ -215,7 +185,6 @@ describe('ToolResponsePersistenceNodeFactory', () => {
       const state: typeof StateAnnotation.State = {
         messages: [originalAIMessage],
         toolExecution: {
-          // Missing announcementMessageId
           originalAIMessage,
           currentToolCallIds: ['call-123'],
         },
@@ -225,7 +194,7 @@ describe('ToolResponsePersistenceNodeFactory', () => {
       const result = await node(state);
 
       expect(mockUpdateToolCalls).not.toHaveBeenCalled();
-      expect(mockStore).not.toHaveBeenCalled();
+
       expect(result).toEqual({});
     });
 
@@ -240,7 +209,6 @@ describe('ToolResponsePersistenceNodeFactory', () => {
         toolExecution: {
           announcementMessageId: 456,
           originalAIMessage,
-          // Missing currentToolCallIds
         },
         toolCallMessageIds: [],
       };
@@ -248,7 +216,7 @@ describe('ToolResponsePersistenceNodeFactory', () => {
       const result = await node(state);
 
       expect(mockUpdateToolCalls).not.toHaveBeenCalled();
-      expect(mockStore).not.toHaveBeenCalled();
+
       expect(result).toEqual({});
     });
 
@@ -273,7 +241,6 @@ describe('ToolResponsePersistenceNodeFactory', () => {
         toolCallMessageIds: [],
       };
 
-      // Replace the mock implementation to reject with an error
       mockUpdateToolCalls.mockImplementation(() => Promise.reject(new Error('Database error')));
 
       try {

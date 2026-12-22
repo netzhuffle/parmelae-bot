@@ -3,7 +3,6 @@ import { OpenAIEmbeddings } from '@langchain/openai';
 
 import { NotExhaustiveSwitchError } from './NotExhaustiveSwitchError.js';
 
-/** Enum of GPT language models to use. */
 export const GptModels = {
   /** Cheap model to use in most cases. Needs text & image inputs, text outputs, function calling. */
   Cheap: 'gpt-6-luna',
@@ -14,7 +13,6 @@ export const GptModels = {
 export const GptModelsSettings = {
   [GptModels.Cheap]: {
     model: GptModels.Cheap + '/openai',
-    // Use the Responses API for tool calling with reasoning.
     useResponsesApi: true,
     streaming: true,
     reasoning: { effort: 'low' },
@@ -22,7 +20,6 @@ export const GptModelsSettings = {
   },
   [GptModels.Advanced]: {
     model: GptModels.Advanced + '/openai',
-    // Use the Responses API for tool calling with reasoning.
     useResponsesApi: true,
     streaming: true,
     reasoning: { effort: 'low' },
@@ -30,32 +27,20 @@ export const GptModelsSettings = {
   },
 } satisfies Record<GptModel, ChatOpenAIFields>;
 
-/** Possible GPT language model names. */
 export type GptModel = (typeof GptModels)[keyof typeof GptModels];
 
-/** Provider for LangChain LLM models for dependency injection. */
 export class GptModelsProvider {
-  /** LangChain chat model of a cheap model. */
   public readonly cheap: ChatOpenAI;
   /** LangChain chat model of an advanced, more expensive model reserved for harder tasks. */
   public readonly advanced: ChatOpenAI;
-  /** LangChain embeddings model. */
   public readonly embeddings: OpenAIEmbeddings;
 
-  constructor(models: {
-    /** LangChain chat model of a cheap model. */
-    cheap: ChatOpenAI;
-    /** LangChain chat model of an advanced, more expensive model reserved for harder tasks. */
-    advanced: ChatOpenAI;
-    /** LangChain embeddings model. */
-    embeddings: OpenAIEmbeddings;
-  }) {
+  constructor(models: { cheap: ChatOpenAI; advanced: ChatOpenAI; embeddings: OpenAIEmbeddings }) {
     this.cheap = models.cheap;
     this.advanced = models.advanced;
     this.embeddings = models.embeddings;
   }
 
-  /** Returns a ChatGPT model. */
   getModel(model: GptModel): ChatOpenAI {
     switch (model) {
       case GptModels.Cheap:

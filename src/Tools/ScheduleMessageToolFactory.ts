@@ -4,7 +4,6 @@ import { ScheduledMessageRepository } from '../Repositories/ScheduledMessageRepo
 import { ScheduledMessageService } from '../ScheduledMessageService.js';
 import { ScheduleMessageTool } from './ScheduleMessageTool.js';
 
-/** Factory for the schedule message tool. */
 @injectable()
 export class ScheduleMessageToolFactory {
   constructor(

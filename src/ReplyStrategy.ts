@@ -1,6 +1,5 @@
 import { TelegramMessageWithRelations } from './Repositories/Types.js';
 
-/** Handles an incoming message if it likes to. */
 export interface ReplyStrategy {
   /**
    * Whether the strategy will handle the message.
