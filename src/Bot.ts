@@ -10,7 +10,6 @@ import { Config } from './Config.js';
 import { ErrorService } from './ErrorService.js';
 import { MessageStorageService } from './MessageStorageService.js';
 import { OldMessageReplyService } from './OldMessageReplyService.js';
-import { PokemonTcgPocketService } from './PokemonTcgPocket/PokemonTcgPocketService.js';
 import { ReplyStrategyFinder } from './ReplyStrategyFinder.js';
 import { ScheduledMessageService } from './ScheduledMessageService.js';
 import { TelegramMessageService } from './TelegramMessageService.js';
@@ -27,7 +26,6 @@ export class Bot {
     private readonly messageService: TelegramMessageService,
     private readonly replyStrategyFinder: ReplyStrategyFinder,
     private readonly scheduledMessageService: ScheduledMessageService,
-    private readonly pokemonTcgPocketService: PokemonTcgPocketService,
     private readonly telegramPollingHealthService: TelegramPollingHealthService,
     private readonly telegramPollingSupervisor: TelegramPollingSupervisor,
   ) {}
@@ -57,7 +55,6 @@ export class Bot {
     );
     this.messageStorage.startDailyDeletion(this.oldMessageReplyService);
     this.scheduledMessageService.schedule().catch(ErrorService.log);
-    this.pokemonTcgPocketService.synchronizeCardDatabaseWithYamlSource().catch(ErrorService.log);
   }
 
   /**

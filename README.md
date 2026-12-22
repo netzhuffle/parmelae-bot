@@ -2,7 +2,7 @@
 
 > “The most helpful bot you’ve ever seen on Telegram.”
 
-A personal Telegram bot for AI conversations, tool calling, and Pokémon TCG Pocket collection tracking. It uses Bun, TypeScript, LangChain/LangGraph, Telegraf, and Prisma with SQLite.
+A personal Telegram bot for AI conversations and tool calling. It uses Bun, TypeScript, LangChain/LangGraph, Telegraf, and Prisma with SQLite.
 
 ## Local development
 
@@ -26,7 +26,7 @@ bun run run-dev
 
 ## Architecture
 
-Tools extend the agent with search, images, Pokémon cards, scheduling, and other integrations.
+Tools extend the agent with search, images, scheduling, and other integrations.
 
 [Web-search research](docs/openai-web-search-research.md): dated migration investigation, not an implementation contract.
 
