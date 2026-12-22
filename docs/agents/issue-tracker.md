@@ -4,11 +4,7 @@ Issues and specs live in this repository’s GitHub Issues. Use the `gh` CLI for
 
 Before filing, verify `gh repo view --json nameWithOwner` returns `netzhuffle/parmelae-bot`. If it differs, target the project explicitly with `-R netzhuffle/parmelae-bot`.
 
-Publish with `gh issue create --title "..." --body "..."`. Find tickets with `gh issue list --state open --label "..."`. Read `gh issue view <n> --json title,body,labels,comments`. For PRs, use `gh pr view <n>`, `gh pr view <n> --comments` and `gh pr diff <n>`. Use `gh issue edit` or `gh pr edit` with `--add-label` or `--remove-label`. Comment before closing.
-
-## Pull requests as a triage surface
-
-**PRs as a request surface: yes.**
+Comment before closing.
 
 External PRs have `authorAssociation` of `CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR`, or `NONE`.
 

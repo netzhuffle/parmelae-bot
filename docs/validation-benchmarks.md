@@ -76,12 +76,10 @@ In the disposable final copy, create one temporary source file at a time under
 `scripts/`, run the corresponding real package command, and delete the probe:
 
 ```ts
-// bun run typecheck rejects TS2322:
 export const validationTypeProbe: number = 'intentional type error';
 ```
 
 ```ts
-// bun run lint rejects typescript(restrict-template-expressions):
 export const validationLintProbe = `${new URL('https://example.com')}`;
 ```
 
