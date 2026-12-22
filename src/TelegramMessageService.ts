@@ -135,7 +135,6 @@ interface WebAppData {
   button_text: string;
 }
 
-/** Handles incoming and outgoing Telegram messages. */
 @injectable()
 export class TelegramMessageService {
   constructor(
@@ -156,7 +155,6 @@ export class TelegramMessageService {
   /** Wether the message is supported. */
   isSupported(message: TelegramMessageLike): message is SupportedMessage {
     if (!message.from) {
-      // Can only store messages with a sender.
       return false;
     }
 
@@ -193,7 +191,6 @@ export class TelegramMessageService {
       !('venue' in message) &&
       !('web_app_data' in message && message.web_app_data)
     ) {
-      // Unsuported message type.
       return false;
     }
 
@@ -231,24 +228,9 @@ export class TelegramMessageService {
     };
   }
 
-  /**
-   * Converts Telegram User to UserModel with invariant enforcement.
-   *
-   * **Enforced Invariants:**
-   * - Configured bot (matching config.primaryBot.username) must have `is_bot=true` in Telegram API
-   * - All bots must have non-empty `username` in Telegram API
-   *
-   * These invariants ensure bot identity can be reliably tracked across
-   * message storage and conversation handling in multi-bot scenarios.
-   *
-   * @param telegramUser - User data from Telegram API
-   * @returns UserModel for database storage
-   * @throws {AssertionError} When invariants are violated
-   */
   private getUser(telegramUser: Typegram.User): UserModel {
     const isBot = telegramUser.is_bot;
 
-    // Invariant: configured bot must be marked as bot in Telegram API
     const isConfiguredBot =
       normalizeUsername(telegramUser.username ?? '') ===
       normalizeUsername(this.config.primaryBot.username);
@@ -259,7 +241,6 @@ export class TelegramMessageService {
       );
     }
 
-    // Invariant: bots must have usernames in Telegram API
     if (isBot) {
       assert(
         telegramUser.username?.trim(),
@@ -645,7 +626,6 @@ export class TelegramMessageService {
   }
 }
 
-/** Error for a telegram message with unknown type. */
 class UnknownTelegramMessageTypeError extends Error {
   constructor(message: TelegramMessageLike) {
     const json = JSON.stringify(message);

@@ -1,11 +1,8 @@
 import { StructuredTool, Tool } from '@langchain/core/tools';
 
-/** A bot identity, used to generate replies. */
 export interface Identity {
-  /** Name of the identity. */
   readonly name: string;
 
-  /** The LLM system prompt. */
   readonly systemPrompt: string;
 
   /** The number of chat messages to send as the main conversation. */

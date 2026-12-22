@@ -10,7 +10,6 @@ import { MessageModel } from '../generated/prisma/models/Message.js';
 import { TelegramMessageWithReplyTo } from '../Repositories/Types.js';
 import { TelegramService } from '../TelegramService.js';
 
-/** Regex matching the command name. */
 const COMMAND_NAME = /^\/(.*)@/;
 
 /** Executes commands written as /xyz@BotName in allowlisted chats. */

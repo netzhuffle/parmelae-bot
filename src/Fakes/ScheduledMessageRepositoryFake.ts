@@ -1,8 +1,5 @@
 import { ScheduledMessageModel } from '../generated/prisma/models/ScheduledMessage.js';
 
-/**
- * Fake implementation of ScheduledMessageRepository for testing.
- */
 export class ScheduledMessageRepositoryFake {
   private scheduledMessages: ScheduledMessageModel[] = [];
   private nextId = 1;
@@ -18,7 +15,6 @@ export class ScheduledMessageRepositoryFake {
   public createShouldThrow = false;
   public createError: Error | null = null;
 
-  /** Stores a scheduled message. */
   async create(
     sendAt: Date,
     text: string,
@@ -45,7 +41,6 @@ export class ScheduledMessageRepositoryFake {
     return Promise.resolve(scheduledMessage);
   }
 
-  /** Deletes a scheduled message. */
   async delete(id: number): Promise<ScheduledMessageModel> {
     this.deleteCallArgs.push(id);
 
@@ -59,7 +54,6 @@ export class ScheduledMessageRepositoryFake {
     return Promise.resolve(message);
   }
 
-  /** Returns the list of all scheduled messages. */
   retrieveAll(): Promise<ScheduledMessageModel[]> {
     this.retrieveAllCallArgs.push(null);
     return Promise.resolve([...this.scheduledMessages]);

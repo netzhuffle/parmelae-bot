@@ -11,7 +11,6 @@ import { ToolsNodeFactory } from './ToolsNodeFactory.js';
 
 describe('AgentStateGraphFactory', () => {
   it('should create factory with dependencies', () => {
-    // Arrange
     const agentNodeFactory = mock(() => 'agent-node') as unknown as ModelNodeFactory;
     const toolsNodeFactory = mock(() => 'tools-node') as unknown as ToolsNodeFactory;
     const toolCallAnnouncementNodeFactory = mock(
@@ -21,7 +20,6 @@ describe('AgentStateGraphFactory', () => {
       () => 'persistence-node',
     ) as unknown as ToolResponsePersistenceNodeFactory;
 
-    // Act
     const factory = new AgentStateGraphFactory(
       agentNodeFactory,
       toolsNodeFactory,
@@ -29,13 +27,11 @@ describe('AgentStateGraphFactory', () => {
       toolResponsePersistenceNodeFactory,
     );
 
-    // Assert
     expect(factory).toBeDefined();
     expect(factory).toBeInstanceOf(AgentStateGraphFactory);
   });
 
   it('should call factory create methods when building graph', () => {
-    // Arrange
     const mockBoundLlm = { invoke: mock(() => Promise.resolve({})) };
     const mockBindTools = mock(() => mockBoundLlm);
     const mockLlm = {
@@ -44,7 +40,6 @@ describe('AgentStateGraphFactory', () => {
     const tools: StructuredTool[] = [];
     const announceToolCall = mock(() => Promise.resolve(123));
 
-    // Create mock functions separately for proper assertion tracking
     const mockAgentNodeFactoryCreate = mock(() => () => ({}));
     const mockToolsNodeFactoryCreate = mock(() => () => ({}));
     const mockToolCallAnnouncementNodeFactoryCreate = mock(() => () => ({}));
@@ -70,14 +65,8 @@ describe('AgentStateGraphFactory', () => {
       toolResponsePersistenceNodeFactory,
     );
 
-    // Act & Assert - Test should validate calls without requiring graph compilation
-    try {
-      factory.create({ tools, llm: mockLlm, announceToolCall });
-    } catch {
-      // Expected to fail at LangGraph compilation, but our factory logic should execute
-    }
+    factory.create({ tools, llm: mockLlm, announceToolCall });
 
-    // Verify our factory methods were called using stored mock references
     expect(mockBindTools).toHaveBeenCalledWith(tools);
     expect(mockAgentNodeFactoryCreate).toHaveBeenCalledWith(mockBoundLlm);
     expect(mockToolsNodeFactoryCreate).toHaveBeenCalledWith(tools);

@@ -43,13 +43,11 @@ import { SCHEDULE_MESSAGE_TOOL_NAME } from './Tools/ScheduleMessageTool.js';
 import { ScheduleMessageToolFactory } from './Tools/ScheduleMessageToolFactory.js';
 import { WebBrowserToolFactory } from './Tools/WebBrowserToolFactory.js';
 
-/** Enhanced response from ChatGPT agent including tool call message IDs */
 export interface ChatGptAgentResponse {
   message: ChatGptMessage;
   toolCallMessageIds: number[];
 }
 
-/** The context for the tools. */
 export interface ToolContext {
   chatId: bigint;
   userId: bigint;
@@ -79,11 +77,6 @@ function assertIsToolContext(value: unknown): asserts value is ToolContext {
   assert('identityResolver' in value);
 }
 
-/**
- * Gets the tool context from the config.
- * @param config - The LangGraph Runnable config to get the tool context from.
- * @returns The tool context.
- */
 export function getToolContext(config: LangGraphRunnableConfig): ToolContext {
   assertIsToolContext(config.configurable);
   return config.configurable;
@@ -116,7 +109,6 @@ export function createTestToolConfig(context: Partial<ToolContext>): {
   };
 }
 
-/** ChatGPT Agent Service */
 @injectable()
 export class ChatGptAgentService {
   private readonly tools: (StructuredTool | Tool)[] = [
@@ -158,20 +150,6 @@ export class ChatGptAgentService {
     ];
   }
 
-  /**
-   * Generates and returns a message using an agent executor and tools.
-   *
-   * **Tool Merge Precedence:** global tools → identity.tools → schedule → intermediate
-   * **Prompt Source:** Uses identity.prompt internally (must include 'conversation' placeholder)
-   * **Identity.tools Contract:** Must be safe to reuse across calls (no mutable internal state)
-   * **Critical Tool Protection:** Identity tools with reserved names ('schedule-message', 'intermediate-answer') are filtered out with warnings
-   *
-   * @param message - The message to respond to
-   * @param conversation - Recent conversation history for context
-   * @param announceToolCall - Callback to announce tool calls (e.g., send to Telegram)
-   * @param identity - Bot identity containing prompt template and tools
-   * @param retries - Current retry attempt (internal use)
-   */
   async generate(
     message: MessageModel,
     conversation: Conversation,
@@ -215,30 +193,21 @@ export class ChatGptAgentService {
     }
   }
 
-  /**
-   * Builds the complete tools array by merging global tools with identity-specific tools.
-   *
-   * **Tool Merge Order:** global tools → identity.tools → schedule → intermediate
-   * **Critical Tool Protection:** Identity tools with reserved names ('schedule-message', 'intermediate-answer')
-   * are filtered out with warnings to prevent system instability
-   *
-   * @param identity - The bot identity containing prompt and tools
-   * @param message - The message being processed (needed for dynamic tool creation)
-   * @returns Complete tools array ready for agent creation
-   */
   private buildTools(identity: Identity, message: MessageModel): (StructuredTool | Tool)[] {
-    // Guard against identity tools shadowing critical system tools
     const criticalToolNames = new Set([SCHEDULE_MESSAGE_TOOL_NAME, INTERMEDIATE_ANSWER_TOOL_NAME]);
-    const conflictingTools = identity.tools.filter((tool) => criticalToolNames.has(tool.name));
+    const conflictingTools: string[] = [];
+    const identityTools = identity.tools.filter((tool) => {
+      if (!criticalToolNames.has(tool.name)) return true;
+      conflictingTools.push(tool.name);
+      return false;
+    });
     if (conflictingTools.length > 0) {
       console.warn(
-        `Identity "${identity.name}" defines tools that conflict with critical system tools: ${conflictingTools.map((t) => t.name).join(', ')}. ` +
+        `Identity "${identity.name}" defines tools that conflict with critical system tools: ${conflictingTools.join(', ')}. ` +
           'These will be ignored to prevent system instability.',
       );
     }
 
-    // Merge global tools with identity-specific tools (excluding conflicts)
-    const identityTools = identity.tools.filter((tool) => !criticalToolNames.has(tool.name));
     return [
       ...this.tools,
       ...identityTools,

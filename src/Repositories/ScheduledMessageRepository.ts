@@ -3,7 +3,6 @@ import { injectable } from 'inversify';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { ScheduledMessageModel } from '../generated/prisma/models/ScheduledMessage.js';
 
-/** Repository for scheduled messages */
 @injectable()
 export class ScheduledMessageRepository {
   constructor(private readonly prisma: PrismaClient) {}

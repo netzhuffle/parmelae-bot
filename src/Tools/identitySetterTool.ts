@@ -12,9 +12,6 @@ const schema = z.object({
 
 type IdentitySetterInput = z.infer<typeof schema>;
 
-/**
- * Tool to set which bot identity should be used for a chat.
- */
 export const identitySetterTool = tool(
   ({ identity }: IdentitySetterInput, config: LangGraphRunnableConfig): string => {
     const context = getToolContext(config);

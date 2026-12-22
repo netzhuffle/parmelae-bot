@@ -13,10 +13,8 @@ import { StickerIdReplyStrategy } from './ReplyStrategies/StickerIdReplyStrategy
 import { ReplyStrategy } from './ReplyStrategy.js';
 import { TelegramMessageWithRelations } from './Repositories/Types.js';
 
-/** Finds the ReplyStrategy to handle a given message. */
 @injectable()
 export class ReplyStrategyFinder {
-  /** All possible strategies, in order. One strategy must handle the message. */
   private readonly strategies: readonly ReplyStrategy[];
 
   constructor(
@@ -32,34 +30,15 @@ export class ReplyStrategyFinder {
     nullReplyStrategy: NullReplyStrategy,
   ) {
     this.strategies = [
-      // Replies with Sticker file_id in private chats.
       stickerIdReplyStrategy,
-
-      // Welcomes new chat members.
       newMembersReplyStrategy,
-
-      // Comments a message when somebody replies with (just) the bot’s name.
       commentReplyStrategy,
-
-      // Executes commands written as /xyz@BotName in allowlisted chats.
       commandReplyStrategy,
-
-      // Handles messages mentioning or replying to the bot in allowlisted chats.
       botMentionReplyStrategy,
-
-      // Repeats a message that two other users wrote.
       messageRepetitionReplyStrategy,
-
-      // Replies with a nickname when the text contains <Spitzname>.
       nicknameReplyStrategy,
-
-      // Picks a message by random chance to reply with a generated message.
       randomizedGeneratedReplyStrategy,
-
-      // Picks a message by random chance to reply with a random sticker.
       randomizedStickerReplyStrategy,
-
-      // Do nothing (catch all last rule).
       nullReplyStrategy,
     ];
   }

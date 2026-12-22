@@ -1,6 +1,3 @@
-/**
- * Commands recognized by the bot.
- */
 export const Commands = {
   /** Informs the user about the capabilities of the bot. */
   Info: 'info',
@@ -10,7 +7,4 @@ export const Commands = {
   Unknown: 'unknown',
 } as const;
 
-/**
- * Commands recognized by the bot.
- */
 export type Command = (typeof Commands)[keyof typeof Commands];

@@ -2,12 +2,14 @@ import { describe, beforeEach, it, afterEach, expect } from 'bun:test';
 
 import { AIMessage, HumanMessage, ToolMessage } from '@langchain/core/messages';
 
+import { ToolCallAnnouncementNodeFactory } from './AgentStateGraph/ToolCallAnnouncementNodeFactory.js';
 import { BotIdentityContext } from './BotIdentityContext.js';
 import { ConversationService } from './ConversationService.js';
 import { MessageRepositoryFake } from './Fakes/MessageRepositoryFake.js';
 import { TelegramServiceFake } from './Fakes/TelegramServiceFake.js';
 import { MessageHistoryService } from './MessageHistoryService.js';
 import { MessageRepository } from './Repositories/MessageRepository.js';
+import { renderTelegramMarkdownSource } from './TelegramMarkdownSource.js';
 
 describe('ConversationService Integration', () => {
   let conversationService: ConversationService;
@@ -21,7 +23,6 @@ describe('ConversationService Integration', () => {
     telegramService = new TelegramServiceFake();
     botContext = { username: 'testbot' };
 
-    // Use real services for integration testing
     messageHistoryService = new MessageHistoryService(
       messageRepository as unknown as MessageRepository,
     );
@@ -33,12 +34,48 @@ describe('ConversationService Integration', () => {
   });
 
   describe('getConversation with tool call messages', () => {
+    it.each(['raw', 'Telegram'])(
+      'restores assistant prose after multiline tool announcements in %s storage',
+      async (storage) => {
+        const content = 'Okay.\n[intermediate-answer]';
+        const toolCalls = [
+          { id: '1', name: 'intermediate-answer', args: { input: 'Working' } },
+          { id: '2', name: 'schedule-message', args: { input: '60,hello\nworld' } },
+        ];
+        const announce = new ToolCallAnnouncementNodeFactory().create(async (text) => {
+          return messageRepository.addMessage({
+            id: 1,
+            text: storage === 'Telegram' ? renderTelegramMarkdownSource(text) : text,
+            toolCalls,
+            from: {
+              id: BigInt(789),
+              isBot: true,
+              firstName: 'Bot',
+              lastName: null,
+              username: 'testbot',
+              languageCode: null,
+            },
+          }).id;
+        });
+        await announce({
+          messages: [new AIMessage({ content, tool_calls: toolCalls })],
+          toolExecution: {},
+          toolCallMessageIds: [],
+        });
+
+        const conversation = await conversationService.getConversation(1, 1, botContext);
+        expect(conversation.messages[0]).toMatchObject({
+          content: storage === 'Telegram' ? 'Okay.\n\\[intermediate-answer\\]' : content,
+          tool_calls: toolCalls,
+        });
+      },
+    );
+
     it('should include tool call messages in chronological order in the conversation flow', async () => {
       const chatId = BigInt(100);
       const botUserId = BigInt(999);
       const userUserId = BigInt(123);
 
-      // 1. User message that triggers tool calls
       messageRepository.addMessage({
         id: 1,
         chatId,
@@ -56,7 +93,6 @@ describe('ConversationService Integration', () => {
         toolCallMessages: [],
       });
 
-      // 2. Tool call announcement messages (these would be created during tool execution)
       const toolCallMessage1 = messageRepository.addMessage({
         id: 2,
         chatId,
@@ -105,12 +141,11 @@ describe('ConversationService Integration', () => {
         toolCallMessages: [],
       });
 
-      // 3. Final AI response message that replies to the user message and links tool call messages
       messageRepository.addMessage({
         id: 4,
         chatId,
         fromId: botUserId,
-        replyToMessageId: 1, // Reply to the original user message
+        replyToMessageId: 1,
         text: 'Based on the weather and time information, here is your answer: It is currently sunny and 22°C in London, and the time is 14:30 UTC.',
         from: {
           id: botUserId,
@@ -122,42 +157,34 @@ describe('ConversationService Integration', () => {
         },
         toolCalls: [],
         toolMessages: [],
-        toolCallMessages: [toolCallMessage1, toolCallMessage2], // Link to tool call messages
+        toolCallMessages: [toolCallMessage1, toolCallMessage2],
       });
 
-      // Get the conversation starting from the final message
       const conversation = await conversationService.getConversation(4, 10, botContext);
 
-      // Verify the complete conversation flow
       expect(conversation.messages).toHaveLength(6);
 
-      // 1. User message
       expect(conversation.messages[0]).toBeInstanceOf(HumanMessage);
       expect(conversation.messages[0].content).toBe(
         'What is the weather in London and what time is it?',
       );
 
-      // 2. First tool call announcement (converted to AIMessage)
       expect(conversation.messages[1]).toBeInstanceOf(AIMessage);
       expect(conversation.messages[1].content).toBe('Calling weather tool for London...');
 
-      // 3. First tool response
       expect(conversation.messages[2]).toBeInstanceOf(ToolMessage);
       const toolMessage1 = conversation.messages[2] as ToolMessage;
       expect(toolMessage1.tool_call_id).toBe('call-weather-123');
       expect(toolMessage1.content).toBe('Weather in London: Sunny, 22°C');
 
-      // 4. Second tool call announcement (converted to AIMessage)
       expect(conversation.messages[3]).toBeInstanceOf(AIMessage);
       expect(conversation.messages[3].content).toBe('Calling time tool for current time...');
 
-      // 5. Second tool response
       expect(conversation.messages[4]).toBeInstanceOf(ToolMessage);
       const toolMessage2 = conversation.messages[4] as ToolMessage;
       expect(toolMessage2.tool_call_id).toBe('call-time-456');
       expect(toolMessage2.content).toBe('Current time: 14:30 UTC');
 
-      // 6. Final AI response with tool calls
       expect(conversation.messages[5]).toBeInstanceOf(AIMessage);
       const finalAIMessage = conversation.messages[5] as AIMessage;
       expect(finalAIMessage.content).toBe(
@@ -171,7 +198,6 @@ describe('ConversationService Integration', () => {
       const botUserId = BigInt(999);
       const userUserId = BigInt(456);
 
-      // User message
       messageRepository.addMessage({
         id: 10,
         chatId,
@@ -189,7 +215,6 @@ describe('ConversationService Integration', () => {
         toolCallMessages: [],
       });
 
-      // Tool call announcement message
       const searchToolCallMessage = messageRepository.addMessage({
         id: 11,
         chatId,
@@ -214,12 +239,11 @@ describe('ConversationService Integration', () => {
         toolCallMessages: [],
       });
 
-      // Final response that replies to the user message
       messageRepository.addMessage({
         id: 12,
         chatId,
         fromId: botUserId,
-        replyToMessageId: 10, // Reply to the original user message
+        replyToMessageId: 10,
         text: 'Here is what I found about TypeScript: TypeScript is a strongly typed programming language that builds on JavaScript.',
         from: {
           id: botUserId,
@@ -238,15 +262,12 @@ describe('ConversationService Integration', () => {
 
       expect(conversation.messages).toHaveLength(4);
 
-      // User message
       expect(conversation.messages[0]).toBeInstanceOf(HumanMessage);
       expect(conversation.messages[0].content).toBe('Search for information about TypeScript');
 
-      // Tool call announcement
       expect(conversation.messages[1]).toBeInstanceOf(AIMessage);
       expect(conversation.messages[1].content).toBe('Searching for TypeScript information...');
 
-      // Tool response
       expect(conversation.messages[2]).toBeInstanceOf(ToolMessage);
       const toolMessage = conversation.messages[2] as ToolMessage;
       expect(toolMessage.tool_call_id).toBe('call-search-789');
@@ -254,7 +275,6 @@ describe('ConversationService Integration', () => {
         'TypeScript is a strongly typed programming language that builds on JavaScript.',
       );
 
-      // Final AI response
       expect(conversation.messages[3]).toBeInstanceOf(AIMessage);
       const aiMessage = conversation.messages[3] as AIMessage;
       expect(aiMessage.content).toBe(
@@ -267,7 +287,6 @@ describe('ConversationService Integration', () => {
       const chatId = BigInt(300);
       const userUserId = BigInt(789);
 
-      // Simple user message without any tool calls
       messageRepository.addMessage({
         id: 20,
         chatId,
@@ -285,12 +304,11 @@ describe('ConversationService Integration', () => {
         toolCallMessages: [],
       });
 
-      // Simple bot response without tool calls that replies to user message
       messageRepository.addMessage({
         id: 21,
         chatId,
         fromId: BigInt(999),
-        replyToMessageId: 20, // Reply to the original user message
+        replyToMessageId: 20,
         text: 'Hello! I am doing well, thank you for asking.',
         from: {
           id: BigInt(999),
@@ -308,11 +326,9 @@ describe('ConversationService Integration', () => {
 
       expect(conversation.messages).toHaveLength(2);
 
-      // User message
       expect(conversation.messages[0]).toBeInstanceOf(HumanMessage);
       expect(conversation.messages[0].content).toBe('Hello, how are you?');
 
-      // Bot response
       expect(conversation.messages[1]).toBeInstanceOf(AIMessage);
       expect(conversation.messages[1].content).toBe(
         'Hello! I am doing well, thank you for asking.',

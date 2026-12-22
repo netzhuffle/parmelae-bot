@@ -19,10 +19,6 @@ type TelegramRenderableEntity =
   | DateTimeEntity
   | ExpandableBlockquoteEntity;
 
-/**
- * Lightweight stub for Telegraf instances in tests.
- * Implements only the methods actually used by the codebase.
- */
 export class TelegrafStub {
   public callApiCalls: {
     apiMethod: string;
@@ -144,7 +140,6 @@ export class TelegrafStub {
     };
   }
 
-  // Event listener methods (no-op in tests)
   on(): this {
     return this;
   }

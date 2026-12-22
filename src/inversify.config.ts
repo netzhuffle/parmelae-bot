@@ -15,7 +15,6 @@ const container = new Container({
   autobind: true,
 });
 
-// Bind Pokemon TCG Pocket YAML file
 container.bind(POKEMON_TCGP_YAML_SYMBOL).toDynamicValue(async (): Promise<Sets> => {
   const { default: sets } = await import('../resources/tcgpcards.yaml');
   return sets as Sets;

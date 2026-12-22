@@ -9,7 +9,6 @@ import { MessageStorageService } from './MessageStorageService.js';
 import { UnstoredMessageWithRelations } from './Repositories/Types.js';
 import { TelegramMessageService } from './TelegramMessageService.js';
 
-// Interface for accessing private methods in tests
 interface TelegramMessageServiceWithPrivates {
   getUser: (user: Typegram.User) => UserModel;
 }
@@ -49,9 +48,9 @@ describe('TelegramMessageService', () => {
     it('should accept config bot when Telegram API correctly marks it as bot', () => {
       const configBot: Typegram.User = {
         id: 123,
-        is_bot: true, // Configured bot must be marked as bot in Telegram API
+        is_bot: true,
         first_name: 'ConfigBot',
-        username: 'config_bot', // Same as config.primaryBot.username
+        username: 'config_bot',
       };
 
       const result = (service as unknown as TelegramMessageServiceWithPrivates).getUser(configBot);
@@ -65,9 +64,9 @@ describe('TelegramMessageService', () => {
     it('should assert when config bot is not marked as bot in Telegram API', () => {
       const configBotWithWrongFlag: Typegram.User = {
         id: 123,
-        is_bot: false, // This violates the invariant
+        is_bot: false,
         first_name: 'ConfigBot',
-        username: 'config_bot', // Same as config.primaryBot.username
+        username: 'config_bot',
       };
 
       expect(() =>
@@ -110,7 +109,7 @@ describe('TelegramMessageService', () => {
         id: 999,
         is_bot: true,
         first_name: 'BotWithoutUsername',
-        username: undefined, // Missing username violates invariant
+        username: undefined,
       };
 
       expect(() =>
@@ -123,7 +122,7 @@ describe('TelegramMessageService', () => {
         id: 888,
         is_bot: true,
         first_name: 'BotWithEmptyUsername',
-        username: '', // Empty username violates invariant
+        username: '',
       };
 
       expect(() =>
@@ -136,7 +135,6 @@ describe('TelegramMessageService', () => {
         id: 111,
         is_bot: false,
         first_name: 'MinimalUser',
-        // No last_name, username, or language_code
       };
 
       const result = (service as unknown as TelegramMessageServiceWithPrivates).getUser(

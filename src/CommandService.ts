@@ -6,7 +6,6 @@ import { NotExhaustiveSwitchError } from './NotExhaustiveSwitchError.js';
 import { TelegramMessageWithReplyTo } from './Repositories/Types.js';
 import { StreamingTextSink } from './StreamingTextSink.js';
 
-/** Executes a command */
 @injectable()
 export class CommandService {
   constructor(private readonly replyGenerator: ReplyGenerator) {}

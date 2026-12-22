@@ -18,12 +18,8 @@ interface BackupFile {
   size: number;
 }
 
-/**
- * Get all available backup files
- */
 async function getAvailableBackups(): Promise<BackupFile[]> {
   try {
-    // Use Bun's shell to list files
     const result = await $`find ${BACKUP_DIR} -name "${BACKUP_PREFIX}*.db" -type f`.text();
     const files = result.trim().split('\n').filter(Boolean);
 
@@ -44,7 +40,6 @@ async function getAvailableBackups(): Promise<BackupFile[]> {
       }),
     );
 
-    // Sort by creation time (newest first)
     return fileStats.toSorted((a, b) => b.created.getTime() - a.created.getTime());
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
@@ -53,12 +48,8 @@ async function getAvailableBackups(): Promise<BackupFile[]> {
   }
 }
 
-/**
- * Verify backup file integrity
- */
 function verifyBackup(backupPath: string): boolean {
   try {
-    // Verify integrity using sqlite3 CLI
     const integrity = Bun.spawnSync({
       cmd: ['sqlite3', '-readonly', backupPath, 'PRAGMA integrity_check;'],
       stdout: 'pipe',
@@ -77,9 +68,6 @@ function verifyBackup(backupPath: string): boolean {
   }
 }
 
-/**
- * Create a backup of the current database before restoration
- */
 async function backupCurrentDatabase() {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const currentBackupPath = join(BACKUP_DIR, `pre-restore-backup-${timestamp}.db`);
@@ -102,28 +90,21 @@ async function backupCurrentDatabase() {
   }
 }
 
-/**
- * Restore database from backup
- */
 async function restoreDatabase(backupPath: string): Promise<boolean> {
   console.log(`🔄 Starting database restoration...`);
   console.log(`📁 Source backup: ${backupPath}`);
   console.log(`📁 Target database: ${DB_PATH}`);
 
   try {
-    // Verify backup integrity
     if (!verifyBackup(backupPath)) {
       throw new Error('Backup verification failed');
     }
 
-    // Create backup of current database
     const currentBackup = await backupCurrentDatabase();
 
-    // Perform restoration
     console.log(`🔄 Restoring database...`);
     await $`cp ${backupPath} ${DB_PATH}`.quiet();
 
-    // Verify restoration
     console.log(`✅ Verifying restoration...`);
     if (!verifyBackup(DB_PATH)) {
       throw new Error('Restoration verification failed');
@@ -143,9 +124,6 @@ async function restoreDatabase(backupPath: string): Promise<boolean> {
   }
 }
 
-/**
- * Display available backups and get user selection
- */
 async function selectBackup(): Promise<BackupFile | null> {
   const backups = await getAvailableBackups();
 
@@ -186,9 +164,6 @@ async function selectBackup(): Promise<BackupFile | null> {
   });
 }
 
-/**
- * Format file size in human-readable format
- */
 function formatFileSize(bytes: number): string {
   if (bytes === 0) return '0 Bytes';
 
@@ -199,9 +174,6 @@ function formatFileSize(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-/**
- * Main execution
- */
 async function main() {
   console.log(`🔄 Database Restore Tool`);
   console.log(`📁 Backup directory: ${BACKUP_DIR}`);
@@ -246,7 +218,6 @@ async function main() {
   }
 }
 
-// Run if called directly
 if (import.meta.url === `file://${Bun.argv[1]}`) {
   void main();
 }

@@ -15,13 +15,10 @@ import {
   UnstoredMessageWithRelations,
 } from './Types.js';
 
-/** Number of milliseconds in a day */
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 
-/** Number of milliseconds in 7 days */
 const SEVEN_DAYS_IN_MILLISECONDS = 7 * DAY_IN_MILLISECONDS;
 
-/** Include pattern for telegram messages with telegram-specific relations */
 const TELEGRAM_MESSAGE_INCLUDE = {
   include: {
     chat: true,
@@ -39,7 +36,6 @@ const TELEGRAM_MESSAGE_INCLUDE = {
   },
 } satisfies Prisma.MessageDefaultArgs;
 
-/** Include pattern for conversation messages with full tool context */
 const CONVERSATION_MESSAGE_INCLUDE = {
   include: {
     from: true,
@@ -55,7 +51,6 @@ const CONVERSATION_MESSAGE_INCLUDE = {
   },
 } satisfies Prisma.MessageDefaultArgs;
 
-/** Repository for messages */
 @injectable()
 export class MessageRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -152,15 +147,15 @@ export class MessageRepository {
     return messagesToDelete;
   }
 
-  /**
-   * Updates the toolCalls field for a message.
-   * @param messageId - The ID of the message to update.
-   * @param toolCalls - The tool calls JSON data to store.
-   */
-  async updateToolCalls(messageId: number, toolCalls: Prisma.InputJsonValue): Promise<void> {
+  async updateToolCalls(
+    messageId: number,
+    toolCalls: Prisma.InputJsonValue,
+    responses: { toolCallId: string; text: string }[],
+  ): Promise<void> {
     await this.prisma.message.update({
       where: { id: messageId },
-      data: { toolCalls },
+      data: { toolCalls, toolMessages: { create: responses } },
+      select: { id: true },
     });
   }
 
@@ -174,7 +169,7 @@ export class MessageRepository {
     toolCallMessageIds: number[],
   ): Promise<void> {
     if (toolCallMessageIds.length === 0) {
-      return; // No tool call messages to link
+      return;
     }
 
     await this.prisma.message.update({

@@ -1,7 +1,6 @@
 import { DallEAPIWrapper } from '@langchain/openai';
 import { injectable } from 'inversify';
 
-/** DALL·E Service */
 @injectable()
 export class DallEService {
   constructor(private readonly dallEApiWrapper: DallEAPIWrapper) {}

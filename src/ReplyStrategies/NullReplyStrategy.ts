@@ -9,7 +9,7 @@ export class NullReplyStrategy implements ReplyStrategy {
     return true;
   }
 
-  async handle(): Promise<void> {
-    // Do nothing.
+  handle(): Promise<void> {
+    return Promise.resolve();
   }
 }

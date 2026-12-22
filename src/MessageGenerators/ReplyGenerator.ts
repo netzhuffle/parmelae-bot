@@ -9,15 +9,11 @@ import { StreamingTextSink } from '../StreamingTextSink.js';
 import { Identity } from './Identities/Identity.js';
 import { SchiParmelaeIdentity } from './Identities/SchiParmelaeIdentity.js';
 
-/** Enhanced response from ReplyGenerator including tool call message IDs */
 export interface ReplyGeneratorResponse {
   text: string;
   toolCallMessageIds: number[];
 }
 
-/**
- * A generator for replies to a message after executing necessary commands.
- */
 @injectable()
 export class ReplyGenerator {
   constructor(
@@ -63,9 +59,6 @@ export class ReplyGenerator {
     };
   }
 
-  /**
-   * Gets the appropriate identity for a given chat, falling back to default if none set.
-   */
   private getIdentityForChat(chatId: bigint): Identity {
     return this.config.identityByChatId.get(chatId) ?? this.schiParmelaeIdentity;
   }

@@ -4,9 +4,6 @@ import * as z from 'zod';
 
 import { getToolContext } from '../ChatGptAgentService.js';
 
-/**
- * Tool to query which bot identity is currently used for a chat.
- */
 export const identityQueryTool = tool(
   (_input: Record<string, never>, config: LangGraphRunnableConfig): string => {
     const context = getToolContext(config);

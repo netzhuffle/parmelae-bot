@@ -7,16 +7,12 @@ import {
   UnstoredMessageWithRelations,
 } from './Repositories/Types.js';
 
-/** First hour to reply to old messages in. */
 const MAIN_CHAT_TIME_STARTING_HOUR = 11;
 
-/** Last hour to reply to old messages in. */
 const MAIN_CHAT_TIME_ENDING_HOUR = 23;
 
-/** Milliseconds per hour. */
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 
-/** Handles the message database storage. */
 @injectable()
 export class MessageStorageService {
   constructor(private readonly messageRepository: MessageRepository) {}
