@@ -50,12 +50,16 @@
       {
         "patterns": [
           {
-            "group": ["**/generated/prisma/client*"],
+            "group": ["**/generated/prisma/client*", "**/generated/prisma/browser*"],
             "allowImportNames": ["Prisma", "PrismaClient"],
             "message": "Import models from generated/prisma/models/<Model> and enums from generated/prisma/enums."
           },
           {
-            "group": ["**/generated/prisma/models", "**/generated/prisma/models.js"],
+            "group": [
+              "**/generated/prisma/models",
+              "**/generated/prisma/models.js",
+              "**/generated/prisma/models.ts"
+            ],
             "message": "Import the individual generated/prisma/models/<Model> file."
           }
         ]
