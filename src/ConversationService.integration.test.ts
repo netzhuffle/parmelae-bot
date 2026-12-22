@@ -9,6 +9,7 @@ import { MessageRepositoryFake } from './Fakes/MessageRepositoryFake.js';
 import { TelegramServiceFake } from './Fakes/TelegramServiceFake.js';
 import { MessageHistoryService } from './MessageHistoryService.js';
 import { MessageRepository } from './Repositories/MessageRepository.js';
+import { renderTelegramMarkdownSource } from './TelegramMarkdownSource.js';
 
 describe('ConversationService Integration', () => {
   let conversationService: ConversationService;
@@ -33,36 +34,42 @@ describe('ConversationService Integration', () => {
   });
 
   describe('getConversation with tool call messages', () => {
-    it('restores assistant prose after announcing multiline tool arguments', async () => {
-      const content = 'Okay.\n[intermediate-answer]';
-      const toolCalls = [
-        { id: '1', name: 'intermediate-answer', args: { input: 'Working' } },
-        { id: '2', name: 'schedule-message', args: { input: '60,hello\nworld' } },
-      ];
-      const announce = new ToolCallAnnouncementNodeFactory().create(async (text) => {
-        return messageRepository.addMessage({
-          id: 1,
-          text,
-          toolCalls,
-          from: {
-            id: BigInt(789),
-            isBot: true,
-            firstName: 'Bot',
-            lastName: null,
-            username: 'testbot',
-            languageCode: null,
-          },
-        }).id;
-      });
-      await announce({
-        messages: [new AIMessage({ content, tool_calls: toolCalls })],
-        toolExecution: {},
-        toolCallMessageIds: [],
-      });
+    it.each(['raw', 'Telegram'])(
+      'restores assistant prose after multiline tool announcements in %s storage',
+      async (storage) => {
+        const content = 'Okay.\n[intermediate-answer]';
+        const toolCalls = [
+          { id: '1', name: 'intermediate-answer', args: { input: 'Working' } },
+          { id: '2', name: 'schedule-message', args: { input: '60,hello\nworld' } },
+        ];
+        const announce = new ToolCallAnnouncementNodeFactory().create(async (text) => {
+          return messageRepository.addMessage({
+            id: 1,
+            text: storage === 'Telegram' ? renderTelegramMarkdownSource(text) : text,
+            toolCalls,
+            from: {
+              id: BigInt(789),
+              isBot: true,
+              firstName: 'Bot',
+              lastName: null,
+              username: 'testbot',
+              languageCode: null,
+            },
+          }).id;
+        });
+        await announce({
+          messages: [new AIMessage({ content, tool_calls: toolCalls })],
+          toolExecution: {},
+          toolCallMessageIds: [],
+        });
 
-      const conversation = await conversationService.getConversation(1, 1, botContext);
-      expect(conversation.messages[0]).toMatchObject({ content, tool_calls: toolCalls });
-    });
+        const conversation = await conversationService.getConversation(1, 1, botContext);
+        expect(conversation.messages[0]).toMatchObject({
+          content: storage === 'Telegram' ? 'Okay.\n\\[intermediate-answer\\]' : content,
+          tool_calls: toolCalls,
+        });
+      },
+    );
 
     it('should include tool call messages in chronological order in the conversation flow', async () => {
       const chatId = BigInt(100);

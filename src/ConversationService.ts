@@ -11,6 +11,7 @@ import { ChatGptService } from './ChatGptService.js';
 import { Conversation } from './Conversation.js';
 import { MessageHistoryService } from './MessageHistoryService.js';
 import type { MessageWithUserAndToolMessages } from './Repositories/Types.js';
+import { renderTelegramMarkdownSource } from './TelegramMarkdownSource.js';
 import { TelegramService } from './TelegramService.js';
 import { formatToolCallAnnouncement } from './ToolCallAnnouncement.js';
 
@@ -168,11 +169,13 @@ export class ConversationService {
     for (const format of ['plain', 'quoted'] as const) {
       const announcement = formatToolCallAnnouncement(calls, format);
       if (!announcement) break;
-      if (text === announcement) return '';
-      const suffix = `\n${announcement}`;
-      if (text.endsWith(suffix)) {
-        const content = text.slice(0, -suffix.length);
-        return content.trim() ? content : '';
+      for (const candidate of [announcement, renderTelegramMarkdownSource(announcement)]) {
+        if (text === candidate) return '';
+        const suffix = `\n${candidate}`;
+        if (text.endsWith(suffix)) {
+          const content = text.slice(0, -suffix.length);
+          return content.trim() ? content : '';
+        }
       }
     }
     return text;
