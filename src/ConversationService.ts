@@ -12,6 +12,7 @@ import { Conversation } from './Conversation.js';
 import { MessageHistoryService } from './MessageHistoryService.js';
 import type { MessageWithUserAndToolMessages } from './Repositories/Types.js';
 import { TelegramService } from './TelegramService.js';
+import { formatToolCallAnnouncement } from './ToolCallAnnouncement.js';
 
 @injectable()
 export class ConversationService {
@@ -162,17 +163,18 @@ export class ConversationService {
   }
 
   private extractAIMessageContent(text: string, calls: ToolCall[]): string {
-    const lines = text.split('\n');
-    for (const call of calls.toReversed()) {
-      const last = lines.at(-1)?.trim();
-      if (
-        last === `[${call.name}]` ||
-        (last?.startsWith(`[${call.name}: `) && last.endsWith(']'))
-      ) {
-        lines.pop();
+    if (!text.trim()) return '';
+
+    for (const format of ['plain', 'quoted'] as const) {
+      const announcement = formatToolCallAnnouncement(calls, format);
+      if (!announcement) break;
+      if (text === announcement) return '';
+      const suffix = `\n${announcement}`;
+      if (text.endsWith(suffix)) {
+        const content = text.slice(0, -suffix.length);
+        return content.trim() ? content : '';
       }
     }
-    const content = lines.join('\n');
-    return content.trim() ? content : '';
+    return text;
   }
 }
