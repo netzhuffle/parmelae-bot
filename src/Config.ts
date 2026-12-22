@@ -3,13 +3,13 @@ import assert from 'assert';
 import { injectable } from 'inversify';
 
 import { normalizeUsername } from './BotIdentityContext.js';
-import type { BotConfig, BotConfiguration, GitHubConfig } from './ConfigInterfaces.js';
+import type { BotConfig, BotConfiguration } from './ConfigInterfaces.js';
 import { GptModel, GptModels } from './GptModelsProvider.js';
 import { Identity } from './MessageGenerators/Identities/Identity.js';
 
 /** The configuration options, taken from .env */
 @injectable()
-export class Config implements BotConfig, GitHubConfig {
+export class Config implements BotConfig {
   /** Which GPT language model to use for LangChain agent and tools. Defaults to the cheap model. */
   public gptModel: GptModel = GptModels.Cheap;
 
@@ -31,9 +31,6 @@ export class Config implements BotConfig, GitHubConfig {
   /** The Sentry DSN (optional). */
   public readonly sentryDsn: string | null;
 
-  /** The GitHub Personal Access Token. */
-  public readonly gitHubPersonalAccessToken: string;
-
   /** The SerpAPI API key. */
   public readonly serpApiApiKey: string;
 
@@ -43,13 +40,6 @@ export class Config implements BotConfig, GitHubConfig {
    * Can be private chats, groups, supergroups, or channels.
    */
   public readonly chatAllowlist: readonly bigint[];
-
-  /**
-   * New Git commits are announced in these chats.
-   *
-   * Can be private chats, groups, supergroups, or channels.
-   */
-  public readonly newCommitAnnouncementChats: readonly bigint[];
 
   constructor() {
     // Parse bot configurations
@@ -66,12 +56,6 @@ export class Config implements BotConfig, GitHubConfig {
 
     this.sentryDsn = Bun.env.SENTRY_DSN ?? null;
 
-    assert(
-      Bun.env.GITHUB_PERSONAL_ACCESS_TOKEN,
-      'You must define GIT_HUB_PERSONAL_ACCESS_TOKEN in.env',
-    );
-    this.gitHubPersonalAccessToken = Bun.env.GITHUB_PERSONAL_ACCESS_TOKEN;
-
     assert(Bun.env.SERPAPI_API_KEY, 'You must define SERPAPI_API_KEY in.env');
     this.serpApiApiKey = Bun.env.SERPAPI_API_KEY;
 
@@ -82,19 +66,6 @@ export class Config implements BotConfig, GitHubConfig {
         return BigInt(n);
       } catch {
         throw new Error('CHAT_ALLOWLIST must contain only numbers');
-      }
-    });
-
-    assert(
-      Bun.env.NEW_COMMITS_ANNOUNCEMENT_CHATS,
-      'You must define NEW_COMMIT_ANNOUNCEMENT_CHATS in .env',
-    );
-    const newCommitAnnouncementChatStrings = Bun.env.NEW_COMMITS_ANNOUNCEMENT_CHATS.split(',');
-    this.newCommitAnnouncementChats = newCommitAnnouncementChatStrings.map((chat) => {
-      try {
-        return BigInt(chat);
-      } catch {
-        throw new Error('NEW_COMMIT_ANNOUNCEMENT_CHATS must contain only numbers');
       }
     });
   }

@@ -13,10 +13,8 @@ describe('WebBrowserToolFactory', () => {
     Bun.env.TELEGRAM_TOKEN = 'test-token';
     Bun.env.OPENAI_API_KEY = 'test-openai-key';
     Bun.env.HELICONE_API_KEY = 'test-helicone-key';
-    Bun.env.GITHUB_PERSONAL_ACCESS_TOKEN = 'test-github-token';
     Bun.env.SERPAPI_API_KEY = 'test-serpapi-key';
     Bun.env.CHAT_ALLOWLIST = '123456789';
-    Bun.env.NEW_COMMITS_ANNOUNCEMENT_CHATS = '123456789';
 
     factory = container.get<WebBrowserToolFactory>(WebBrowserToolFactory);
   });

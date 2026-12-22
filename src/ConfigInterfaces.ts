@@ -30,13 +30,6 @@ export interface BotConfig {
 }
 
 /**
- * Narrow interface for GitHub service configuration needs.
- */
-export interface GitHubConfig {
-  readonly newCommitAnnouncementChats: readonly bigint[];
-}
-
-/**
  * Narrow interface for GPT model selection.
  */
 export interface GptConfig {

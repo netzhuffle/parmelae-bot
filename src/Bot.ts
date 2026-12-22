@@ -8,7 +8,6 @@ import { message as messageFilter } from 'telegraf/filters';
 import { BotManager } from './BotManager.js';
 import { Config } from './Config.js';
 import { ErrorService } from './ErrorService.js';
-import { GitHubService } from './GitHubService.js';
 import { MessageStorageService } from './MessageStorageService.js';
 import { OldMessageReplyService } from './OldMessageReplyService.js';
 import { PokemonTcgPocketService } from './PokemonTcgPocket/PokemonTcgPocketService.js';
@@ -25,7 +24,6 @@ export class Bot {
     private readonly botManager: BotManager,
     private readonly config: Config,
     private readonly messageStorage: MessageStorageService,
-    private readonly gitHub: GitHubService,
     private readonly oldMessageReplyService: OldMessageReplyService,
     private readonly messageService: TelegramMessageService,
     private readonly replyStrategyFinder: ReplyStrategyFinder,
@@ -59,7 +57,6 @@ export class Bot {
       },
     );
     this.messageStorage.startDailyDeletion(this.oldMessageReplyService);
-    this.gitHub.announceNewCommits().catch(ErrorService.log);
     this.scheduledMessageService.schedule().catch(ErrorService.log);
     this.pokemonTcgPocketService.synchronizeCardDatabaseWithYamlSource().catch(ErrorService.log);
   }
