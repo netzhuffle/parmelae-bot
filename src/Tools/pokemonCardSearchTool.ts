@@ -62,14 +62,12 @@ export const pokemonCardSearchTool = tool(
     const userId = context.userId;
     const service = context.pokemonTcgPocketService;
 
-    // Parse card identifier
     const { idInfo, cardName } = service.parseCardIdentifier(card);
 
     if (idInfo?.setKey && setKey && idInfo.setKey !== setKey) {
       return CARD_ID_MISMATCH_MESSAGE;
     }
 
-    // Build search parameters
     const searchParams = service.buildSearchParams(
       cardName ?? null,
       setKey ?? null,
@@ -80,10 +78,8 @@ export const pokemonCardSearchTool = tool(
       ownershipFilter ?? undefined,
     );
 
-    // Search for matching cards
     const { cards, idOnlyCards } = await service.searchCardsWithFallback(searchParams, idInfo);
 
-    // Handle no cards found
     if (cards.length === 0) {
       if (idOnlyCards && idOnlyCards.length > 0) {
         const csv = await service.formatCardsAsCsv(idOnlyCards, userId);
@@ -92,8 +88,7 @@ export const pokemonCardSearchTool = tool(
       return NO_CARDS_FOUND_MESSAGE;
     }
 
-    // Format results
-    const csv = await service.formatCardsAsCsv(cards.slice(0, 20), userId);
+    const csv = await service.formatCardsAsCsv(cards.slice(0, 20), userId, booster ?? undefined);
     if (cards.length > 20) {
       return csv + LIMITED_RESULTS_MESSAGE(cards.length - 20, cards.length);
     }

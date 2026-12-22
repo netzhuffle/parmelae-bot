@@ -79,7 +79,6 @@ describe('ShinyAsPotentialSixthCardStrategy', () => {
       const distribution = strategy.slotDistributions[6];
       expect(distribution?.has(Rarity.ONE_SHINY)).toBe(true);
       expect(distribution?.has(Rarity.TWO_SHINY)).toBe(true);
-      // Should only have these two rarities
       expect(distribution?.size).toBe(2);
     });
   });

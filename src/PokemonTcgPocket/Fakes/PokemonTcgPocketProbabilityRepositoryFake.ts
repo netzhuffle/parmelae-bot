@@ -7,19 +7,16 @@ import { ShinyAsPotentialSixthCardStrategy } from '../PackProbabilityStrategies/
 import { PokemonTcgPocketProbabilityService } from '../PokemonTcgPocketProbabilityService.js';
 import { PokemonTcgPocketProbabilityRepository } from '../Repositories/PokemonTcgPocketProbabilityRepository.js';
 
-/** Fake probability repository for testing */
 export class PokemonTcgPocketProbabilityRepositoryFake {
   private countsByRarity = new Map<string, number>();
   private countsIncludingSixPackOnly = new Map<Rarity, number>();
   public countGodPackEligibleByBoosterReturnValue = 0;
 
-  /** Set count for a specific rarity and isSixPackOnly combination (for testing) */
   setCountByRarity(rarity: Rarity, isSixPackOnly: boolean, count: number): void {
     const key = `${rarity}_${isSixPackOnly}`;
     this.countsByRarity.set(key, count);
   }
 
-  /** Set count for a rarity including six-pack-only cards (for testing) */
   setCountIncludingSixPackOnly(rarity: Rarity, count: number): void {
     this.countsIncludingSixPackOnly.set(rarity, count);
   }
@@ -51,7 +48,6 @@ export class PokemonTcgPocketProbabilityRepositoryFake {
   }
 }
 
-/** Creates a probability service wired to fake strategies and repository data. */
 export function createPokemonTcgPocketProbabilityServiceFake(
   repository = new PokemonTcgPocketProbabilityRepositoryFake(),
 ): PokemonTcgPocketProbabilityService {

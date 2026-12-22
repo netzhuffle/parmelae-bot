@@ -71,21 +71,16 @@ export const pokemonCardAddTool = tool(
     const userId = context.userId;
     const service = context.pokemonTcgPocketService;
 
-    // Parse card identifier
     const { idInfo, cardName } = service.parseCardIdentifier(card);
 
     if (idInfo?.setKey && setKey && idInfo.setKey !== setKey) {
       return CARD_ID_MISMATCH_MESSAGE;
     }
 
-    // Build search parameters based on operation
     let ownershipFilter: string | undefined;
     if (operation === 'mark-as-not-needed') {
       ownershipFilter = 'missing';
     }
-    // For 'add' and 'remove', we'll search without filter and filter in memory
-    // Note: searchCardsWithFallback may drop the ownership filter and return
-    // cards with other ownership states, which we handle explicitly below
 
     const searchParams = service.buildSearchParams(
       cardName ?? null,
@@ -97,10 +92,8 @@ export const pokemonCardAddTool = tool(
       ownershipFilter,
     );
 
-    // Search for matching cards
     const { cards, idOnlyCards } = await service.searchCardsWithFallback(searchParams, idInfo);
 
-    // Handle no cards found
     if (cards.length === 0) {
       if (idOnlyCards && idOnlyCards.length > 0) {
         const cardDetails = await service.formatCardsAsCsv(idOnlyCards, userId);
@@ -113,35 +106,18 @@ export const pokemonCardAddTool = tool(
       return NO_CARDS_IN_DB_MESSAGE(operation);
     }
 
-    // Filter cards in memory based on operation
-    let filteredCards = cards;
-    if (operation === 'add') {
-      // Filter for missing OR not_needed cards (allows upgrading not_needed to owned)
-      filteredCards = cards.filter((candidateCard) => {
-        const userOwnership = candidateCard.ownership.find(
-          (ownership) => ownership.userId === userId,
-        );
-        return !userOwnership || userOwnership.status === OwnershipStatus.NOT_NEEDED;
-      });
-    } else if (operation === 'remove') {
-      // Filter for owned OR not_needed cards (allows removing both states)
-      // Note: Partial removal is allowed - we only act on cards the user can actually remove
-      filteredCards = cards.filter((candidateCard) => {
-        const userOwnership = candidateCard.ownership.find(
-          (ownership) => ownership.userId === userId,
-        );
-        return (
-          userOwnership &&
-          (userOwnership.status === OwnershipStatus.OWNED ||
-            userOwnership.status === OwnershipStatus.NOT_NEEDED)
-        );
-      });
+    function eligibleForOperation(candidate: (typeof cards)[number]) {
+      const status = candidate.ownership.find((owner) => owner.userId === userId)?.status;
+      switch (operation) {
+        case 'add':
+          return status !== OwnershipStatus.OWNED;
+        case 'remove':
+          return status !== undefined;
+        default:
+          return true;
+      }
     }
-    // For 'mark-as-not-needed', we initially search for missing cards.
-    // Fallback may return cards with other ownership states (NOT_NEEDED, OWNED),
-    // which we handle explicitly below
-
-    // Handle no cards found after filtering
+    const filteredCards = cards.filter(eligibleForOperation);
     if (filteredCards.length === 0) {
       const displayName = await service.getDisplayName(userId);
       const cardDetails = await service.formatCardsAsCsv(cards, userId);
@@ -150,19 +126,14 @@ export const pokemonCardAddTool = tool(
       } else if (operation === 'remove') {
         return NO_MATCHING_CARDS_IN_COLLECTION_MESSAGE(displayName, cardDetails);
       }
-      // For mark-as-not-needed, this shouldn't happen due to search filter
       return NO_CARDS_IN_DB_MESSAGE(operation);
     }
 
-    // Process found cards
     if (!bulkOperation && filteredCards.length > 1) {
       return MULTIPLE_MATCHES_MESSAGE(await service.formatCardsAsCsv(filteredCards, userId));
     }
 
-    // Check ownership status for mark-as-not-needed operation
     if (operation === 'mark-as-not-needed') {
-      // Check if any cards are owned (could happen through fallback search)
-      // Note: Cards already marked as NOT_NEEDED are allowed and treated idempotently
       const displayName = await service.getDisplayName(userId);
       const ownedCards = filteredCards.filter((candidateCard) =>
         candidateCard.ownership.some(
@@ -176,7 +147,6 @@ export const pokemonCardAddTool = tool(
       }
     }
 
-    // Process the cards
     return service.processCards(filteredCards, userId, operation, bulkOperation);
   },
   {

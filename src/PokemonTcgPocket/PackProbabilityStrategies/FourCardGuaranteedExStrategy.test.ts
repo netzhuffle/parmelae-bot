@@ -100,7 +100,6 @@ describe('FourCardGuaranteedExStrategy', () => {
         Rarity.THREE_DIAMONDS_FOIL,
       ];
 
-      // Check slots 1, 2, and 4
       for (const slot of [1, 2, 4]) {
         const distribution = strategy.slotDistributions[slot as 1 | 2 | 4];
         expect(distribution).toBeDefined();

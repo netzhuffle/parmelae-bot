@@ -1,11 +1,5 @@
 import { Rarity } from '../../generated/prisma/enums.js';
 
-/**
- * Interface for pack probability strategies.
- *
- * All strategies are pure configuration data - no methods, just declarative fields
- * that define "which rarities appear where" in different pack types.
- */
 export interface PackProbabilityStrategy {
   /** Number of cards in the normal pack (before potential sixth card) */
   readonly cardsPerPack: number;

@@ -10,10 +10,16 @@ import { FiveCardsWithoutShinyStrategy } from './PackProbabilityStrategies/FiveC
 import { FourCardGuaranteedExStrategy } from './PackProbabilityStrategies/FourCardGuaranteedExStrategy.js';
 import { ShinyAsPotentialSixthCardStrategy } from './PackProbabilityStrategies/ShinyAsPotentialSixthCardStrategy.js';
 import { PokemonTcgPocketProbabilityService } from './PokemonTcgPocketProbabilityService.js';
-import { PokemonTcgPocketService, RARITY_MAP, Sets, Card } from './PokemonTcgPocketService.js';
+import {
+  PokemonTcgPocketService,
+  SET_PROBABILITY_STRATEGY,
+  BoosterProbabilitiesType,
+  RARITY_MAP,
+  Sets,
+  Card,
+} from './PokemonTcgPocketService.js';
 import { PokemonTcgPocketProbabilityRepository } from './Repositories/PokemonTcgPocketProbabilityRepository.js';
 
-/** Helper function to create a probability service with all strategies */
 function createProbabilityService(
   probabilityRepository?: PokemonTcgPocketProbabilityRepositoryFake,
 ): PokemonTcgPocketProbabilityService {
@@ -85,7 +91,6 @@ describe('PokemonTcgPocketService', () => {
         const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
         await service.synchronizeCardDatabaseWithYamlSource();
 
-        // Verify all cards were created with correct rarities
         const cards = repository.getAllCards();
         expect(cards).toHaveLength(11);
 
@@ -106,7 +111,6 @@ describe('PokemonTcgPocketService', () => {
 
     describe('card number validation', () => {
       it('rejects non-integer card numbers', async () => {
-        // Create a Sets object with invalid card number by constructing it dynamically
         const invalidCards: Record<string, Card> = {
           'not-a-number': { name: 'Invalid Card', rarity: '♢' },
         };
@@ -308,17 +312,14 @@ describe('PokemonTcgPocketService', () => {
         const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
         await service.synchronizeCardDatabaseWithYamlSource();
 
-        // Verify set was created
         const sets = repository.getAllSets();
         expect(sets).toHaveLength(1);
         expect(sets[0].name).toBe('Test Set');
 
-        // Verify default booster was created
         const boosters = repository.getAllBoosters();
         expect(boosters).toHaveLength(1);
         expect(boosters[0].name).toBe('Test Set');
 
-        // Verify card was created and assigned to default booster
         const cards = repository.getAllCards();
         expect(cards).toHaveLength(1);
         expect(cards[0].name).toBe('Test Card');
@@ -343,15 +344,12 @@ describe('PokemonTcgPocketService', () => {
         const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
         await service.synchronizeCardDatabaseWithYamlSource();
 
-        // Verify set was created
         const sets = repository.getAllSets();
         expect(sets).toHaveLength(1);
 
-        // Verify no boosters were created
         const boosters = repository.getAllBoosters();
         expect(boosters).toHaveLength(0);
 
-        // Verify cards exist but have no boosters
         const cards = repository.getAllCards();
         expect(cards).toHaveLength(2);
         for (const card of cards) {
@@ -379,26 +377,21 @@ describe('PokemonTcgPocketService', () => {
         const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
         await service.synchronizeCardDatabaseWithYamlSource();
 
-        // Verify set was created
         const sets = repository.getAllSets();
         expect(sets).toHaveLength(1);
 
-        // Verify boosters were created
         const boosters = repository.getAllBoosters();
         expect(boosters).toHaveLength(2);
         expect(boosters.map((b) => b.name).toSorted()).toEqual(['Booster1', 'Booster2']);
 
-        // Verify cards were created
         const cards = repository.getAllCards();
         expect(cards).toHaveLength(2);
 
-        // Verify first card is only in Booster1
         const card1 = cards.find((c) => c.name === 'Test Card 1')!;
         const card1Boosters = repository.getCardBoosters(card1.id);
         expect(card1Boosters).toHaveLength(1);
         expect(card1Boosters[0].name).toBe('Booster1');
 
-        // Verify second card is in both boosters
         const card2 = cards.find((c) => c.name === 'Test Card 2')!;
         const card2Boosters = repository.getCardBoosters(card2.id);
         expect(card2Boosters).toHaveLength(2);
@@ -427,35 +420,29 @@ describe('PokemonTcgPocketService', () => {
         const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
         await service.synchronizeCardDatabaseWithYamlSource();
 
-        // Verify sets were created
         const sets = repository.getAllSets();
         expect(sets).toHaveLength(2);
         expect(sets.map((s) => s.name).toSorted()).toEqual(['First Set', 'Second Set']);
 
-        // Verify first set has default booster
         const set1 = sets.find((s) => s.name === 'First Set')!;
         const set1Boosters = repository.getAllBoosters().filter((b) => b.setId === set1.id);
         expect(set1Boosters).toHaveLength(1);
         expect(set1Boosters[0].name).toBe('First Set');
 
-        // Verify second set has specified booster
         const set2 = sets.find((s) => s.name === 'Second Set')!;
         const set2Boosters = repository.getAllBoosters().filter((b) => b.setId === set2.id);
         expect(set2Boosters).toHaveLength(1);
         expect(set2Boosters[0].name).toBe('Booster1');
 
-        // Verify cards were created in correct sets
         const cards = repository.getAllCards();
         expect(cards).toHaveLength(2);
 
-        // Verify first set card
         const set1Card = cards.find((c) => c.name === 'First Set Card')!;
         expect(set1Card.setId).toBe(set1.id);
         const set1CardBoosters = repository.getCardBoosters(set1Card.id);
         expect(set1CardBoosters).toHaveLength(1);
         expect(set1CardBoosters[0].name).toBe('First Set');
 
-        // Verify second set card
         const set2Card = cards.find((c) => c.name === 'Second Set Card')!;
         expect(set2Card.setId).toBe(set2.id);
         const set2CardBoosters = repository.getCardBoosters(set2Card.id);
@@ -485,11 +472,9 @@ describe('PokemonTcgPocketService', () => {
       const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
       await service.synchronizeCardDatabaseWithYamlSource();
 
-      // Verify cards were created
       const cards = repository.getAllCards();
       expect(cards).toHaveLength(2);
 
-      // Verify card without specified boosters is in all boosters
       const cardInAll = cards.find((c) => c.name === 'Card In All Boosters')!;
       const cardInAllBoosters = repository.getCardBoosters(cardInAll.id);
       expect(cardInAllBoosters).toHaveLength(3);
@@ -499,13 +484,11 @@ describe('PokemonTcgPocketService', () => {
         'Booster3',
       ]);
 
-      // Verify card with specified booster is only in that booster
       const cardInOne = cards.find((c) => c.name === 'Card In Specific Booster')!;
       const cardInOneBoosters = repository.getCardBoosters(cardInOne.id);
       expect(cardInOneBoosters).toHaveLength(1);
       expect(cardInOneBoosters[0].name).toBe('Booster1');
 
-      // Verify boosters were created (probabilitiesType is now determined per-set, not per-booster)
       const boosters = repository.getAllBoosters();
       expect(boosters.length).toBeGreaterThan(0);
     });
@@ -529,22 +512,18 @@ describe('PokemonTcgPocketService', () => {
       const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
       await service.synchronizeCardDatabaseWithYamlSource();
 
-      // Verify cards were created
       const cards = repository.getAllCards();
       expect(cards).toHaveLength(2);
 
-      // Verify card with boosters is in specified booster
       const cardWithBoosters = cards.find((c) => c.name === 'Card With Boosters')!;
       const cardWithBoostersBoosters = repository.getCardBoosters(cardWithBoosters.id);
       expect(cardWithBoostersBoosters).toHaveLength(1);
       expect(cardWithBoostersBoosters[0].name).toBe('Booster1');
 
-      // Verify card with null boosters has no boosters
       const cardWithoutBoosters = cards.find((c) => c.name === 'Card Without Boosters')!;
       const cardWithoutBoostersBoosters = repository.getCardBoosters(cardWithoutBoosters.id);
       expect(cardWithoutBoostersBoosters).toHaveLength(0);
 
-      // Verify boosters were created (probabilitiesType is now determined per-set, not per-booster)
       const boosters = repository.getAllBoosters();
       expect(boosters.length).toBeGreaterThan(0);
     });
@@ -571,15 +550,12 @@ describe('PokemonTcgPocketService', () => {
       const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
       await service.synchronizeCardDatabaseWithYamlSource();
 
-      // Verify cards were created
       const cards = repository.getAllCards();
       expect(cards).toHaveLength(3);
 
-      // Get boosters
       const boosters = repository.getAllBoosters();
       expect(boosters).toHaveLength(2);
 
-      // Verify boosters were created (probabilitiesType is now determined per-set, not per-booster)
       const booster1 = boosters.find((b) => b.name === 'Booster1')!;
       expect(booster1).toBeDefined();
 
@@ -611,15 +587,12 @@ describe('PokemonTcgPocketService', () => {
       const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
       await service.synchronizeCardDatabaseWithYamlSource();
 
-      // Verify cards were created
       const cards = repository.getAllCards();
       expect(cards).toHaveLength(3);
 
-      // Get boosters
       const boosters = repository.getAllBoosters();
       expect(boosters).toHaveLength(3);
 
-      // Verify boosters were created (probabilitiesType is now determined per-set, not per-booster)
       const booster1 = boosters.find((b) => b.name === 'Booster1')!;
       expect(booster1).toBeDefined();
 
@@ -666,7 +639,6 @@ describe('PokemonTcgPocketService', () => {
       const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
       await service.synchronizeCardDatabaseWithYamlSource();
 
-      // Verify cards were created with correct isSixPackOnly values
       const cards = repository.getAllCards();
       expect(cards).toHaveLength(4);
 
@@ -679,12 +651,9 @@ describe('PokemonTcgPocketService', () => {
       const anotherRegularCard = cards.find((c) => c.name === 'Another Regular Card')!;
       expect(anotherRegularCard.isSixPackOnly).toBe(false);
 
-      // Get boosters
       const boosters = repository.getAllBoosters();
       expect(boosters).toHaveLength(3);
 
-      // Verify boosters were created (probabilitiesType is now determined per-set, not per-booster)
-      // For A1 set, the strategy is FIVE_CARDS per SET_DEFINITIONS
       const booster1 = boosters.find((b) => b.name === 'Booster1')!;
       expect(booster1).toBeDefined();
 
@@ -731,7 +700,6 @@ describe('PokemonTcgPocketService', () => {
       const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
       await service.synchronizeCardDatabaseWithYamlSource();
 
-      // Verify cards were created with correct isSixPackOnly values
       const cards = repository.getAllCards();
       expect(cards).toHaveLength(5);
 
@@ -744,12 +712,9 @@ describe('PokemonTcgPocketService', () => {
       const sixPackCard2 = cards.find((c) => c.name === 'Another Six Pack Only Card')!;
       expect(sixPackCard2.isSixPackOnly).toBe(true);
 
-      // Get boosters
       const boosters = repository.getAllBoosters();
       expect(boosters).toHaveLength(2);
 
-      // Verify boosters were created (probabilitiesType is now determined per-set, not per-booster)
-      // For A1 set, the strategy is FIVE_CARDS per SET_DEFINITIONS
       const booster1 = boosters.find((b) => b.name === 'Booster1')!;
       expect(booster1).toBeDefined();
 
@@ -773,22 +738,18 @@ describe('PokemonTcgPocketService', () => {
       const service = new PokemonTcgPocketService(probabilityService, repository, setsData);
       await service.synchronizeCardDatabaseWithYamlSource();
 
-      // Verify all cards have isSixPackOnly false
       const cards = repository.getAllCards();
       expect(cards).toHaveLength(3);
       cards.forEach((card) => {
         expect(card.isSixPackOnly).toBe(false);
       });
 
-      // Verify boosters were created (probabilitiesType is now determined per-set, not per-booster)
-      // For A1 set, the strategy is FIVE_CARDS per SET_DEFINITIONS
       const boosters = repository.getAllBoosters();
       expect(boosters).toHaveLength(2);
     });
   });
 
   describe('searchCards smoke test', () => {
-    // Smoke test for searchCards - full test suite is in pokemonCardSearchTool.test.ts
     it('should pass search criteria to repository', async () => {
       await repository.createSet('A1', 'Test Set');
       await repository.createBooster('Test Booster', 'A1');
@@ -825,7 +786,6 @@ describe('PokemonTcgPocketService', () => {
     it('should format set stats correctly', () => {
       const service = new PokemonTcgPocketService(createProbabilityService(), repository, {});
 
-      // Test with all rarity types
       const stats = {
         diamonds: { cards: [], owned: 2, notNeeded: 0, total: 5 },
         stars: { cards: [], owned: 3, notNeeded: 0, total: 3 },
@@ -841,7 +801,6 @@ describe('PokemonTcgPocketService', () => {
     it('should not show stats for rarities with 0 owned cards', () => {
       const service = new PokemonTcgPocketService(createProbabilityService(), repository, {});
 
-      // Test with some rarities having 0 owned cards
       const stats = {
         diamonds: { cards: [], owned: 2, notNeeded: 0, total: 5 },
         stars: { cards: [], owned: 0, notNeeded: 0, total: 3 },
@@ -857,7 +816,6 @@ describe('PokemonTcgPocketService', () => {
     it('should show only promo count for sets without rarities', () => {
       const service = new PokemonTcgPocketService(createProbabilityService(), repository, {});
 
-      // Test with only promo cards
       const stats = {
         diamonds: { cards: [], owned: 0, notNeeded: 0, total: 0 },
         stars: { cards: [], owned: 0, notNeeded: 0, total: 0 },
@@ -873,11 +831,9 @@ describe('PokemonTcgPocketService', () => {
 
   describe('getCollectionStats with ownership status', () => {
     it('should exclude NOT_NEEDED cards from probability calculations', async () => {
-      // Set up test data
       await repository.createSet('A1', 'Test Set');
       await repository.createBooster('Test Booster', 'A1');
 
-      // Create 3 ONE_DIAMOND cards (guaranteed to appear in first 3 slots of normal packs)
       await repository.createCard({
         name: 'Card 1',
         setKey: 'A1',
@@ -906,36 +862,29 @@ describe('PokemonTcgPocketService', () => {
       const userId = BigInt(1);
       const cards = repository.getAllCards();
 
-      // Add Card 1 as OWNED, Card 2 as NOT_NEEDED, leave Card 3 as missing
       await repository.addCardToCollection(cards[0].id, userId, OwnershipStatus.OWNED);
       await repository.addCardToCollection(cards[1].id, userId, OwnershipStatus.NOT_NEEDED);
-      // Card 3 remains unowned (missing)
 
       const probabilityService = createProbabilityService();
       const service = new PokemonTcgPocketService(probabilityService, repository, {});
 
       const stats = await service.getCollectionStats(userId);
 
-      // Verify that only Card 3 (the truly missing card) is considered for probability calculations
       expect(stats.boosters).toHaveLength(1);
       const boosterStats = stats.boosters[0];
 
-      // Should show 1 owned (Card 1), total 3 cards
       expect(boosterStats.allOwned).toBe(1);
       expect(boosterStats.allTotal).toBe(3);
 
-      // With 1 missing card out of 3 total, probability should be approximately 70.335%
       expect(boosterStats.newCardProbability).toBeCloseTo(70.335, 1);
       expect(boosterStats.newCardProbability).toBeGreaterThan(70);
       expect(boosterStats.newCardProbability).toBeLessThan(71);
     });
 
     it('should return 0% probability when all cards are owned or not needed', async () => {
-      // Set up test data
       await repository.createSet('A1', 'Test Set');
       await repository.createBooster('Test Booster', 'A1');
 
-      // Create 2 cards
       await repository.createCard({
         name: 'Card 1',
         setKey: 'A1',
@@ -956,7 +905,6 @@ describe('PokemonTcgPocketService', () => {
       const userId = BigInt(1);
       const cards = repository.getAllCards();
 
-      // Add Card 1 as OWNED, Card 2 as NOT_NEEDED (no missing cards)
       await repository.addCardToCollection(cards[0].id, userId, OwnershipStatus.OWNED);
       await repository.addCardToCollection(cards[1].id, userId, OwnershipStatus.NOT_NEEDED);
 
@@ -968,25 +916,20 @@ describe('PokemonTcgPocketService', () => {
       expect(stats.boosters).toHaveLength(1);
       const boosterStats = stats.boosters[0];
 
-      // Should show 1 owned (Card 1), total 2 cards
       expect(boosterStats.allOwned).toBe(1);
       expect(boosterStats.allTotal).toBe(2);
 
-      // Probability should be exactly 0 since no cards are truly missing
       expect(boosterStats.newCardProbability).toBe(0);
     });
   });
 
   describe('getCollectionStats booster sorting', () => {
     it('should sort boosters by newCardProbability in descending order', async () => {
-      // Set up test data with multiple boosters having different probabilities
       await repository.createSet('A1', 'Test Set');
       await repository.createBooster('High Prob Booster', 'A1');
       await repository.createBooster('Low Prob Booster', 'A1');
       await repository.createBooster('Zero Prob Booster', 'A1');
 
-      // Create cards for each booster with different ownership patterns
-      // High Prob Booster: 1 missing card out of 2
       await repository.createCard({
         name: 'High Prob Card 1',
         setKey: 'A1',
@@ -1004,7 +947,6 @@ describe('PokemonTcgPocketService', () => {
         isSixPackOnly: false,
       });
 
-      // Low Prob Booster: 1 missing card out of 3 (lower probability)
       await repository.createCard({
         name: 'Low Prob Card 1',
         setKey: 'A1',
@@ -1030,7 +972,6 @@ describe('PokemonTcgPocketService', () => {
         isSixPackOnly: false,
       });
 
-      // Zero Prob Booster: all cards owned
       await repository.createCard({
         name: 'Zero Prob Card 1',
         setKey: 'A1',
@@ -1043,17 +984,11 @@ describe('PokemonTcgPocketService', () => {
       const userId = BigInt(1);
       const cards = repository.getAllCards();
 
-      // Set up ownership to create different probabilities
-      // High Prob: own 1 out of 2 (higher probability of new card)
       await repository.addCardToCollection(cards[0].id, userId, OwnershipStatus.OWNED);
-      // card[1] remains missing
 
-      // Low Prob: own 2 out of 3 (lower probability of new card)
       await repository.addCardToCollection(cards[2].id, userId, OwnershipStatus.OWNED);
       await repository.addCardToCollection(cards[3].id, userId, OwnershipStatus.OWNED);
-      // card[4] remains missing
 
-      // Zero Prob: own all cards (0% probability)
       await repository.addCardToCollection(cards[5].id, userId, OwnershipStatus.OWNED);
 
       const probabilityService = createProbabilityService();
@@ -1063,12 +998,10 @@ describe('PokemonTcgPocketService', () => {
 
       expect(stats.boosters).toHaveLength(3);
 
-      // Verify boosters are sorted by newCardProbability in descending order
       expect(stats.boosters[0].name).toBe('High Prob Booster');
       expect(stats.boosters[1].name).toBe('Low Prob Booster');
       expect(stats.boosters[2].name).toBe('Zero Prob Booster');
 
-      // Verify actual probabilities are in descending order
       expect(stats.boosters[0].newCardProbability).toBeGreaterThan(
         stats.boosters[1].newCardProbability,
       );
@@ -1086,7 +1019,6 @@ describe('PokemonTcgPocketService', () => {
     beforeEach(async () => {
       probabilityService = createProbabilityService();
 
-      // Create a test set with foil cards
       const testSets: Sets = {
         TEST: {
           name: 'Test Set with Foil Cards',
@@ -1106,17 +1038,13 @@ describe('PokemonTcgPocketService', () => {
       await service.synchronizeCardDatabaseWithYamlSource();
     });
 
-    it('should detect foil rarities and set FOUR_CARDS_WITH_GUARANTEED_EX', async () => {
-      const booster = await repository.retrieveBoosterByNameAndSetKey('Test Booster', 'TEST');
-
-      expect(booster).toBeDefined();
-      // probabilitiesType is now determined per-set via SET_DEFINITIONS, not per-booster
-      // For TEST set, verify it uses the correct strategy based on SET_DEFINITIONS
-      // (Note: TEST is not in SET_DEFINITIONS, so this test may need adjustment)
+    it('uses guaranteed EX four-card packs for Deluxepack-ex', () => {
+      expect(SET_PROBABILITY_STRATEGY.A4b).toBe(
+        BoosterProbabilitiesType.FOUR_CARDS_WITH_GUARANTEED_EX,
+      );
     });
 
     it('should create cards with foil rarities correctly', async () => {
-      // Check individual cards
       const foilCard1 = await repository.retrieveCardByNumberAndSetKey(2, 'TEST');
       const foilCard2 = await repository.retrieveCardByNumberAndSetKey(3, 'TEST');
       const foilCard3 = await repository.retrieveCardByNumberAndSetKey(4, 'TEST');
@@ -1158,8 +1086,6 @@ describe('PokemonTcgPocketService', () => {
       );
       const foilBooster = await repository.retrieveBoosterByNameAndSetKey('Foil Booster', 'MIXED');
 
-      // probabilitiesType is now determined per-set via SET_DEFINITIONS, not per-booster
-      // For MIXED set, verify boosters were created correctly
       expect(regularBooster).toBeDefined();
       expect(foilBooster).toBeDefined();
     });
@@ -1191,8 +1117,6 @@ describe('PokemonTcgPocketService', () => {
 
       const booster = await repository.retrieveBoosterByNameAndSetKey('Mixed Booster', 'MIXED');
 
-      // probabilitiesType is now determined per-set via SET_DEFINITIONS, not per-booster
-      // For MIXED set, verify booster was created correctly
       expect(booster).toBeDefined();
     });
 
@@ -1222,13 +1146,10 @@ describe('PokemonTcgPocketService', () => {
 
       const booster = await repository.retrieveBoosterByNameAndSetKey('Mixed Booster', 'MIXED');
 
-      // probabilitiesType is now determined per-set via SET_DEFINITIONS, not per-booster
-      // For MIXED set, verify booster was created correctly
       expect(booster).toBeDefined();
     });
 
     it('should correctly map foil rarity symbols in RARITY_MAP', () => {
-      // Test that the RARITY_MAP correctly maps foil symbols to enum values
       expect(RARITY_MAP['♢✦']).toBe(Rarity.ONE_DIAMOND_FOIL);
       expect(RARITY_MAP['♢♢✦']).toBe(Rarity.TWO_DIAMONDS_FOIL);
       expect(RARITY_MAP['♢♢♢✦']).toBe(Rarity.THREE_DIAMONDS_FOIL);
@@ -1241,10 +1162,9 @@ describe('PokemonTcgPocketService', () => {
     beforeEach(() => {
       repository = new PokemonTcgPocketRepositoryFake();
       const probabilityRepository = new PokemonTcgPocketProbabilityRepositoryFake();
-      // Setup probability repository with test data for probability calculations
-      probabilityRepository.setCountByRarity(Rarity.ONE_DIAMOND, false, 10); // Default count
+      probabilityRepository.setCountByRarity(Rarity.ONE_DIAMOND, false, 10);
       probabilityRepository.setCountIncludingSixPackOnly(Rarity.ONE_DIAMOND, 10);
-      probabilityRepository.countGodPackEligibleByBoosterReturnValue = 0; // No god pack by default
+      probabilityRepository.countGodPackEligibleByBoosterReturnValue = 0;
 
       const probabilityService = createProbabilityService(probabilityRepository);
       const setsData: Sets = {
@@ -1259,7 +1179,6 @@ describe('PokemonTcgPocketService', () => {
     });
 
     it('should include Probability column in correct position', async () => {
-      // Create the set first
       await repository.createSet('TEST', 'Test Set');
       await repository.createBooster('Test Booster', 'TEST');
       await repository.createCard({
@@ -1271,7 +1190,6 @@ describe('PokemonTcgPocketService', () => {
         isSixPackOnly: false,
       });
 
-      // Get cards with relations using searchCards
       const cardsWithRelations = await repository.searchCards({
         cardName: 'Test Card',
       });
@@ -1284,7 +1202,6 @@ describe('PokemonTcgPocketService', () => {
     });
 
     it('should format probability as percentage with 2 decimals', async () => {
-      // Use a real set key from SET_DEFINITIONS (A1) for probability calculation
       await repository.createSet('A1', 'Unschlagbare Gene');
       await repository.createBooster('Test Booster', 'A1');
       await repository.createCard({
@@ -1303,9 +1220,8 @@ describe('PokemonTcgPocketService', () => {
       const lines = csv.split('\n');
       const dataLine = lines[1];
       const columns = dataLine.split(',');
-      const probabilityColumn = columns[5]; // 6th column (0-indexed)
+      const probabilityColumn = columns[5];
 
-      // Should be a percentage string with 2 decimal places
       expect(probabilityColumn).toMatch(/^\d+\.\d{2}%$/);
     });
   });

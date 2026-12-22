@@ -28,9 +28,7 @@ describe('pokemonCardStats', () => {
 
   describe('output format', () => {
     it('should show correct format for sets with all rarity types', async () => {
-      // Create a set with all rarity types
       await repository.createSet('A1', 'Unschlagbare Gene');
-      // Diamond cards (total: 5)
       await repository.createCard({
         name: 'Card 1',
         setKey: 'A1',
@@ -71,7 +69,6 @@ describe('pokemonCardStats', () => {
         boosterNames: [],
         isSixPackOnly: false,
       });
-      // Star cards (total: 3)
       await repository.createCard({
         name: 'Card 6',
         setKey: 'A1',
@@ -96,7 +93,6 @@ describe('pokemonCardStats', () => {
         boosterNames: [],
         isSixPackOnly: false,
       });
-      // Shiny cards (total: 2)
       await repository.createCard({
         name: 'Card 9',
         setKey: 'A1',
@@ -113,7 +109,6 @@ describe('pokemonCardStats', () => {
         boosterNames: [],
         isSixPackOnly: false,
       });
-      // Crown cards (total: 2)
       await repository.createCard({
         name: 'Card 11',
         setKey: 'A1',
@@ -131,18 +126,13 @@ describe('pokemonCardStats', () => {
         isSixPackOnly: false,
       });
 
-      // Add some cards to collection
       const cards = await repository.searchCards({ setKey: 'A1' });
-      // Add 2 diamond cards
       await repository.addCardToCollection(cards[0].id, BigInt(1));
       await repository.addCardToCollection(cards[1].id, BigInt(1));
-      // Add 3 star cards
       await repository.addCardToCollection(cards[5].id, BigInt(1));
       await repository.addCardToCollection(cards[6].id, BigInt(1));
       await repository.addCardToCollection(cards[7].id, BigInt(1));
-      // Add 1 shiny card
       await repository.addCardToCollection(cards[8].id, BigInt(1));
-      // Add 1 crown card
       await repository.addCardToCollection(cards[10].id, BigInt(1));
 
       const result = await pokemonCardStatsTool.invoke({}, config);
@@ -177,7 +167,6 @@ describe('pokemonCardStats', () => {
         isSixPackOnly: false,
       });
 
-      // Add one promo card to collection
       const cards = await repository.searchCards({ setKey: 'PA' });
       await repository.addCardToCollection(cards[0].id, BigInt(1));
 
@@ -191,7 +180,6 @@ describe('pokemonCardStats', () => {
       await repository.createBooster('Glurak', 'A1');
       await repository.createBooster('Mewtu', 'A1');
 
-      // Create cards in Glurak booster
       await repository.createCard({
         name: 'Card 1',
         setKey: 'A1',
@@ -217,7 +205,6 @@ describe('pokemonCardStats', () => {
         isSixPackOnly: false,
       });
 
-      // Create cards in Mewtu booster
       await repository.createCard({
         name: 'Card 4',
         setKey: 'A1',
@@ -235,7 +222,6 @@ describe('pokemonCardStats', () => {
         isSixPackOnly: false,
       });
 
-      // Add some cards to collection
       const cards = await repository.searchCards({ setKey: 'A1' });
       await repository.addCardToCollection(cards[0].id, BigInt(1));
       await repository.addCardToCollection(cards[2].id, BigInt(1));
@@ -277,11 +263,9 @@ describe('pokemonCardStats', () => {
     });
 
     it('should show correct format with NOT_NEEDED cards', async () => {
-      // Create a set with mixed ownership statuses
       await repository.createSet('A1', 'Test Set');
       await repository.createBooster('Test Booster', 'A1');
 
-      // Create cards
       await repository.createCard({
         name: 'Card 1',
         setKey: 'A1',
@@ -325,19 +309,15 @@ describe('pokemonCardStats', () => {
 
       const cards = await repository.searchCards({ setKey: 'A1' });
 
-      // Add cards with different ownership statuses
       await repository.addCardToCollection(cards[0].id, BigInt(1), OwnershipStatus.OWNED);
       await repository.addCardToCollection(cards[1].id, BigInt(1), OwnershipStatus.NOT_NEEDED);
       await repository.addCardToCollection(cards[3].id, BigInt(1), OwnershipStatus.OWNED);
       await repository.addCardToCollection(cards[4].id, BigInt(1), OwnershipStatus.NOT_NEEDED);
-      // Card 3 (index 2) remains missing
 
       const result = await pokemonCardStatsTool.invoke({}, config);
 
-      // Check set statistics: 1 owned + 1 not needed / 3 total diamonds, 1 owned + 1 not needed stars (no total shown)
       expect(result).toContain('Test Set: ♦️ 1+1/3 ⋅ ⭐️ 1+1');
 
-      // Check booster statistics
       expect(result).toMatch(
         /Test Booster: ♢–♢♢♢♢ 1\+1\/3 ⋅ p\d+\.\d+% \| ♢–☆ 2\+1\/4 ⋅ p\d+\.\d+% \| ♢–♛ 2\+2\/5 ⋅ p\d+\.\d+%/,
       );

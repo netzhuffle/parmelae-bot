@@ -21,11 +21,9 @@ describe('pokemonCardRangeAdd', () => {
       pokemonTcgPocketService: new PokemonTcgPocketService(probabilityService, repository, {}),
     });
 
-    // Set up test data
     await repository.createSet('A1', 'Test Set');
     await repository.createBooster('Test Booster', 'A1');
 
-    // Create cards 1-5 in set A1
     for (let i = 1; i <= 5; i++) {
       await repository.createCard({
         name: `Card ${i}`,
@@ -61,7 +59,7 @@ describe('pokemonCardRangeAdd', () => {
     it('should handle non-existent set', async () => {
       const result = await pokemonCardRangeAddTool.invoke(
         {
-          setKey: 'A2', // Valid setKey but no cards created for this set
+          setKey: 'A2',
           startNumber: 1,
           endNumber: 3,
         },
@@ -89,7 +87,6 @@ describe('pokemonCardRangeAdd', () => {
     });
 
     it('should handle partial range with missing cards', async () => {
-      // Only created cards 1-5, try to add 1-10 (5 missing)
       const result = await pokemonCardRangeAddTool.invoke(
         {
           setKey: 'A1',
@@ -116,7 +113,6 @@ describe('pokemonCardRangeAdd', () => {
         config,
       );
 
-      // Should contain bulk operation message and CSV data
       expect(result).toContain('Successfully added 3 cards to');
       expect(result).toContain('A1-002,Card 2');
       expect(result).toContain('A1-003,Card 3');
@@ -133,13 +129,11 @@ describe('pokemonCardRangeAdd', () => {
         config,
       );
 
-      // Should contain bulk operation message (even for single card)
       expect(result).toContain('Successfully added 1 cards to');
       expect(result).toContain('A1-001,Card 1');
     });
 
     it('should handle already owned cards (upsert behavior)', async () => {
-      // First, add a card manually
       const cards = await repository.searchCards({
         setKey: 'A1',
         cardNumber: 2,
@@ -155,7 +149,6 @@ describe('pokemonCardRangeAdd', () => {
         config,
       );
 
-      // Should still add all 3 cards (including the already owned one)
       expect(result).toContain('Successfully added 3 cards to');
       expect(result).toContain('A1-001,Card 1');
       expect(result).toContain('A1-002,Card 2');
@@ -163,7 +156,6 @@ describe('pokemonCardRangeAdd', () => {
     });
 
     it('should update NOT_NEEDED cards to OWNED', async () => {
-      // Set card 2 as NOT_NEEDED
       const cards = await repository.searchCards({
         setKey: 'A1',
         cardNumber: 2,
@@ -179,11 +171,9 @@ describe('pokemonCardRangeAdd', () => {
         config,
       );
 
-      // Should add all 3 cards and update the NOT_NEEDED one to OWNED
       expect(result).toContain('Successfully added 3 cards to');
       expect(result).toContain('A1-002,Card 2');
 
-      // Verify the status was updated
       const updatedCards = await repository.searchCards({
         setKey: 'A1',
         cardNumber: 2,
@@ -193,26 +183,11 @@ describe('pokemonCardRangeAdd', () => {
     });
 
     it('should handle range with mixed ownership statuses', async () => {
-      // Set up mixed ownership states:
-      // Card 1: OWNED
-      // Card 2: NOT_NEEDED
-      // Card 3: missing (no ownership record)
-      // Card 4: missing (no ownership record)
       const cards = await repository.searchCards({ setKey: 'A1' });
 
-      await repository.addCardToCollection(
-        cards[0].id, // Card 1
-        BigInt(1),
-        OwnershipStatus.OWNED,
-      );
+      await repository.addCardToCollection(cards[0].id, BigInt(1), OwnershipStatus.OWNED);
 
-      await repository.addCardToCollection(
-        cards[1].id, // Card 2
-        BigInt(1),
-        OwnershipStatus.NOT_NEEDED,
-      );
-
-      // Cards 3 and 4 remain missing (no ownership records)
+      await repository.addCardToCollection(cards[1].id, BigInt(1), OwnershipStatus.NOT_NEEDED);
 
       const result = await pokemonCardRangeAddTool.invoke(
         {
@@ -223,14 +198,12 @@ describe('pokemonCardRangeAdd', () => {
         config,
       );
 
-      // Should add all 4 cards successfully
       expect(result).toContain('Successfully added 4 cards to');
       expect(result).toContain('A1-001,Card 1');
       expect(result).toContain('A1-002,Card 2');
       expect(result).toContain('A1-003,Card 3');
       expect(result).toContain('A1-004,Card 4');
 
-      // Verify all cards are now OWNED
       for (let i = 1; i <= 4; i++) {
         const updatedCards = await repository.searchCards({
           setKey: 'A1',

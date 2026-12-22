@@ -3,15 +3,6 @@ import { injectable } from 'inversify';
 import { Rarity } from '../../generated/prisma/enums.js';
 import { PackProbabilityStrategy } from './PackProbabilityStrategy.js';
 
-/**
- * Strategy for B1 and future non-A sets with shiny rarities as potential sixth card.
- *
- * Key behaviors:
- * - Slots 1-5 use non-shiny rarities only
- * - Slot 6 uses shiny rarities only (ONE_SHINY, TWO_SHINY)
- * - God packs exclude shiny rarities
- * - Uses rarity-based filtering (no isSixPackOnly flag needed)
- */
 @injectable()
 export class ShinyAsPotentialSixthCardStrategy implements PackProbabilityStrategy {
   readonly cardsPerPack = 5;
@@ -63,7 +54,6 @@ export class ShinyAsPotentialSixthCardStrategy implements PackProbabilityStrateg
     Rarity.TWO_STARS,
     Rarity.THREE_STARS,
     Rarity.CROWN,
-    // ONE_SHINY and TWO_SHINY explicitly excluded from god packs
   ]);
 
   readonly sixthCardFilterMode = 'rarity-based' as const;

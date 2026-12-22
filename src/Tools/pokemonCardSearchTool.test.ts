@@ -9,15 +9,13 @@ import { PokemonTcgPocketService } from '../PokemonTcgPocket/PokemonTcgPocketSer
 import { pokemonCardSearchTool } from './pokemonCardSearchTool.js';
 
 describe('pokemonCardSearch', () => {
+  let probabilityService: ReturnType<typeof createPokemonTcgPocketProbabilityServiceFake>;
   let repository: PokemonTcgPocketRepositoryFake;
   let config: { configurable: ToolContext };
   beforeEach(() => {
     repository = new PokemonTcgPocketRepositoryFake();
-    const service = new PokemonTcgPocketService(
-      createPokemonTcgPocketProbabilityServiceFake(),
-      repository,
-      {},
-    );
+    probabilityService = createPokemonTcgPocketProbabilityServiceFake();
+    const service = new PokemonTcgPocketService(probabilityService, repository, {});
     config = createTestToolConfig({
       userId: BigInt(1),
       pokemonTcgPocketService: service,
@@ -81,7 +79,6 @@ describe('pokemonCardSearch', () => {
       config,
     );
 
-    // Validate exact header and row including column order and SixPackOnly flag
     expect(result).toBe(
       'ID,Name,Rarity,Set,Boosters,Probability,SixPackOnly,Owned by @test1\nA1-001,Six Only Card,☆,Test Set,Glurak,N/A,Yes,No',
     );
@@ -124,7 +121,6 @@ describe('pokemonCardSearch', () => {
 
   it('should limit results to 20 cards and show message', async () => {
     await repository.createSet('A1', 'Test Set');
-    // Create 25 cards
     for (let i = 1; i <= 25; i++) {
       await repository.createCard({
         name: `Card ${i}`,
@@ -148,16 +144,14 @@ describe('pokemonCardSearch', () => {
     );
 
     const lines = result.split('\n');
-    // Header + 20 cards + empty line + message
     expect(lines).toHaveLength(23);
     expect(lines[0]).toBe('ID,Name,Rarity,Set,Boosters,Probability,SixPackOnly,Owned by @test1');
     expect(lines[lines.length - 1]).toBe(
       'Limited list above to first 20 cards to save token usage. Tell the user there are 5 additional cards matching the search query (25 total).',
     );
-    // Verify we got exactly 20 cards
-    const cardLines = lines.slice(1, -2); // Remove header and message
+    const [, ...rows] = lines;
+    const cardLines = rows.slice(0, rows.indexOf(''));
     expect(cardLines).toHaveLength(20);
-    // Verify ownership column exists and is set to No
     expect(cardLines[0].endsWith(',No')).toBe(true);
     expect(repository.searchCards).toHaveBeenCalledWith({});
   });
@@ -185,7 +179,7 @@ describe('pokemonCardSearch', () => {
     );
 
     expect(result).toContain('Card 1');
-    expect(result).toContain(',No'); // Verify ownership column
+    expect(result).toContain(',No');
     expect(repository.searchCards).toHaveBeenCalledWith({
       cardName: 'Card',
     });
@@ -215,7 +209,7 @@ describe('pokemonCardSearch', () => {
 
     expect(result).toContain('Card 1');
     expect(result).toContain('Test Set');
-    expect(result).toContain(',No'); // Verify ownership column
+    expect(result).toContain(',No');
     expect(repository.searchCards).toHaveBeenCalledWith({
       setKey: 'A1',
     });
@@ -223,13 +217,15 @@ describe('pokemonCardSearch', () => {
 
   it('should filter by booster', async () => {
     await repository.createSet('A1', 'Test Set');
-    await repository.createBooster('Glurak', 'A1');
+    await repository.createBooster('Mewtu', 'A1');
+    const selected = await repository.createBooster('Glurak', 'A1');
+    const probability = spyOn(probabilityService, 'calculateSingleCardProbability');
     await repository.createCard({
       name: 'Card 1',
       setKey: 'A1',
       number: 1,
       rarity: Rarity.ONE_DIAMOND,
-      boosterNames: ['Glurak'],
+      boosterNames: ['Mewtu', 'Glurak'],
       isSixPackOnly: false,
     });
 
@@ -244,9 +240,10 @@ describe('pokemonCardSearch', () => {
       config,
     );
 
+    expect(probability.mock.calls[0]?.[1]).toBe(selected.id);
     expect(result).toContain('Card 1');
     expect(result).toContain('Glurak');
-    expect(result).toContain(',No'); // Verify ownership column
+    expect(result).toContain(',No');
     expect(repository.searchCards).toHaveBeenCalledWith({
       booster: 'Glurak',
     });
@@ -276,7 +273,7 @@ describe('pokemonCardSearch', () => {
 
     expect(result).toContain('Card 1');
     expect(result).toContain('♢');
-    expect(result).toContain(',No'); // Verify ownership column
+    expect(result).toContain(',No');
     expect(repository.searchCards).toHaveBeenCalledWith({
       rarity: Rarity.ONE_DIAMOND,
     });
@@ -306,7 +303,7 @@ describe('pokemonCardSearch', () => {
 
     expect(result).toContain('Card 1');
     expect(result).toContain('A1-001');
-    expect(result).toContain(',No'); // Verify ownership column
+    expect(result).toContain(',No');
     expect(repository.searchCards).toHaveBeenCalledWith({
       setKey: 'A1',
       cardNumber: 1,
@@ -336,11 +333,10 @@ describe('pokemonCardSearch', () => {
     );
 
     expect(result).toContain('Card 1');
-    // Find the line with Card 1 and verify it doesn't contain any booster
     const cardLine = result.split('\n').find((line) => line.includes('Card 1'))!;
-    const columns = cardLine.split(',');
-    expect(columns[4]).toBe(''); // Boosters column should be empty
-    expect(columns[6]).toBe('No'); // Ownership column should be No
+    const [, , , , boosters, , , owned] = cardLine.split(',');
+    expect(boosters).toBe('');
+    expect(owned).toBe('No');
     expect(repository.searchCards).toHaveBeenCalledWith({});
   });
 
@@ -367,11 +363,10 @@ describe('pokemonCardSearch', () => {
     );
 
     expect(result).toContain('Card 1');
-    // Find the line with Card 1 and verify it has empty rarity
     const cardLine = result.split('\n').find((line) => line.includes('Card 1'))!;
-    const columns = cardLine.split(',');
-    expect(columns[2]).toBe(''); // Rarity column should be empty
-    expect(columns[6]).toBe('No'); // Ownership column should be No
+    const [, , rarity, , , , , owned] = cardLine.split(',');
+    expect(rarity).toBe('');
+    expect(owned).toBe('No');
     expect(repository.searchCards).toHaveBeenCalledWith({});
   });
 
@@ -419,8 +414,7 @@ describe('pokemonCardSearch', () => {
       expect(result).toContain('Card 1');
       expect(result).toContain('Card 2');
       expect(result).toContain('Card 3');
-      // Verify all cards show as not owned
-      const lines = result.split('\n').slice(1); // Skip header
+      const lines = result.split('\n').slice(1);
       lines.forEach((line) => {
         expect(line.endsWith(',No')).toBe(true);
       });
@@ -471,13 +465,11 @@ describe('pokemonCardSearch', () => {
       expect(result).toContain('Card 1');
       expect(result).toContain('Card 2');
       expect(result).toContain('Card 3');
-      // Verify all cards show as owned since we're filtering for owned cards
-      const lines = result.split('\n').slice(1); // Skip header
+      const lines = result.split('\n').slice(1);
       lines.forEach((line) => {
         expect(line.endsWith(',Yes')).toBe(true);
       });
 
-      // Verify that the ownership status is set correctly in the repository
       const cards = await repository.searchCards({
         userId: BigInt(1),
         ownershipFilter: 'owned',
@@ -510,8 +502,7 @@ describe('pokemonCardSearch', () => {
       expect(result).toContain('Card 1');
       expect(result).toContain('Card 2');
       expect(result).toContain('Card 3');
-      // Verify all cards show as not owned since we're filtering for missing cards
-      const lines = result.split('\n').slice(1); // Skip header
+      const lines = result.split('\n').slice(1);
       lines.forEach((line) => {
         expect(line.endsWith(',No')).toBe(true);
       });
@@ -536,8 +527,7 @@ describe('pokemonCardSearch', () => {
       expect(result).toContain('Card 1');
       expect(result).toContain('Card 2');
       expect(result).toContain('Card 3');
-      // Verify all cards show as not owned since we're using a fake repository
-      const lines = result.split('\n').slice(1); // Skip header
+      const lines = result.split('\n').slice(1);
       lines.forEach((line) => {
         expect(line.endsWith(',No')).toBe(true);
       });
@@ -574,7 +564,6 @@ describe('pokemonCardSearch', () => {
         isSixPackOnly: false,
       });
 
-      // Mark cards as not needed
       await repository.addCardToCollection(card1.id, BigInt(1), OwnershipStatus.NOT_NEEDED);
       await repository.addCardToCollection(card2.id, BigInt(1), OwnershipStatus.NOT_NEEDED);
       await repository.addCardToCollection(card3.id, BigInt(1), OwnershipStatus.NOT_NEEDED);
@@ -593,13 +582,11 @@ describe('pokemonCardSearch', () => {
       expect(result).toContain('Card 1');
       expect(result).toContain('Card 2');
       expect(result).toContain('Card 3');
-      // Verify all cards show as "No (marked as not needed)"
-      const lines = result.split('\n').slice(1); // Skip header
+      const lines = result.split('\n').slice(1);
       lines.forEach((line) => {
         expect(line.endsWith(',No (marked as not needed)')).toBe(true);
       });
 
-      // Verify that the ownership status is set correctly in the repository
       const cards = await repository.searchCards({
         userId: BigInt(1),
         ownershipFilter: 'not_needed',
@@ -702,7 +689,7 @@ describe('pokemonCardSearch', () => {
         card: 'A1-001',
         setKey: null,
         booster: null,
-        rarity: '♢♢', // Wrong rarity
+        rarity: '♢♢',
         ownershipFilter: null,
       },
       config,
@@ -732,8 +719,8 @@ describe('pokemonCardSearch', () => {
       {
         card: 'A1-001',
         setKey: null,
-        booster: 'Glurak', // Wrong booster
-        rarity: '♢♢', // Wrong rarity
+        booster: 'Glurak',
+        rarity: '♢♢',
         ownershipFilter: null,
       },
       config,
@@ -762,7 +749,7 @@ describe('pokemonCardSearch', () => {
 
     const result = await pokemonCardSearchTool.invoke(
       {
-        card: 'A2-001', // Non-existent ID
+        card: 'A2-001',
         setKey: null,
         booster: null,
         rarity: null,

@@ -1,9 +1,3 @@
-/**
- * Explanation texts.
- *
- * Own file because LLMs tend to mess up the ’ signs.
- */
-
 import type { PokemonCardOperation } from './PokemonTcgPocketService.js';
 
 export const SETS_STATS_EXPLANATION =
@@ -22,14 +16,12 @@ export const BOOSTERS_STATS_EXPLANATION =
   'These probabilities help the user decide which booster to open next to maximise their chances. ' +
   'If you called this tool multiple times, always show the exact numbers of the very last call, do not change any numbers as it contains the end state after all calls already.)';
 
-// Tool messages
 export const CARD_ID_MISMATCH_MESSAGE =
   'Card ID and set key do not match. Please ask the user which one is incorrect.';
 export const NO_CARDS_FOUND_MESSAGE = 'No cards found matching the search criteria.';
 export const CARD_EXISTS_BUT_NO_MATCH_MESSAGE = (setKey: string, cardNumber: number, csv: string) =>
   `Card with ID ${setKey}-${cardNumber.toString().padStart(3, '0')} exists but does not match the additional search criteria:\n${csv}`;
 
-// Additional messages
 export const LIMITED_RESULTS_MESSAGE = (additionalCount: number, totalCount: number) =>
   `\n\nLimited list above to first 20 cards to save token usage. Tell the user there are ${additionalCount} additional cards matching the search query (${totalCount} total).`;
 
@@ -58,7 +50,6 @@ export const BULK_OPERATION_WARNING_MESSAGE = (header: string, csv: string, stat
 export const POKEMON_CARD_ADD_TOOL_DESCRIPTION =
   'Add, remove, or mark Pokémon TCG Pocket cards in the collection of the user who wrote the last message in the chat. Use operation "add" to add cards (marks as owned), "remove" to remove cards from collection, or "mark-as-not-needed" to mark cards as not needed (excluded from probability calculations). Returns a CSV with the card info. If a user shares an image of a Pokémon card without context in this chat (especially if it shows "new"), they likely want you to add it to their collection. Generally pass null to filters the user did not tell you to filter by and make sure to only operate on 1 card unless the user explictly asks you to operate on multiple cards – there is no undo!';
 
-// Card operation messages
 export const MULTIPLE_MATCHES_MESSAGE = (csv: string) =>
   'Multiple matches found. Please ask the user to specify which of these cards they mean. Then call this tool again and provide its card ID:\n' +
   csv;

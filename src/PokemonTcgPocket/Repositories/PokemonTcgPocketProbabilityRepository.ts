@@ -4,19 +4,10 @@ import { PrismaClient } from '../../generated/prisma/client.js';
 import { Rarity } from '../../generated/prisma/enums.js';
 import { PokemonTcgPocketDatabaseError } from '../Errors/PokemonTcgPocketDatabaseError.js';
 
-/**
- * Repository for probability-specific card count queries.
- *
- * Provides efficient count queries for card probability calculations without
- * fetching full card lists. Used exclusively by PokemonTcgPocketProbabilityService.
- */
 @injectable()
 export class PokemonTcgPocketProbabilityRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  /**
-   * Formats database errors for consistent error handling
-   */
   private formatError(error: unknown): string {
     if (error instanceof Error) {
       return error.message;
@@ -93,22 +84,12 @@ export class PokemonTcgPocketProbabilityRepository {
     }
   }
 
-  /**
-   * Count god pack eligible cards in a booster.
-   *
-   * Must exclude isSixPackOnly cards and only count cards with rarities
-   * in the provided godPackRarities set.
-   *
-   * @param boosterId - The booster to count god pack eligible cards in
-   * @param godPackRarities - Set of rarities eligible for god packs
-   * @returns Promise resolving to the count of god pack eligible cards
-   */
   async countGodPackEligibleByBooster(
     boosterId: number,
     godPackRarities: ReadonlySet<Rarity>,
+    excludeSixPackOnly: boolean,
   ): Promise<number> {
     try {
-      // Convert Set to Array for Prisma's `in` operator
       const godPackRaritiesArray = Array.from(godPackRarities);
 
       return await this.prisma.pokemonCard.count({
@@ -120,7 +101,7 @@ export class PokemonTcgPocketProbabilityRepository {
               },
             },
             {
-              isSixPackOnly: false, // Exclude six-pack-only cards from god packs
+              isSixPackOnly: excludeSixPackOnly ? false : undefined,
             },
             {
               boosters: {
@@ -130,7 +111,6 @@ export class PokemonTcgPocketProbabilityRepository {
               },
             },
             {
-              // Only count cards where godPackBoosterId is null OR matches this booster
               OR: [{ godPackBoosterId: null }, { godPackBoosterId: boosterId }],
             },
           ],

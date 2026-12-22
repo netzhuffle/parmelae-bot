@@ -18,13 +18,6 @@ const schema = z.object({
 
 type PokemonCardRangeAddInput = z.infer<typeof schema>;
 
-/**
- * Tool for adding multiple Pokemon cards from a specific set within a given ID range.
- *
- * This tool allows users to bulk add consecutive cards from a set (e.g., cards 1-50 from set A1).
- * It validates the input range and processes each card individually, providing feedback about
- * successful additions and any cards that couldn't be added.
- */
 export const pokemonCardRangeAddTool = tool(
   async (
     { setKey, startNumber, endNumber }: PokemonCardRangeAddInput,
@@ -39,22 +32,18 @@ export const pokemonCardRangeAddTool = tool(
     }
 
     try {
-      // Step 1: Get all card IDs within the specified range
       const cardIds = await service.getCardIdsInRange(setKey, startNumber, endNumber);
 
-      // Step 2: Handle case where no cards exist in the range
       if (cardIds.length === 0) {
         return `No cards found in range ${setKey}-${startNumber.toString().padStart(3, '0')} to ${setKey}-${endNumber.toString().padStart(3, '0')}. Please check that the set key and range are valid.`;
       }
 
-      // Step 3: Validate completeness - ensure all expected cards exist in database
       const expectedCount = endNumber - startNumber + 1;
       if (cardIds.length < expectedCount) {
         const missingCount = expectedCount - cardIds.length;
         return `Found only ${cardIds.length} of ${expectedCount} expected cards in range ${setKey}-${startNumber.toString().padStart(3, '0')} to ${setKey}-${endNumber.toString().padStart(3, '0')}. ${missingCount} cards are missing from this range. Please verify the range contains valid card numbers.`;
       }
 
-      // Step 4: Bulk add all cards using efficient upsert and return formatted result
       return await service.addMultipleCardsToCollection(cardIds, userId);
     } catch (error) {
       return `Error adding cards from range ${setKey}-${startNumber.toString().padStart(3, '0')} to ${setKey}-${endNumber.toString().padStart(3, '0')}: ${error instanceof Error ? error.message : 'Unknown error occurred'}`;
