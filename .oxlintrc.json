@@ -44,7 +44,23 @@
     "prefer-rest-params": "error",
     "prefer-spread": "error",
     "@typescript-eslint/no-unsafe-type-assertion": "off",
-    "unicorn/consistent-function-scoping": "off"
+    "unicorn/consistent-function-scoping": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["**/generated/prisma/client*"],
+            "allowImportNames": ["Prisma", "PrismaClient"],
+            "message": "Import models from generated/prisma/models/<Model> and enums from generated/prisma/enums."
+          },
+          {
+            "group": ["**/generated/prisma/models", "**/generated/prisma/models.js"],
+            "message": "Import the individual generated/prisma/models/<Model> file."
+          }
+        ]
+      }
+    ]
   },
   "overrides": [
     {
@@ -57,6 +73,18 @@
       "files": ["**/*.test.ts"],
       "rules": {
         "no-await-in-loop": "off"
+      }
+    },
+    {
+      "files": ["src/Tools/**/*Tool.ts"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "optional",
+            "message": "Use .nullish() for model-facing fields."
+          }
+        ]
       }
     }
   ]

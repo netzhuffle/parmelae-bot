@@ -7,7 +7,7 @@
     "schema-format": "prisma format",
     "typecheck": "bun check",
     "lint": "bunx --bun oxlint src scripts",
-    "test": "bun test src scripts",
+    "test": "bun test src scripts && bun .agents/skills/verify-allowlist/check.ts && bun .agents/skills/verify-parmelae/drive.ts",
     "checks": "bun run format && bun run schema-format && bun run typecheck && bun run lint && bun run test",
     "build:executable": "bun build src/index.ts --compile --compile-target=bun-linux-x64-modern --bytecode --minify --target=bun --sourcemap=none --define process.env.NODE_ENV='\"production\"' --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile=dist/parmelae-bot",
     "migrate": "prisma migrate dev",
