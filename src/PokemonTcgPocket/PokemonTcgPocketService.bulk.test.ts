@@ -19,11 +19,9 @@ describe('PokemonTcgPocketService bulk operations', () => {
 
   describe('getCardIdsInRange', () => {
     beforeEach(async () => {
-      // Create test set and cards
       await repository.createSet('A1', 'Test Set');
       await repository.createBooster('Test Booster', 'A1');
 
-      // Create 5 cards (numbers 1-5)
       for (let i = 1; i <= 5; i++) {
         await repository.createCard({
           name: `Card ${i}`,
@@ -40,7 +38,6 @@ describe('PokemonTcgPocketService bulk operations', () => {
       const result = await service.getCardIdsInRange('A1', 2, 4);
 
       expect(result).toHaveLength(3);
-      // Result should be an array of card IDs (numbers), sorted by card number
       expect(Array.isArray(result)).toBe(true);
       expect(result.every((id) => typeof id === 'number')).toBe(true);
     });
@@ -61,7 +58,6 @@ describe('PokemonTcgPocketService bulk operations', () => {
       const cardIds = await service.getCardIdsInRange('A1', 1, 5);
 
       expect(cardIds).toHaveLength(5);
-      // Should return 5 card IDs
       expect(cardIds.every((id) => typeof id === 'number')).toBe(true);
     });
   });
@@ -70,7 +66,6 @@ describe('PokemonTcgPocketService bulk operations', () => {
     let cardIds: number[];
 
     beforeEach(async () => {
-      // Create test set and cards
       await repository.createSet('A1', 'Test Set');
       await repository.createBooster('Test Booster', 'A1');
 
@@ -90,7 +85,7 @@ describe('PokemonTcgPocketService bulk operations', () => {
 
     it('should add multiple cards to user collection', async () => {
       const result = await service.addMultipleCardsToCollection(
-        [cardIds[0], cardIds[2], cardIds[4]], // Cards 1, 3, 5
+        [cardIds[0], cardIds[2], cardIds[4]],
         BigInt(1),
       );
 
@@ -115,11 +110,10 @@ describe('PokemonTcgPocketService bulk operations', () => {
 
     it('should skip non-existent cards', async () => {
       const result = await service.addMultipleCardsToCollection(
-        [cardIds[0], 999999, cardIds[1]], // Include non-existent card ID
+        [cardIds[0], 999999, cardIds[1]],
         BigInt(1),
       );
 
-      // Should only process the 2 valid cards
       expect(typeof result).toBe('string');
       expect(result).toContain('Successfully added 2 cards to');
       expect(result).toContain('Card 1');
@@ -127,16 +121,13 @@ describe('PokemonTcgPocketService bulk operations', () => {
     });
 
     it('should use upsert logic for already owned cards', async () => {
-      // First, add card 1 to user's collection
       await repository.addCardToCollection(cardIds[0], BigInt(1));
 
-      // Now try to add cards 1 and 2
       const result = await service.addMultipleCardsToCollection(
         [cardIds[0], cardIds[1]],
         BigInt(1),
       );
 
-      // Should process both cards (upsert behavior - update existing, create new)
       expect(typeof result).toBe('string');
       expect(result).toContain('Successfully added 2 cards to');
       expect(result).toContain('Card 1');
@@ -144,13 +135,11 @@ describe('PokemonTcgPocketService bulk operations', () => {
     });
 
     it('should update NOT_NEEDED cards to OWNED', async () => {
-      // Set cards 1 and 2 as NOT_NEEDED
       await repository.addCardToCollection(cardIds[0], BigInt(1), OwnershipStatus.NOT_NEEDED);
       await repository.addCardToCollection(cardIds[1], BigInt(1), OwnershipStatus.NOT_NEEDED);
 
-      // Now add them again (always sets to OWNED status)
       const result = await service.addMultipleCardsToCollection(
-        [cardIds[0], cardIds[1], cardIds[2]], // Cards 1, 2, 3
+        [cardIds[0], cardIds[1], cardIds[2]],
         BigInt(1),
       );
 
@@ -162,7 +151,6 @@ describe('PokemonTcgPocketService bulk operations', () => {
     });
 
     it('should return cards sorted by set key and number', async () => {
-      // Create another set with cards
       await repository.createSet('A2', 'Test Set 2');
       await repository.createBooster('Test Booster 2', 'A2');
 
@@ -175,15 +163,13 @@ describe('PokemonTcgPocketService bulk operations', () => {
         isSixPackOnly: false,
       });
 
-      // Add cards from both sets in mixed order
       const result = await service.addMultipleCardsToCollection(
-        [card6.id, cardIds[2], cardIds[0]], // A2-001, A1-003, A1-001
+        [card6.id, cardIds[2], cardIds[0]],
         BigInt(1),
       );
 
       expect(typeof result).toBe('string');
       expect(result).toContain('Successfully added 3 cards to');
-      // Should contain all cards in CSV format (sorted by set key then number)
       expect(result).toContain('A1-001,Card 1');
       expect(result).toContain('A1-003,Card 3');
       expect(result).toContain('A2-001,Card 6');

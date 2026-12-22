@@ -1,6 +1,5 @@
 import { injectable } from 'inversify';
 
-/** Cache for Pokemon TCG Pocket database entity IDs */
 @injectable()
 export class PokemonTcgPocketEntityCache {
   private readonly setIds = new Map<string, number>();

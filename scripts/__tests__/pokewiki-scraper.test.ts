@@ -1,4 +1,5 @@
 import { describe, it, expect, mock, beforeEach, afterEach } from 'bun:test';
+import { rejects } from 'node:assert/strict';
 
 import {
   matchAll,
@@ -10,6 +11,11 @@ import {
 } from '../pokewiki-scraper.ts';
 
 describe('Pokewiki Scraper', () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
   describe('matchAll helper', () => {
     it('should extract all regex matches with capture groups', () => {
       const text =
@@ -73,7 +79,6 @@ describe('Pokewiki Scraper', () => {
       expect(yaml).toContain('1:');
       expect(yaml).toContain('name: Bisasam');
       expect(yaml).toContain('rarity: ♢');
-      // Should not contain boosters field for single-booster sets
       expect(yaml).not.toContain('boosters:');
     });
 
@@ -124,16 +129,11 @@ describe('Pokewiki Scraper', () => {
 
   describe('URL validation', () => {
     it('should validate Pokewiki URLs', async () => {
-      // Test that fetchWikitext validates URLs
-      // Invalid domain
       const invalidDomainPromise = fetchWikitext('https://example.com/Some_Page');
-      // oxlint-disable-next-line @typescript-eslint/await-thenable -- Bun's rejects matcher is awaitable, but Oxlint does not recognize it as thenable
-      await expect(invalidDomainPromise).rejects.toThrow('URL must be from');
+      await rejects(invalidDomainPromise, /URL must be from/);
 
-      // Invalid URL format
       const invalidUrlPromise = fetchWikitext('not-a-url');
-      // oxlint-disable-next-line @typescript-eslint/await-thenable -- Bun's rejects matcher is awaitable, but Oxlint does not recognize it as thenable
-      await expect(invalidUrlPromise).rejects.toThrow('Invalid URL');
+      await rejects(invalidUrlPromise, /Invalid URL/);
     });
   });
 
@@ -152,11 +152,6 @@ describe('Pokewiki Scraper', () => {
           `),
         } as Response),
       ) as unknown as typeof fetch;
-    });
-
-    afterEach(() => {
-      // @ts-expect-error - Cleaning up mock
-      delete global.fetch;
     });
 
     it('should fetch and extract wikitext from edit page', async () => {
@@ -185,9 +180,9 @@ describe('Pokewiki Scraper', () => {
 
       const url = 'https://www.pokewiki.de/Test_Set';
 
-      // oxlint-disable-next-line @typescript-eslint/await-thenable -- Bun's rejects matcher is awaitable, but Oxlint does not recognize it as thenable
-      await expect(fetchWikitext(url)).rejects.toThrow(
-        'Edit source page did not contain expected textarea element',
+      await rejects(
+        fetchWikitext(url),
+        /Edit source page did not contain expected textarea element/,
       );
     });
 
@@ -208,8 +203,7 @@ describe('Pokewiki Scraper', () => {
 
       const url = 'https://www.pokewiki.de/Test_Set';
 
-      // oxlint-disable-next-line @typescript-eslint/await-thenable -- Bun's rejects matcher is awaitable, but Oxlint does not recognize it as thenable
-      await expect(fetchWikitext(url)).rejects.toThrow('Edit source content is too short');
+      await rejects(fetchWikitext(url), /Edit source content is too short/);
     });
 
     it('should throw error if fetch fails', async () => {
@@ -224,8 +218,7 @@ describe('Pokewiki Scraper', () => {
 
       const url = 'https://www.pokewiki.de/Test_Set';
 
-      // oxlint-disable-next-line @typescript-eslint/await-thenable -- Bun's rejects matcher is awaitable, but Oxlint does not recognize it as thenable
-      await expect(fetchWikitext(url)).rejects.toThrow('Failed to fetch edit source');
+      await rejects(fetchWikitext(url), /Failed to fetch edit source/);
     });
   });
 
@@ -309,7 +302,6 @@ ${'x'.repeat(5000)}
       const url = 'https://www.pokewiki.de/Mega-Aufstieg_(TCG_Pocket)';
       const parsedSet = await parseSet(url);
 
-      // Should extract from URL or use fallback
       expect(parsedSet.setId).toBe('NEW_SET');
       expect(parsedSet.name).toBeTruthy();
     });
@@ -404,16 +396,16 @@ ${'x'.repeat(5000)}
       const parsedSet = await parseSet(url);
 
       expect(parsedSet.cards).toHaveLength(10);
-      expect(parsedSet.cards[0]?.rarity).toBe('♢'); // C Pocket
-      expect(parsedSet.cards[1]?.rarity).toBe('♢♢'); // U Pocket
-      expect(parsedSet.cards[2]?.rarity).toBe('♢♢♢'); // R Pocket
-      expect(parsedSet.cards[3]?.rarity).toBe('♢♢♢♢'); // RR Pocket
-      expect(parsedSet.cards[4]?.rarity).toBe('☆'); // SA Pocket
-      expect(parsedSet.cards[5]?.rarity).toBe('☆☆'); // SSASR Pocket
-      expect(parsedSet.cards[6]?.rarity).toBe('☆☆☆'); // Immersion
-      expect(parsedSet.cards[7]?.rarity).toBe('✸'); // S Pocket
-      expect(parsedSet.cards[8]?.rarity).toBe('✸✸'); // SSR Pocket
-      expect(parsedSet.cards[9]?.rarity).toBe('♛'); // UR Pocket
+      expect(parsedSet.cards[0]?.rarity).toBe('♢');
+      expect(parsedSet.cards[1]?.rarity).toBe('♢♢');
+      expect(parsedSet.cards[2]?.rarity).toBe('♢♢♢');
+      expect(parsedSet.cards[3]?.rarity).toBe('♢♢♢♢');
+      expect(parsedSet.cards[4]?.rarity).toBe('☆');
+      expect(parsedSet.cards[5]?.rarity).toBe('☆☆');
+      expect(parsedSet.cards[6]?.rarity).toBe('☆☆☆');
+      expect(parsedSet.cards[7]?.rarity).toBe('✸');
+      expect(parsedSet.cards[8]?.rarity).toBe('✸✸');
+      expect(parsedSet.cards[9]?.rarity).toBe('♛');
     });
 
     it('should handle promo sets without rarities', async () => {
@@ -440,10 +432,10 @@ ${'x'.repeat(5000)}
 
       expect(parsedSet.setId).toBe('PROMO-T');
       expect(parsedSet.name).toBe('PROMO-Test');
-      expect(parsedSet.boosters).toBeNull(); // Promo sets should have null boosters
+      expect(parsedSet.boosters).toBeNull();
       expect(parsedSet.cards).toHaveLength(2);
       expect(parsedSet.cards[0]?.name).toBe('Pikachu');
-      expect(parsedSet.cards[0]?.rarity).toBe(''); // No rarity for promo sets
+      expect(parsedSet.cards[0]?.rarity).toBe('');
       expect(parsedSet.cards[1]?.name).toBe('Charizard');
       expect(parsedSet.cards[1]?.rarity).toBe('');
     });
@@ -472,7 +464,7 @@ ${'x'.repeat(5000)}
 
       expect(parsedSet.setId).toBe('A1a');
       expect(parsedSet.name).toBe('Single Booster');
-      expect(parsedSet.boosters).toEqual([]); // Empty array for single-booster sets
+      expect(parsedSet.boosters).toEqual([]);
       expect(parsedSet.cards).toHaveLength(2);
     });
   });

@@ -3,7 +3,6 @@ import { injectable } from 'inversify';
 import { Rarity } from '../../generated/prisma/enums.js';
 import { PackProbabilityStrategy } from './PackProbabilityStrategy.js';
 
-/** Strategy for 5-card packs with potential 6th card from baby-exclusive pool */
 @injectable()
 export class BabyAsPotentialSixthCardStrategy implements PackProbabilityStrategy {
   readonly cardsPerPack = 5;

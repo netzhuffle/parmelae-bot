@@ -12,7 +12,6 @@ import { PokemonTcgPocketNotFoundError } from '../Errors/PokemonTcgPocketNotFoun
 import { OwnershipFilter, CardOwnershipStatus } from '../PokemonTcgPocketService.js';
 import { PokemonCardWithRelations } from './Types.js';
 
-/** Repository for Pokémon TCG Pocket data */
 @injectable()
 export class PokemonTcgPocketRepository {
   constructor(
@@ -20,7 +19,6 @@ export class PokemonTcgPocketRepository {
     private readonly cache: PokemonTcgPocketEntityCache,
   ) {}
 
-  /** Retrieves a set by its key, or null if it doesn't exist */
   async retrieveSetByKey(key: string): Promise<PokemonSetModel | null> {
     try {
       const set = await this.prisma.pokemonSet.findUnique({
@@ -37,7 +35,6 @@ export class PokemonTcgPocketRepository {
     }
   }
 
-  /** Retrieves a booster by its name and set key, or null if it doesn't exist */
   async retrieveBoosterByNameAndSetKey(
     name: string,
     setKey: string,
@@ -71,7 +68,6 @@ export class PokemonTcgPocketRepository {
     }
   }
 
-  /** Retrieves a card by its number and set key, or null if it doesn't exist */
   async retrieveCardByNumberAndSetKey(
     number: number,
     setKey: string,
@@ -99,7 +95,6 @@ export class PokemonTcgPocketRepository {
     }
   }
 
-  /** Creates a new set */
   async createSet(key: string, name: string): Promise<PokemonSetModel> {
     try {
       const set = await this.prisma.pokemonSet.create({
@@ -116,7 +111,6 @@ export class PokemonTcgPocketRepository {
     }
   }
 
-  /** Creates a new booster */
   async createBooster(name: string, setKey: string): Promise<PokemonBoosterModel> {
     try {
       const setId = await this.resolveSetId(setKey);
@@ -145,7 +139,6 @@ export class PokemonTcgPocketRepository {
     }
   }
 
-  /** Creates a new card */
   async createCard({
     name,
     setKey,
@@ -196,7 +189,6 @@ export class PokemonTcgPocketRepository {
     }
   }
 
-  /** Search for cards using various filters */
   async searchCards(filters: {
     cardName?: string;
     setKey?: string;
@@ -258,7 +250,6 @@ export class PokemonTcgPocketRepository {
     }
   }
 
-  /** Get card IDs within a number range in a specific set */
   async getCardIdsInRange(
     setKey: string,
     startNumber: number,
@@ -290,14 +281,12 @@ export class PokemonTcgPocketRepository {
     }
   }
 
-  /** Adds a card to a user's collection */
   async addCardToCollection(
     cardId: number,
     userId: bigint,
     status: OwnershipStatus = OwnershipStatus.OWNED,
   ): Promise<PokemonCardWithRelations> {
     try {
-      // Upsert ownership to allow upgrading NOT_NEEDED to OWNED and avoid unique violations
       await this.prisma.pokemonCardOwnership.upsert({
         where: {
           cardId_userId: {
@@ -315,7 +304,6 @@ export class PokemonTcgPocketRepository {
         },
       });
 
-      // Then return the updated card with relations
       return this.prisma.pokemonCard.findUniqueOrThrow({
         where: { id: cardId },
         include: {
@@ -343,10 +331,6 @@ export class PokemonTcgPocketRepository {
     userId: bigint,
   ): Promise<PokemonCardWithRelations[]> {
     try {
-      // Use upsert logic for each card to handle:
-      // - Create new ownership if not exists
-      // - Update NOT_NEEDED to OWNED if exists with NOT_NEEDED status
-      // - Leave OWNED cards unchanged
       await Promise.all(
         cardIds.map((cardId) =>
           this.prisma.pokemonCardOwnership.upsert({
@@ -357,7 +341,7 @@ export class PokemonTcgPocketRepository {
               },
             },
             update: {
-              status: OwnershipStatus.OWNED, // Always update to OWNED for bulk adds
+              status: OwnershipStatus.OWNED,
             },
             create: {
               cardId,
@@ -368,7 +352,6 @@ export class PokemonTcgPocketRepository {
         ),
       );
 
-      // Then, fetch and return the updated cards with their relations
       return this.prisma.pokemonCard.findMany({
         where: {
           id: { in: cardIds },
@@ -393,7 +376,6 @@ export class PokemonTcgPocketRepository {
     }
   }
 
-  /** Returns a user's names by their ID */
   async retrieveUserNames(userId: bigint): Promise<{
     username: string | null;
     firstName: string;
@@ -408,7 +390,6 @@ export class PokemonTcgPocketRepository {
     return user;
   }
 
-  /** Returns collection statistics for a user */
   async retrieveCollectionStats(userId: bigint): Promise<{
     sets: {
       set: PokemonSetModel;
@@ -472,7 +453,7 @@ export class PokemonTcgPocketRepository {
               isSixPackOnly: card.isSixPackOnly,
               godPackBoosterId: card.godPackBoosterId,
             },
-            ownershipStatus: this.convertToCardOwnershipStatus(card.ownership[0]?.status ?? null),
+            ownershipStatus: convertToCardOwnershipStatus(card.ownership[0]?.status ?? null),
           })),
           boosters: set.boosters.map((booster) => ({
             booster: {
@@ -490,7 +471,7 @@ export class PokemonTcgPocketRepository {
                 isSixPackOnly: card.isSixPackOnly,
                 godPackBoosterId: card.godPackBoosterId,
               },
-              ownershipStatus: this.convertToCardOwnershipStatus(card.ownership[0]?.status ?? null),
+              ownershipStatus: convertToCardOwnershipStatus(card.ownership[0]?.status ?? null),
             })),
           })),
         })),
@@ -504,7 +485,6 @@ export class PokemonTcgPocketRepository {
     }
   }
 
-  /** Removes a card from a user's collection */
   async removeCardFromCollection(
     cardId: number,
     userId: bigint,
@@ -567,24 +547,23 @@ export class PokemonTcgPocketRepository {
     return ids;
   }
 
-  /** Converts an unknown error to a string or Error */
   private formatError(error: unknown): string | Error {
     if (error instanceof Error) {
       return error;
     }
     return String(error);
   }
+}
 
-  protected convertToCardOwnershipStatus(status: OwnershipStatus | null): CardOwnershipStatus {
-    switch (status) {
-      case OwnershipStatus.OWNED:
-        return CardOwnershipStatus.OWNED;
-      case OwnershipStatus.NOT_NEEDED:
-        return CardOwnershipStatus.NOT_NEEDED;
-      case null:
-        return CardOwnershipStatus.MISSING;
-      default:
-        throw new NotExhaustiveSwitchError(status);
-    }
+export function convertToCardOwnershipStatus(status: OwnershipStatus | null): CardOwnershipStatus {
+  switch (status) {
+    case OwnershipStatus.OWNED:
+      return CardOwnershipStatus.OWNED;
+    case OwnershipStatus.NOT_NEEDED:
+      return CardOwnershipStatus.NOT_NEEDED;
+    case null:
+      return CardOwnershipStatus.MISSING;
+    default:
+      throw new NotExhaustiveSwitchError(status);
   }
 }

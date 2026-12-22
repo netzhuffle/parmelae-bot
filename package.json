@@ -34,6 +34,7 @@
     "@types/bun": "1.4.4",
     "oxlint": "^1.89.0",
     "oxlint-tsgolint": "^7.0.2005",
-    "prisma": "^7.8.0"
+    "prisma": "^7.8.0",
+    "yaml": "^2.9.0"
   }
 }

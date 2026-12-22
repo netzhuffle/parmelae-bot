@@ -222,7 +222,6 @@ describe('pokemonCardAdd', () => {
       );
       expect(result).toContain('A1-001,Test Card,♢,Test Set,,N/A,No,No (marked as not needed)');
 
-      // Verify the card was marked with NOT_NEEDED status
       const cards = await repository.searchCards({
         userId: BigInt(1),
       });
@@ -241,7 +240,6 @@ describe('pokemonCardAdd', () => {
         isSixPackOnly: false,
       });
 
-      // Precondition: card is present with NOT_NEEDED status
       await repository.addCardToCollection(card.id, BigInt(1), OwnershipStatus.NOT_NEEDED);
 
       const result = await pokemonCardAddTool.invoke(
@@ -256,14 +254,12 @@ describe('pokemonCardAdd', () => {
         config,
       );
 
-      // Should proceed and set to OWNED
       expect(result).toContain('added card to @test1');
       expect(result).toContain(
         'ID,Name,Rarity,Set,Boosters,Probability,SixPackOnly,Owned by @test1',
       );
       expect(result).toContain('A1-001,Test Card,♢,Test Set,,N/A,No,Yes');
 
-      // Verify the card is now OWNED
       const cards = await repository.searchCards({
         userId: BigInt(1),
       });
@@ -1141,7 +1137,7 @@ describe('pokemonCardAdd', () => {
           card: 'A1-001',
           setKey: null,
           booster: null,
-          rarity: '☆', // Wrong rarity
+          rarity: '☆',
           operation: 'remove',
           bulkOperation: false,
         },
@@ -1169,8 +1165,8 @@ describe('pokemonCardAdd', () => {
         {
           card: 'A1-001',
           setKey: null,
-          booster: 'Glurak', // Wrong booster
-          rarity: '♢♢', // Wrong rarity
+          booster: 'Glurak',
+          rarity: '♢♢',
           operation: 'add',
           bulkOperation: false,
         },
@@ -1197,7 +1193,7 @@ describe('pokemonCardAdd', () => {
     it('should not show card details when ID does not exist', async () => {
       const result = await pokemonCardAddTool.invoke(
         {
-          card: 'A2-001', // Non-existent ID
+          card: 'A2-001',
           setKey: null,
           booster: null,
           rarity: null,

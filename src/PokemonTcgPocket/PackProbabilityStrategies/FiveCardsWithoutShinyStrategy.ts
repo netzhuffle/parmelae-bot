@@ -3,7 +3,6 @@ import { injectable } from 'inversify';
 import { Rarity } from '../../generated/prisma/enums.js';
 import { PackProbabilityStrategy } from './PackProbabilityStrategy.js';
 
-/** Strategy for 5-card packs without shiny cards */
 @injectable()
 export class FiveCardsWithoutShinyStrategy implements PackProbabilityStrategy {
   readonly cardsPerPack = 5;
@@ -47,8 +46,5 @@ export class FiveCardsWithoutShinyStrategy implements PackProbabilityStrategy {
     Rarity.TWO_STARS,
     Rarity.THREE_STARS,
     Rarity.CROWN,
-    // ONE_SHINY, TWO_SHINY not included (strategy doesn't use shiny)
   ]);
-
-  // No sixthCardFilterMode (no sixth card)
 }

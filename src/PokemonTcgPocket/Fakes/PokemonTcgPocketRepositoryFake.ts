@@ -1,15 +1,16 @@
-import { PrismaClient } from '../../generated/prisma/client.js';
 import { Rarity, OwnershipStatus } from '../../generated/prisma/enums.js';
 import { PokemonBoosterModel } from '../../generated/prisma/models/PokemonBooster.js';
 import { PokemonCardModel } from '../../generated/prisma/models/PokemonCard.js';
 import { PokemonSetModel } from '../../generated/prisma/models/PokemonSet.js';
-import { PokemonTcgPocketEntityCache } from '../Caches/PokemonTcgPocketEntityCache.js';
-import { OwnershipFilter, CardOwnershipStatus } from '../PokemonTcgPocketService.js';
-import { PokemonTcgPocketRepository } from '../Repositories/PokemonTcgPocketRepository.js';
+import {
+  type CardRepository,
+  OwnershipFilter,
+  CardOwnershipStatus,
+} from '../PokemonTcgPocketService.js';
+import { convertToCardOwnershipStatus } from '../Repositories/PokemonTcgPocketRepository.js';
 import { PokemonCardWithRelations } from '../Repositories/Types.js';
 
-/** Fake repository for testing Pokemon TCG Pocket functionality */
-export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
+export class PokemonTcgPocketRepositoryFake implements CardRepository {
   private sets = new Map<string, PokemonSetModel>();
   private boosters = new Map<string, PokemonBoosterModel>();
   private cards = new Map<string, PokemonCardModel>();
@@ -19,20 +20,10 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
   private nextId = 1;
   private idOnlyCards = new Set<number>();
 
-  constructor() {
-    // Pass empty objects as we won't use them
-    super(
-      undefined as unknown as PrismaClient,
-      undefined as unknown as PokemonTcgPocketEntityCache,
-    );
-  }
-
-  /** Retrieves a set by its key, or null if it doesn't exist */
   retrieveSetByKey(key: string): Promise<PokemonSetModel | null> {
     return Promise.resolve(this.sets.get(key) ?? null);
   }
 
-  /** Retrieves a booster by its name and set key, or null if it doesn't exist */
   retrieveBoosterByNameAndSetKey(
     name: string,
     setKey: string,
@@ -43,12 +34,10 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     return Promise.resolve(this.boosters.get(`${set.id}_${name}`) ?? null);
   }
 
-  /** Helper method to construct consistent card keys */
   private getCardKey(setKey: string, number: number): string {
     return `${setKey}_${number}`;
   }
 
-  /** Retrieves a card by its number and set key, or null if it doesn't exist */
   retrieveCardByNumberAndSetKey(number: number, setKey: string): Promise<PokemonCardModel | null> {
     const set = this.sets.get(setKey);
     if (!set) return Promise.resolve(null);
@@ -56,7 +45,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     return Promise.resolve(this.cards.get(this.getCardKey(setKey, number)) ?? null);
   }
 
-  /** Creates a new set */
   createSet(key: string, name: string): Promise<PokemonSetModel> {
     const set: PokemonSetModel = {
       id: this.nextId++,
@@ -67,7 +55,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     return Promise.resolve(set);
   }
 
-  /** Creates a new booster */
   createBooster(name: string, setKey: string): Promise<PokemonBoosterModel> {
     const set = this.sets.get(setKey);
     if (!set) {
@@ -83,7 +70,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     return Promise.resolve(booster);
   }
 
-  /** Creates a new card */
   createCard({
     name,
     setKey,
@@ -117,7 +103,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     };
     this.cards.set(this.getCardKey(setKey, number), card);
 
-    // Store booster associations
     const boosterIds = new Set<number>();
     for (const boosterName of boosterNames) {
       const booster = this.boosters.get(`${set.id}_${boosterName}`);
@@ -130,7 +115,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     return Promise.resolve(card);
   }
 
-  /** Creates a new card that will only match when searched by ID */
   async createIdOnlyCard(
     name: string,
     setKey: string,
@@ -150,8 +134,7 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     return card;
   }
 
-  /** Search for cards using various filters */
-  override searchCards = async (searchCriteria?: {
+  searchCards = async (searchCriteria?: {
     cardName?: string;
     setName?: string;
     booster?: string;
@@ -161,43 +144,30 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     userId?: bigint;
     ownershipFilter?: OwnershipFilter;
   }): Promise<PokemonCardWithRelations[]> => {
-    // Return all cards with their relationships
-    // Apply only basic filtering to minimize business logic in fakes/tests
     let cards = Array.from(this.cards.values());
 
-    // If we have both cardNumber and setKey, we're searching by ID
-    const isIdSearch =
-      searchCriteria?.cardNumber !== undefined && searchCriteria?.setKey !== undefined;
     const hasOtherCriteria =
       searchCriteria?.cardName !== undefined ||
       searchCriteria?.setName !== undefined ||
       searchCriteria?.booster !== undefined ||
       searchCriteria?.rarity !== undefined;
 
-    // Apply basic ID filtering
-    if (isIdSearch) {
+    if (searchCriteria?.cardNumber !== undefined && searchCriteria.setKey !== undefined) {
       const setKey = searchCriteria.setKey;
       const cardNumber = searchCriteria.cardNumber;
-      cards = cards.filter((card) => {
-        const cardKey = Array.from(this.cards.entries()).find(([, c]) => c.id === card.id)?.[0];
-        if (!cardKey) return false;
-        const [cardSetKey, cardNumberStr] = cardKey.split('_');
-        return cardSetKey === setKey && parseInt(cardNumberStr, 10) === cardNumber;
-      });
+      const found = this.cards.get(this.getCardKey(setKey, cardNumber));
+      cards = found ? [found] : [];
     }
 
-    // If we have other criteria, filter out ID-only cards
     if (hasOtherCriteria) {
       cards = cards.filter((card) => !this.idOnlyCards.has(card.id));
     }
 
-    // Apply basic name filtering
     const searchName = searchCriteria?.cardName;
     if (searchName) {
       cards = cards.filter((card) => card.name.toLowerCase().includes(searchName.toLowerCase()));
     }
 
-    // Only apply userId filtering as it's critical for ownership tests
     if (searchCriteria?.userId !== undefined) {
       const userId = searchCriteria.userId;
       if (searchCriteria.ownershipFilter === 'owned') {
@@ -226,53 +196,14 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
 
     return Promise.resolve(
       cards.map((card) => {
-        // Find the set by looking up the card's setId in the sets map
         const set = Array.from(this.sets.values()).find((s) => s.id === card.setId);
-        if (!set) {
-          // Find the set by key instead since that's what we use in tests
-          const cardKey = Array.from(this.cards.entries()).find(([, c]) => c.id === card.id)?.[0];
-          if (!cardKey) {
-            throw new Error(`Card ${card.id} not found in lookup map`);
-          }
-          const setKey = cardKey.split('_')[0];
-          const setByKey = this.sets.get(setKey);
-          if (!setByKey) {
-            throw new Error(`Set with key ${setKey} not found`);
-          }
-          return {
-            id: card.id,
-            name: card.name,
-            setId: card.setId,
-            number: card.number,
-            rarity: card.rarity,
-            isSixPackOnly: card.isSixPackOnly,
-            godPackBoosterId: card.godPackBoosterId,
-            set: setByKey,
-            boosters: this.getCardBoosters(card.id),
-            ownership: Array.from(this.cardOwners.get(card.id) ?? []).map((userId) => ({
-              id: this.nextId++, // ownership record id
-              cardId: card.id,
-              userId: userId,
-              status: OwnershipStatus.OWNED,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-              user: {
-                id: userId,
-                isBot: false,
-                firstName: 'Test' + userId,
-                lastName: null,
-                username: Number(userId) % 2 === 0 ? null : 'test' + userId,
-                languageCode: null,
-              },
-            })),
-          };
-        }
+        if (!set) throw new Error(`Set ${card.setId} not found`);
         const boosters = this.getCardBoosters(card.id);
         const ownership = Array.from(this.cardOwners.get(card.id) ?? []).map((userId) => {
           const statusKey = `${card.id}_${userId}`;
           const ownershipStatus = this.cardOwnershipStatus.get(statusKey) ?? OwnershipStatus.OWNED;
           return {
-            id: this.nextId++, // ownership record id
+            id: this.nextId++,
             cardId: card.id,
             userId: userId,
             status: ownershipStatus,
@@ -304,7 +235,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     );
   };
 
-  /** Adds a card to a user's collection */
   addCardToCollection(
     cardId: number,
     userId: bigint,
@@ -322,7 +252,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     }
     owners.add(userId);
 
-    // Store the ownership status separately
     const statusKey = `${cardId}_${userId}`;
     this.cardOwnershipStatus.set(statusKey, status);
 
@@ -357,7 +286,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     });
   }
 
-  /** Get card IDs within a number range in a specific set */
   getCardIdsInRange(setKey: string, startNumber: number, endNumber: number): Promise<number[]> {
     const cards = Array.from(this.cards.values());
     const set = Array.from(this.sets.values()).find((s) => s.key === setKey);
@@ -367,16 +295,13 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     }
 
     const filteredCards = cards.filter((card) => {
-      // Check set match
       if (card.setId !== set.id) return false;
 
-      // Check number range
       if (card.number < startNumber || card.number > endNumber) return false;
 
       return true;
     });
 
-    // Return just the card IDs, sorted by number
     const cardIds = filteredCards.toSorted((a, b) => a.number - b.number).map((card) => card.id);
 
     return Promise.resolve(cardIds);
@@ -392,7 +317,7 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     for (const cardId of cardIds) {
       const card = this.findCardById(cardId);
       if (!card) {
-        continue; // Skip non-existent cards
+        continue;
       }
 
       let owners = this.cardOwners.get(cardId);
@@ -401,7 +326,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
         this.cardOwners.set(cardId, owners);
       }
 
-      // Upsert logic: create or update ownership status (always OWNED for bulk adds)
       owners.add(userId);
       const statusKey = `${cardId}_${userId}`;
       this.cardOwnershipStatus.set(statusKey, OwnershipStatus.OWNED);
@@ -443,7 +367,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     );
   }
 
-  /** Removes a card from a user's collection */
   removeCardFromCollection(cardId: number, userId: bigint): Promise<PokemonCardWithRelations> {
     const card = this.findCardById(cardId);
     if (!card) {
@@ -486,33 +409,27 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     });
   }
 
-  /** Gets boosters for a card */
   getCardBoosters(cardId: number): PokemonBoosterModel[] {
     const boosterIds = this.cardBoosters.get(cardId) ?? new Set<number>();
     return Array.from(this.boosters.values()).filter((b) => boosterIds.has(b.id));
   }
 
-  /** Gets all stored sets */
   getAllSets(): PokemonSetModel[] {
     return Array.from(this.sets.values());
   }
 
-  /** Gets all stored boosters */
   getAllBoosters(): PokemonBoosterModel[] {
     return Array.from(this.boosters.values());
   }
 
-  /** Gets all stored cards */
   getAllCards(): PokemonCardModel[] {
     return Array.from(this.cards.values());
   }
 
-  /** Finds a card by its ID */
   private findCardById(cardId: number): PokemonCardModel | undefined {
     return Array.from(this.cards.values()).find((c) => c.id === cardId);
   }
 
-  /** Returns a user's names by their ID */
   retrieveUserNames(userId: bigint): Promise<{
     username: string | null;
     firstName: string;
@@ -523,7 +440,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     });
   }
 
-  /** Clears all stored data */
   clear(): void {
     this.sets.clear();
     this.boosters.clear();
@@ -535,7 +451,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     this.nextId = 1;
   }
 
-  /** Returns collection statistics for a user */
   retrieveCollectionStats(userId: bigint): Promise<{
     sets: {
       set: PokemonSetModel;
@@ -577,7 +492,7 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
               : null;
             return {
               card,
-              ownershipStatus: this.convertToCardOwnershipStatus(dbOwnershipStatus),
+              ownershipStatus: convertToCardOwnershipStatus(dbOwnershipStatus),
             };
           }),
           boosters: setBoosters.map((booster) => ({
@@ -592,7 +507,7 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
                   : null;
                 return {
                   card,
-                  ownershipStatus: this.convertToCardOwnershipStatus(dbOwnershipStatus),
+                  ownershipStatus: convertToCardOwnershipStatus(dbOwnershipStatus),
                 };
               }),
           })),
@@ -603,23 +518,19 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     return Promise.resolve(result);
   }
 
-  // Count methods for probability calculations
   private countsByRarity = new Map<string, number>();
   private countsIncludingSixPackOnly = new Map<Rarity, number>();
   public countGodPackEligibleByBoosterReturnValue = 0;
 
-  /** Set count for a specific rarity and isSixPackOnly combination (for testing) */
   setCountByRarity(rarity: Rarity, isSixPackOnly: boolean, count: number): void {
     const key = `${rarity}_${isSixPackOnly}`;
     this.countsByRarity.set(key, count);
   }
 
-  /** Set count for a rarity including six-pack-only cards (for testing) */
   setCountIncludingSixPackOnly(rarity: Rarity, count: number): void {
     this.countsIncludingSixPackOnly.set(rarity, count);
   }
 
-  /** Count cards by booster, rarity, and six-pack exclusivity for probability calculations */
   async countByBoosterAndRarity(
     _boosterId: number,
     rarity: Rarity,
@@ -629,12 +540,10 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     return Promise.resolve(this.countsByRarity.get(key) ?? 0);
   }
 
-  /** Count cards by rarity, including both regular and isSixPackOnly cards */
   async countByRarityIncludingSixPackOnly(_boosterId: number, rarity: Rarity): Promise<number> {
     return Promise.resolve(this.countsIncludingSixPackOnly.get(rarity) ?? 0);
   }
 
-  /** Count god pack eligible cards in a booster for probability calculations */
   async countGodPackEligibleByBooster(
     _boosterId: number,
     _godPackRarities: ReadonlySet<Rarity>,
@@ -642,7 +551,6 @@ export class PokemonTcgPocketRepositoryFake extends PokemonTcgPocketRepository {
     return Promise.resolve(this.countGodPackEligibleByBoosterReturnValue);
   }
 
-  /** Resets all stored data for test isolation */
   reset(): void {
     this.sets.clear();
     this.boosters.clear();
