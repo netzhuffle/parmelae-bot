@@ -6,7 +6,7 @@ Historical findings from 2026-03-19; this is an unresolved design investigation.
 
 The investigation compared the local [SerpAPI wrapper](../src/Tools/SerpAPI.ts) and [search factory](../src/Tools/GoogleSearchToolFactory.ts) with provider-hosted search. SerpAPI results were flattened into text and links; hosted search supplied assistant text, citations, and provider output metadata instead of the same raw Google result fields.
 
-The inspected `@langchain/openai` 1.3.0 adapter exposed Responses built-in tools, but carried hosted `web_search_call` output separately from local LangChain `tool_calls`. The local [tool execution node](../src/AgentStateGraph/ToolsNodeFactory.ts) therefore would not execute or persist hosted searches as ordinary local tool calls. A migration must account for the [tool-call history contract](../CODING_STANDARDS.md#tool-call-history), including announcements and linked responses.
+The inspected `@langchain/openai` 1.3.0 adapter exposed Responses built-in tools, but carried hosted `web_search_call` output separately from local LangChain `tool_calls`. The local [tool execution node](../src/AgentStateGraph/ToolsNodeFactory.ts) therefore would not execute or persist hosted searches as ordinary local tool calls.
 
 ## Unresolved choice
 
