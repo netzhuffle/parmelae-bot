@@ -26,7 +26,7 @@ bun run run-dev
 
 ## Architecture
 
-Tools extend the agent with search, images, Pokémon cards, scheduling, and other integrations. [Coding standards](CODING_STANDARDS.md#tool-composition) define tool registration and invocation lifecycles; [tool-call history](CODING_STANDARDS.md#tool-call-history) defines announcement and persistence invariants.
+Tools extend the agent with search, images, Pokémon cards, scheduling, and other integrations.
 
 [Web-search research](docs/openai-web-search-research.md): dated migration investigation, not an implementation contract.
 
