@@ -9,10 +9,8 @@ function resetTestEnv(): void {
 
   Bun.env.OPENAI_API_KEY = 'test-openai-key';
   Bun.env.HELICONE_API_KEY = 'test-helicone-key';
-  Bun.env.GITHUB_PERSONAL_ACCESS_TOKEN = 'test-github-token';
   Bun.env.SERPAPI_API_KEY = 'test-serpapi-key';
   Bun.env.CHAT_ALLOWLIST = '123,456';
-  Bun.env.NEW_COMMITS_ANNOUNCEMENT_CHATS = '789';
 }
 
 describe('Config', () => {

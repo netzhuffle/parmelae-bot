@@ -3,7 +3,6 @@ import { ChatOpenAI, DallEAPIWrapper } from '@langchain/openai';
 import { OpenAIEmbeddings } from '@langchain/openai';
 import { PrismaBunSQLite } from '@synapsenwerkstatt/prisma-bun-sqlite-adapter';
 import { Container } from 'inversify';
-import { Octokit } from 'octokit';
 
 import { Config } from './Config.js';
 import { PrismaClient } from './generated/prisma/client.js';
@@ -52,14 +51,6 @@ container.bind(DallEAPIWrapper).toDynamicValue(
       size: '1024x1024',
       quality: 'hd',
       apiKey: context.get(Config).openAiKey,
-    }),
-);
-container.bind(Octokit).toDynamicValue(
-  (context) =>
-    new Octokit({
-      auth: context.get(Config).gitHubPersonalAccessToken,
-      userAgent: 'parmelae-bot',
-      timeZone: 'Europe/Zurich',
     }),
 );
 container.bind(PrismaClient).toDynamicValue(() => {

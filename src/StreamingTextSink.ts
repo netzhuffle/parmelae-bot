@@ -8,16 +8,3 @@ export interface StreamingTextSink {
 export interface FinalizableStreamingTextSink extends StreamingTextSink {
   sendFinalText(text: string): Promise<number>;
 }
-
-/** Fans one streamed response out to multiple sinks. */
-export class CompositeStreamingTextSink implements StreamingTextSink {
-  constructor(private readonly sinks: readonly StreamingTextSink[]) {}
-
-  async appendText(text: string): Promise<void> {
-    await Promise.all(this.sinks.map((sink) => sink.appendText(text)));
-  }
-
-  async reset(): Promise<void> {
-    await Promise.all(this.sinks.map((sink) => sink.reset()));
-  }
-}
