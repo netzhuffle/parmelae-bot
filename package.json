@@ -9,7 +9,8 @@
     "test": "bun test --isolate=modules --parallel=${BUN_TEST_WORKERS:-4} src scripts && bun .agents/skills/verify-allowlist/check.ts && bun .agents/skills/verify-parmelae/drive.ts",
     "checks": "bun run format:check && bun run typecheck && bun run lint:check && bun run test",
     "checks:fast": "bun check -i && bun lint --type-aware --changed=HEAD src scripts",
-    "build:executable": "bun build src/index.ts --compile --target=bun-linux-x64-modern --bytecode --trim --minify --sourcemap=none --define process.env.NODE_ENV='\"production\"' --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile=dist/parmelae-bot",
+    "build:executable": "bash scripts/build-executable.sh --target=bun-linux-x64-modern --outfile=dist/parmelae-bot",
+    "smoke:native": "bash scripts/smoke-executable.sh --native",
     "migrate": "prisma migrate dev",
     "run-dev": "bun src/index.ts",
     "prisma-studio": "prisma studio"
