@@ -7,17 +7,11 @@ import { Container } from 'inversify';
 import { Config } from './Config.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { GptModels, GptModelsProvider, GptModelsSettings } from './GptModelsProvider.js';
-import { POKEMON_TCGP_YAML_SYMBOL, Sets } from './PokemonTcgPocket/PokemonTcgPocketService.js';
 import { getDatabaseUrl } from './RuntimePaths.js';
 
 const container = new Container({
   defaultScope: 'Singleton',
   autobind: true,
-});
-
-container.bind(POKEMON_TCGP_YAML_SYMBOL).toDynamicValue(async (): Promise<Sets> => {
-  const { default: sets } = await import('../resources/tcgpcards.yaml');
-  return sets as Sets;
 });
 
 container.bind(GptModelsProvider).toDynamicValue(

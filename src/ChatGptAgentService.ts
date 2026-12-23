@@ -23,7 +23,6 @@ import { EmulatorIdentity } from './MessageGenerators/Identities/EmulatorIdentit
 import { Identity } from './MessageGenerators/Identities/Identity.js';
 import { IdentityResolverService } from './MessageGenerators/Identities/IdentityResolverService.js';
 import { SchiParmelaeIdentity } from './MessageGenerators/Identities/SchiParmelaeIdentity.js';
-import { PokemonTcgPocketService } from './PokemonTcgPocket/PokemonTcgPocketService.js';
 import { StreamingTextSink } from './StreamingTextSink.js';
 import { TelegramService } from './TelegramService.js';
 import { dateTimeTool } from './Tools/dateTimeTool.js';
@@ -35,10 +34,6 @@ import { identityQueryTool } from './Tools/identityQueryTool.js';
 import { identitySetterTool } from './Tools/identitySetterTool.js';
 import { INTERMEDIATE_ANSWER_TOOL_NAME } from './Tools/IntermediateAnswerTool.js';
 import { IntermediateAnswerToolFactory } from './Tools/IntermediateAnswerToolFactory.js';
-import { pokemonCardAddTool } from './Tools/pokemonCardAddTool.js';
-import { pokemonCardRangeAddTool } from './Tools/pokemonCardRangeAddTool.js';
-import { pokemonCardSearchTool } from './Tools/pokemonCardSearchTool.js';
-import { pokemonCardStatsTool } from './Tools/pokemonCardStatsTool.js';
 import { SCHEDULE_MESSAGE_TOOL_NAME } from './Tools/ScheduleMessageTool.js';
 import { ScheduleMessageToolFactory } from './Tools/ScheduleMessageToolFactory.js';
 import { WebBrowserToolFactory } from './Tools/WebBrowserToolFactory.js';
@@ -54,7 +49,6 @@ export interface ToolContext {
   telegramService: TelegramService;
   dallEService: DallEService;
   dallEPromptGenerator: DallEPromptGenerator;
-  pokemonTcgPocketService: PokemonTcgPocketService;
   identityByChatId: Map<bigint, Identity>;
   identities: {
     schiParmelae: SchiParmelaeIdentity;
@@ -71,7 +65,6 @@ function assertIsToolContext(value: unknown): asserts value is ToolContext {
   assert('telegramService' in value);
   assert('dallEService' in value);
   assert('dallEPromptGenerator' in value);
-  assert('pokemonTcgPocketService' in value);
   assert('identityByChatId' in value);
   assert('identities' in value);
   assert('identityResolver' in value);
@@ -97,7 +90,6 @@ export function createTestToolConfig(context: Partial<ToolContext>): {
       telegramService: undefined as unknown as TelegramService,
       dallEService: undefined as unknown as DallEService,
       dallEPromptGenerator: undefined as unknown as DallEPromptGenerator,
-      pokemonTcgPocketService: undefined as unknown as PokemonTcgPocketService,
       identityByChatId: undefined as unknown as Map<bigint, Identity>,
       identities: undefined as unknown as {
         schiParmelae: SchiParmelaeIdentity;
@@ -116,10 +108,6 @@ export class ChatGptAgentService {
     dateTimeTool,
     identityQueryTool,
     identitySetterTool,
-    pokemonCardSearchTool,
-    pokemonCardAddTool,
-    pokemonCardRangeAddTool,
-    pokemonCardStatsTool,
   ];
 
   constructor(
@@ -130,7 +118,6 @@ export class ChatGptAgentService {
     private readonly dallEService: DallEService,
     private readonly dallEPromptGenerator: DallEPromptGenerator,
     private readonly callbackHandler: CallbackHandler,
-    private readonly pokemonTcgPocketService: PokemonTcgPocketService,
     private readonly schiParmelaeIdentity: SchiParmelaeIdentity,
     private readonly emulatorIdentity: EmulatorIdentity,
     private readonly identityResolver: IdentityResolverService,
@@ -239,7 +226,6 @@ export class ChatGptAgentService {
         telegramService: this.telegramService,
         dallEService: this.dallEService,
         dallEPromptGenerator: this.dallEPromptGenerator,
-        pokemonTcgPocketService: this.pokemonTcgPocketService,
         identityByChatId: this.config.identityByChatId,
         identities: {
           schiParmelae: this.schiParmelaeIdentity,
