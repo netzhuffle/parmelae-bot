@@ -3,6 +3,8 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { dependencyVersions } from '../dependency-versions.js';
+
 const repository = join(import.meta.dir, '../..');
 
 test('Bun enforces release age, scopes exceptions to one version, and replays frozen locks', async () => {
@@ -81,8 +83,18 @@ test('Bun enforces release age, scopes exceptions to one version, and replays fr
     await writeFile(join(directory, 'bunfig.toml'), `${config}\nregistry = "${server.url.href}"\n`);
     return directory;
   }
-  async function installed(directory: string) {
-    return (await Bun.file(join(directory, 'node_modules', name, 'package.json')).json()).version;
+  async function checkSelection(directory: string, installed: string, eligible = installed) {
+    const version = (await Bun.file(join(directory, 'node_modules', name, 'package.json')).json())
+      .version;
+    const { dependencies } = await Bun.file(join(directory, 'package.json')).json();
+    const config = await Bun.file(join(directory, 'bunfig.toml')).text();
+    const [row] = await dependencyVersions(dependencies, [], config, now, async (pkg) =>
+      (await fetch(new URL(pkg, server.url))).json(),
+    );
+    expect(row.Latest).toBe('1.0.2');
+    expect(row.Eligible).toBe(eligible);
+    expect(row['In range']).toBe(eligible);
+    expect(version).toBe(installed);
   }
   try {
     for (const version of versions) {
@@ -99,14 +111,14 @@ test('Bun enforces release age, scopes exceptions to one version, and replays fr
     }
     const normal = await project('normal', policy);
     await install(normal);
-    expect(await installed(normal)).toBe('1.0.0');
+    await checkSelection(normal, '1.0.0');
 
     const exception = await project(
       'exception',
       `${policy}\nminimumReleaseAgeExcludes = ["${name}@1.0.1"]`,
     );
     await install(exception);
-    expect(await installed(exception)).toBe('1.0.1');
+    await checkSelection(exception, '1.0.1');
 
     const lock = await readFile(join(exception, 'bun.lock'), 'utf8');
     const manifest = await readFile(join(exception, 'package.json'), 'utf8');
@@ -114,7 +126,7 @@ test('Bun enforces release age, scopes exceptions to one version, and replays fr
     await rm(join(exception, 'node_modules'), { recursive: true });
     await rm(env.BUN_INSTALL_CACHE_DIR, { recursive: true, force: true });
     await install(exception, true);
-    expect(await installed(exception)).toBe('1.0.1');
+    await checkSelection(exception, '1.0.1', '1.0.0');
     expect(await readFile(join(exception, 'bun.lock'), 'utf8')).toBe(lock);
     expect(await readFile(join(exception, 'package.json'), 'utf8')).toBe(manifest);
   } finally {

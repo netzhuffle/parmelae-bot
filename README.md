@@ -38,6 +38,12 @@ Pull requests run the full checks, build the Linux x64 executable, and verify it
 
 ## Dependencies
 
+Run `bun run deps:versions` for all direct and development dependencies, or pass package names such as `bun run deps:versions @sentry/node prisma`. This reads public npm metadata without updating the lockfile.
+
+- **Latest** is the npm `latest` tag.
+- **Eligible** is the highest stable version allowed by the release age and exact exceptions in `bunfig.toml`, across all majors.
+- **In range** also respects the version range in `package.json`. A value of `none` means no qualifying version was found.
+
 [Release-age policy](docs/dependency-policy.md): urgent-update exceptions. [Validation benchmarks](docs/validation-benchmarks.md): rationale for the checker split.
 
 ## Architecture
