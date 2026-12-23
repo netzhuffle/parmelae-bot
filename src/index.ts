@@ -28,5 +28,17 @@ void (async () => {
   }
 
   const bot = await container.getAsync(botModule.Bot);
+  if (Bun.argv[2] === '--check-startup') {
+    const { PrismaClient } = await import('./generated/prisma/client.js');
+    const prisma = container.get(PrismaClient);
+    try {
+      await prisma.chat.findFirst({ select: { id: true } });
+    } finally {
+      await prisma.$disconnect();
+    }
+    console.log('Startup check passed.');
+    return;
+  }
+
   bot.start();
 })();
