@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 
 import { AIMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool, Tool } from '@langchain/core/tools';
-import { LangGraphRunnableConfig } from '@langchain/langgraph';
 import { injectable } from 'inversify';
 
 import { AgentStateGraphFactory } from './AgentStateGraph/AgentStateGraphFactory.js';
@@ -25,6 +24,7 @@ import { IdentityResolverService } from './MessageGenerators/Identities/Identity
 import { SchiParmelaeIdentity } from './MessageGenerators/Identities/SchiParmelaeIdentity.js';
 import { StreamingTextSink } from './StreamingTextSink.js';
 import { TelegramService } from './TelegramService.js';
+import type { ToolContext } from './ToolContext.js';
 import { dateTimeTool } from './Tools/dateTimeTool.js';
 import { diceTool } from './Tools/diceTool.js';
 import { GoogleSearchToolFactory } from './Tools/GoogleSearchToolFactory.js';
@@ -41,64 +41,6 @@ import { WebBrowserToolFactory } from './Tools/WebBrowserToolFactory.js';
 export interface ChatGptAgentResponse {
   message: ChatGptMessage;
   toolCallMessageIds: number[];
-}
-
-export interface ToolContext {
-  chatId: bigint;
-  userId: bigint;
-  telegramService: TelegramService;
-  dallEService: DallEService;
-  dallEPromptGenerator: DallEPromptGenerator;
-  identityByChatId: Map<bigint, Identity>;
-  identities: {
-    schiParmelae: SchiParmelaeIdentity;
-    emulator: EmulatorIdentity;
-  };
-  identityResolver: IdentityResolverService;
-}
-
-function assertIsToolContext(value: unknown): asserts value is ToolContext {
-  assert(typeof value === 'object');
-  assert(value !== null);
-  assert('chatId' in value);
-  assert('userId' in value);
-  assert('telegramService' in value);
-  assert('dallEService' in value);
-  assert('dallEPromptGenerator' in value);
-  assert('identityByChatId' in value);
-  assert('identities' in value);
-  assert('identityResolver' in value);
-}
-
-export function getToolContext(config: LangGraphRunnableConfig): ToolContext {
-  assertIsToolContext(config.configurable);
-  return config.configurable;
-}
-
-/**
- * TESTS ONLY – Creates a test tool config, defaults all context to undefined.
- * @param context - The context to create the tool context from.
- * @returns The tool context.
- */
-export function createTestToolConfig(context: Partial<ToolContext>): {
-  configurable: ToolContext;
-} {
-  return {
-    configurable: {
-      chatId: undefined as unknown as bigint,
-      userId: undefined as unknown as bigint,
-      telegramService: undefined as unknown as TelegramService,
-      dallEService: undefined as unknown as DallEService,
-      dallEPromptGenerator: undefined as unknown as DallEPromptGenerator,
-      identityByChatId: undefined as unknown as Map<bigint, Identity>,
-      identities: undefined as unknown as {
-        schiParmelae: SchiParmelaeIdentity;
-        emulator: EmulatorIdentity;
-      },
-      identityResolver: undefined as unknown as IdentityResolverService,
-      ...context,
-    },
-  };
 }
 
 @injectable()

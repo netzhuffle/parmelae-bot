@@ -2,8 +2,8 @@ import { tool } from '@langchain/core/tools';
 import { LangGraphRunnableConfig } from '@langchain/langgraph';
 import * as z from 'zod';
 
-import { getToolContext } from '../ChatGptAgentService.js';
 import { NotExhaustiveSwitchError } from '../NotExhaustiveSwitchError.js';
+import { getToolContext } from '../ToolContext.js';
 
 function handleDie(value: number): string {
   return `Your six sided die rolled a ${value}.`;

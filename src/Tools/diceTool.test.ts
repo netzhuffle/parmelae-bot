@@ -1,7 +1,8 @@
 import { describe, beforeEach, it, expect } from 'bun:test';
 
-import { createTestToolConfig, ToolContext } from '../ChatGptAgentService.js';
+import { createTestToolConfig } from '../Fakes/createTestToolConfig.js';
 import { TelegramServiceFake } from '../Fakes/TelegramServiceFake.js';
+import type { ToolContext } from '../ToolContext.js';
 import { diceTool } from './diceTool.js';
 
 const TEST_CHAT_ID = '123456789';

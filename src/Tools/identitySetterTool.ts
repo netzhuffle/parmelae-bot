@@ -4,7 +4,7 @@ import { tool } from '@langchain/core/tools';
 import { LangGraphRunnableConfig } from '@langchain/langgraph';
 import * as z from 'zod';
 
-import { getToolContext } from '../ChatGptAgentService.js';
+import { getToolContext } from '../ToolContext.js';
 
 const schema = z.object({
   identity: z.string().describe('Identity name to set: "Schi Parmelä" or "Emulator"'),
