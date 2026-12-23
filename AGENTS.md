@@ -7,6 +7,7 @@
 
 ## Project commands
 
-| Rule                                             | Enforcement                                                                  |
-| ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| Verify local builds with `bun run smoke:native`. | Local and release builds share compiler flags and the executable smoke test. |
+| Rule                                                                    | Enforcement                                                                                           |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Verify local builds with `bun run smoke:native`.                        | Local and release builds share compiler flags and the executable smoke test.                          |
+| Compare dependency releases with `bun run deps:versions [package ...]`. | The report reads `bunfig.toml` and the declared ranges. Bun enforces release age during installation. |

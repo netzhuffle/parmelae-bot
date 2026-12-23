@@ -11,6 +11,7 @@
     "checks:fast": "bun check -i && bun lint --type-aware --changed=HEAD src scripts",
     "build:executable": "bash scripts/build-executable.sh --target=bun-linux-x64-modern --outfile=dist/parmelae-bot",
     "smoke:native": "bash scripts/smoke-executable.sh --native",
+    "deps:versions": "bun scripts/dependency-versions.ts",
     "migrate": "prisma migrate dev",
     "run-dev": "bun src/index.ts",
     "prisma-studio": "prisma studio"
