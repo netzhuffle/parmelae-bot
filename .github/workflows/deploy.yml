@@ -46,7 +46,9 @@ jobs:
       - name: Generate Prisma client
         run: bunx prisma generate
 
-      - name: Run checks (type check, lint, test)
+      - name: Run checks (format, type check, lint, test)
+        env:
+          BUN_TEST_WORKERS: 2
         run: bun run checks
 
       - name: Build executable

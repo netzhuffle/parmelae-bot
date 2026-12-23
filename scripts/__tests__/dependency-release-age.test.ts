@@ -64,11 +64,11 @@ test('Bun enforces release age, scopes exceptions to one version, and replays fr
         stderr: 'pipe',
       },
     );
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
+    const { stdout, stderr, code } = await Promise.allKeyed({
+      stdout: new Response(child.stdout).text(),
+      stderr: new Response(child.stderr).text(),
+      code: child.exited,
+    });
     expect({ code, output: stdout + stderr }).toEqual({ code: 0, output: expect.any(String) });
   }
   async function project(label: string, config: string) {

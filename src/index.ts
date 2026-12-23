@@ -8,12 +8,13 @@ void (async () => {
     process.exit(exitCode);
   }
 
-  const [{ Bot }, { Config }, { default: container }] = await Promise.all([
-    import('./Bot.js'),
-    import('./Config.js'),
-    import('./inversify.config.js'),
-  ]);
-  const config = container.get(Config);
+  const { botModule, configModule, containerModule } = await Promise.allKeyed({
+    botModule: import('./Bot.js'),
+    configModule: import('./Config.js'),
+    containerModule: import('./inversify.config.js'),
+  });
+  const container = containerModule.default;
+  const config = container.get(configModule.Config);
   if (config.sentryDsn) {
     Sentry.init({
       dsn: config.sentryDsn,
@@ -26,6 +27,6 @@ void (async () => {
     });
   }
 
-  const bot = await container.getAsync(Bot);
+  const bot = await container.getAsync(botModule.Bot);
   bot.start();
 })();

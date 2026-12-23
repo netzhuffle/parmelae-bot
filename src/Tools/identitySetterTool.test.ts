@@ -1,10 +1,11 @@
 import { describe, beforeEach, it, expect } from 'bun:test';
 
-import { createTestToolConfig, ToolContext } from '../ChatGptAgentService.js';
+import { createTestToolConfig } from '../Fakes/createTestToolConfig.js';
 import { EmulatorIdentity } from '../MessageGenerators/Identities/EmulatorIdentity.js';
 import { Identity } from '../MessageGenerators/Identities/Identity.js';
 import { IdentityResolverService } from '../MessageGenerators/Identities/IdentityResolverService.js';
 import { SchiParmelaeIdentity } from '../MessageGenerators/Identities/SchiParmelaeIdentity.js';
+import type { ToolContext } from '../ToolContext.js';
 import { identitySetterTool } from './identitySetterTool.js';
 
 const TEST_CHAT_ID_1 = '123456789';

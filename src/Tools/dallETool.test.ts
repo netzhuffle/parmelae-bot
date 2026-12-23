@@ -4,13 +4,14 @@ import { AIMessage } from '@langchain/core/messages';
 import { OpenAIEmbeddings } from '@langchain/openai';
 import { ChatOpenAI } from '@langchain/openai';
 
-import { createTestToolConfig, ToolContext } from '../ChatGptAgentService.js';
 import { ChatGptService } from '../ChatGptService.js';
 import { ChatOpenAiFake } from '../Fakes/ChatOpenAiFake.js';
+import { createTestToolConfig } from '../Fakes/createTestToolConfig.js';
 import { DallEServiceFake } from '../Fakes/DallEServiceFake.js';
 import { TelegramServiceFake } from '../Fakes/TelegramServiceFake.js';
 import { GptModelsProvider } from '../GptModelsProvider.js';
 import { DallEPromptGenerator } from '../MessageGenerators/DallEPromptGenerator.js';
+import type { ToolContext } from '../ToolContext.js';
 import { dallETool } from './dallETool.js';
 const TEST_CHAT_ID = '123456789';
 
