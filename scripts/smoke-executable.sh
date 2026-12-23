@@ -4,6 +4,22 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 scratch="$(mktemp -d /tmp/parmelae-smoke.XXXXXXXX)"
 trap 'rm -rf "$scratch"' EXIT
+cd "$root"
+
+executable="$root/dist/parmelae-bot"
+if [[ ${1:-} == --native ]]; then
+  executable="$scratch/parmelae-bot"
+  bash scripts/build-executable.sh --outfile="$executable"
+fi
+
+expected_version="$(cat .bun-version)"
+actual_version="$(BUN_BE_BUN=1 "$executable" --version)"
+printf 'Compiled Bun runtime: %s\n' "$actual_version"
+if [[ "$actual_version" != "$expected_version" ]]; then
+  echo "Select Bun $expected_version on PATH and rerun the build and smoke test." >&2
+  exit 1
+fi
+
 cd "$scratch"
 
 migrations="$root/prisma/migrations"
@@ -12,7 +28,7 @@ bot() {
   env -i PATH="$PATH" DATABASE_URL="file:$db" BACKUP_DIR="$scratch/backups" \
     PRISMA_MIGRATIONS_DIR="$migrations" USERNAME=smoke_bot TELEGRAM_TOKEN=123:fake \
     OPENAI_API_KEY=fake HELICONE_API_KEY=fake SERPAPI_API_KEY=fake CHAT_ALLOWLIST=42 \
-    "$root/dist/parmelae-bot" "$@"
+    "$executable" "$@"
 }
 
 bot deploy migrate
