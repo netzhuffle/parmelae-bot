@@ -5,3 +5,4 @@
 /prisma/sqlite.db
 /prisma/sqlite.db-journal
 /src/generated/prisma
+*.tsbuildinfo

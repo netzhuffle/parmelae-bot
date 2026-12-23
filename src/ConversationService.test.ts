@@ -660,10 +660,10 @@ describe('ConversationService', () => {
       expect(humanContents).toContain('Hello from human');
     });
 
-    it('should require valid bot identity context', () => {
+    it('should require valid bot identity context', async () => {
       const invalidBotContext = { username: '' };
 
-      expect(service.getConversation(1, 1, invalidBotContext)).rejects.toThrow(
+      await expect(service.getConversation(1, 1, invalidBotContext)).rejects.toThrow(
         'BotIdentityContext.username must be non-empty',
       );
     });

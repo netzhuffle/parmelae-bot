@@ -5,12 +5,6 @@ import { ConfigFake } from './Fakes/ConfigFake.js';
 import { TelegrafStub } from './Fakes/TelegrafStub.js';
 import { TelegramService } from './TelegramService.js';
 
-async function advanceTimersByTime(milliseconds: number): Promise<void> {
-  jest.advanceTimersByTime(milliseconds);
-  await Promise.resolve();
-  await Promise.resolve();
-}
-
 describe('TelegramService model-authored text', () => {
   let service: TelegramService;
   let telegrafStub: TelegrafStub;
@@ -48,11 +42,11 @@ describe('TelegramService model-authored text', () => {
     const session = service.createModelTextSession(BigInt(123));
 
     await session.appendText('*Hallo');
-    await advanceTimersByTime(0);
+    await jest.advanceTimersByTimeAsync(0);
     expect(telegrafStub.callApiCalls).toEqual([]);
-    await advanceTimersByTime(30);
+    await jest.advanceTimersByTimeAsync(30);
     await session.appendText(' Welt*');
-    await advanceTimersByTime(45);
+    await jest.advanceTimersByTimeAsync(45);
 
     expect(telegrafStub.callApiCalls).toEqual([
       {
@@ -87,8 +81,8 @@ describe('TelegramService model-authored text', () => {
     const session = service.createModelTextSession(BigInt(123), 777);
 
     await session.appendText('*Hallo');
-    await advanceTimersByTime(0);
-    await advanceTimersByTime(30);
+    await jest.advanceTimersByTimeAsync(0);
+    await jest.advanceTimersByTimeAsync(30);
     const storedId = await session.sendFinalText('*Hallo Welt*');
 
     expect(storedId).toBe(123);
@@ -132,7 +126,7 @@ describe('TelegramService model-authored text', () => {
     const session = service.createModelTextSession(BigInt(123));
 
     await session.appendText('Hallo');
-    await advanceTimersByTime(0);
+    await jest.advanceTimersByTimeAsync(0);
     expect(telegrafStub.callApiCalls).toEqual([]);
     await session.appendText(' Welt');
     const storedId = await session.sendFinalText('Hallo Welt!');
@@ -206,8 +200,8 @@ describe('TelegramService model-authored text', () => {
     const session = service.createModelTextSession(BigInt(123));
 
     await session.appendText('*Hallo');
-    await advanceTimersByTime(0);
-    await advanceTimersByTime(30);
+    await jest.advanceTimersByTimeAsync(0);
+    await jest.advanceTimersByTimeAsync(30);
     await session.appendText(' Welt*');
     await session.sendFinalText('*Hallo Welt*');
 
@@ -242,8 +236,8 @@ describe('TelegramService model-authored text', () => {
     const session = service.createModelTextSession(BigInt(123));
 
     await session.appendText('*Hallo');
-    await advanceTimersByTime(0);
-    await advanceTimersByTime(30);
+    await jest.advanceTimersByTimeAsync(0);
+    await jest.advanceTimersByTimeAsync(30);
 
     expect(telegrafStub.callApiCalls).toEqual([
       {
@@ -413,13 +407,13 @@ describe('TelegramService model-authored text', () => {
     const session = service.createModelTextSession(BigInt(123));
 
     await session.appendText('*Hallo');
-    await advanceTimersByTime(0);
-    await advanceTimersByTime(30);
+    await jest.advanceTimersByTimeAsync(0);
+    await jest.advanceTimersByTimeAsync(30);
     const resetPromise = session.reset();
-    await advanceTimersByTime(45);
+    await jest.advanceTimersByTimeAsync(45);
     await resetPromise;
     await session.appendText('Neu');
-    await advanceTimersByTime(60);
+    await jest.advanceTimersByTimeAsync(60);
 
     expect(telegrafStub.callApiCalls).toEqual([
       {
@@ -456,7 +450,7 @@ describe('TelegramService model-authored text', () => {
     const session = service.createModelTextSession(BigInt(123));
 
     await session.appendText('> Zitat');
-    await advanceTimersByTime(30);
+    await jest.advanceTimersByTimeAsync(30);
 
     expect(telegrafStub.callApiCalls).toEqual([
       {
@@ -481,9 +475,9 @@ describe('TelegramService model-authored text', () => {
     const session = service.createModelTextSession(BigInt(123));
 
     await session.appendText('> Zitat');
-    await advanceTimersByTime(30);
+    await jest.advanceTimersByTimeAsync(30);
     await session.appendText('\n\nNachtrag');
-    await advanceTimersByTime(45);
+    await jest.advanceTimersByTimeAsync(45);
 
     expect(telegrafStub.callApiCalls).toEqual([
       {
@@ -524,7 +518,7 @@ describe('TelegramService model-authored text', () => {
     const text = 'a'.repeat(5000);
 
     await session.appendText(text);
-    await advanceTimersByTime(30);
+    await jest.advanceTimersByTimeAsync(30);
 
     expect(telegrafStub.callApiCalls).toEqual([
       {
