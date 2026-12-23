@@ -5,7 +5,7 @@ description: Exercise Parmelae Telegram command replies offline when changing Co
 
 ## Launch
 
-From the repo root use Bun 1.4.5 and installed dependencies (`bun install --frozen-lockfile` on a fresh checkout). Each drive creates its own command strategy, service and synthetic chat in memory. The first captured info reply confirms readiness. No polling, tokens, database or shared ports are needed.
+Use the Bun version in `.bun-version`. On a fresh checkout, run `bun install --frozen-lockfile` from the repo root. Each drive creates its own command strategy, service and synthetic chat in memory. The first captured info reply confirms readiness. No polling, tokens, database or shared ports are needed.
 
 ## Doctor
 

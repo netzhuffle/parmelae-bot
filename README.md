@@ -11,6 +11,7 @@ Use the Bun version in [.bun-version](.bun-version). Prisma code generation also
 ```fish
 bun install --frozen-lockfile
 cp .env.example .env
+bunx prisma generate
 ```
 
 Fill in `.env` using [.env.example](.env.example). [src/Config.ts](src/Config.ts) defines required values.
@@ -19,6 +20,20 @@ Fill in `.env` using [.env.example](.env.example). [src/Config.ts](src/Config.ts
 bun run migrate
 bun run run-dev
 ```
+
+## Validation
+
+Run `bun run checks:fast` while editing for incremental type checking and type-aware linting of changed files. Run `bun run checks` before pushing. It checks source and Prisma formatting, types, lint rules, tests, and offline bot behavior without rewriting source files.
+
+| Command                | Purpose                                                |
+| ---------------------- | ------------------------------------------------------ |
+| `bun run format`       | Format the project and Prisma schema.                  |
+| `bun run format:check` | Report formatting differences.                         |
+| `bun run typecheck`    | Check the full TypeScript project.                     |
+| `bun run lint:check`   | Run Bun's type-aware linter on `src` and `scripts`.    |
+| `bun run test`         | Run module-isolated tests and both offline bot checks. |
+
+Pull requests run the full checks, build the Linux x64 executable, and verify its embedded Bun version. Only pushes and manual runs on `main` can deploy.
 
 ## Dependencies
 
