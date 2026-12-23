@@ -28,5 +28,19 @@ void (async () => {
   }
 
   const bot = await container.getAsync(botModule.Bot);
+  if (Bun.argv[2] === '--check-startup') {
+    const { PrismaClient } = await import('./generated/prisma/client.js');
+    const prisma = container.get(PrismaClient);
+    try {
+      const { ScheduledMessageRepository } =
+        await import('./Repositories/ScheduledMessageRepository.js');
+      await container.get(ScheduledMessageRepository).retrieveAll();
+    } finally {
+      await prisma.$disconnect();
+    }
+    console.log('Startup check passed.');
+    return;
+  }
+
   bot.start();
 })();
