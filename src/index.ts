@@ -32,7 +32,9 @@ void (async () => {
     const { PrismaClient } = await import('./generated/prisma/client.js');
     const prisma = container.get(PrismaClient);
     try {
-      await prisma.chat.findFirst({ select: { id: true } });
+      const { ScheduledMessageRepository } =
+        await import('./Repositories/ScheduledMessageRepository.js');
+      await container.get(ScheduledMessageRepository).retrieveAll();
     } finally {
       await prisma.$disconnect();
     }
