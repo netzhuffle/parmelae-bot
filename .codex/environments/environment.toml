@@ -4,9 +4,10 @@ name = "parmelae-bot"
 
 [setup]
 script = '''
+export PATH="$HOME/.bun/bin:$PATH"
 cp "$CODEX_SOURCE_TREE_PATH/.env" "$CODEX_WORKTREE_PATH/.env"
 bun install --frozen-lockfile
-bunx prisma generate
+bun x prisma generate
 bun run migrate
 
 '''
