@@ -1,0 +1,247 @@
+import { expect } from 'bun:test';
+
+import { journey } from './journey.js';
+import type { Session } from './session.js';
+
+interface Call {
+  name: string;
+  args: Record<string, string>;
+  result: string;
+}
+type Snapshot = Awaited<ReturnType<Session['inspect']>>;
+
+function expectCalls({ turns, history }: Snapshot, calls: Call[]) {
+  const stored = history.filter((row) => row.toolMessages.length);
+  const answer = history.at(-1)!;
+  const requests = turns.slice(-calls.length - 1);
+  const rows = stored.slice(-calls.length);
+  for (const [index, { name, args, result }] of calls.entries()) {
+    const id = 'call_' + requests[index].id;
+    expect(requests[index + 1].request.input.slice(-2)).toMatchObject([
+      { type: 'function_call', name, arguments: JSON.stringify(args), call_id: id },
+      { type: 'function_call_output', call_id: id, output: result },
+    ]);
+    expect(rows[index]).toMatchObject({
+      toolCalls: [{ id, name, args }],
+      toolMessages: [{ messageId: rows[index].id, toolCallId: id, text: result }],
+      messageAfterToolCallsId: answer.id,
+    });
+  }
+}
+
+const commonTools = [
+  'date-time',
+  'dice',
+  'gpt-model-query',
+  'gpt-model-set',
+  'identity-query',
+  'identity-set',
+  'intermediate-answer',
+  'schedule-message',
+  'search',
+  'web-browser',
+];
+
+journey(
+  'identity and model changes affect later requests and survive rejected changes',
+  async (launch) => {
+    const session = await launch();
+    try {
+      const changes: Call[] = [
+        { name: 'identity-query', args: {}, result: 'Schi Parmelä' },
+        { name: 'gpt-model-query', args: { input: '' }, result: 'gpt-6-luna' },
+        {
+          name: 'gpt-model-set',
+          args: { input: 'gpt-6.1-terra' },
+          result: 'Success: gpt-6.1-terra will be used from now on.',
+        },
+        {
+          name: 'identity-set',
+          args: { identity: 'Emulator' },
+          result: 'Success: Emulator will be used from now on.',
+        },
+      ];
+      const rejected: Call[] = [
+        {
+          name: 'identity-set',
+          args: { identity: 'Ghost' },
+          result:
+            'Error: Unknown identity "Ghost". Available identities: "Schi Parmelä", "Emulator".',
+        },
+        {
+          name: 'gpt-model-set',
+          args: { input: 'unknown' },
+          result: 'Error: Unknown model name. Use "gpt-6-luna" or "gpt-6.1-terra".',
+        },
+      ];
+      const queries: Call[] = [
+        { name: 'identity-query', args: {}, result: 'Emulator' },
+        { name: 'gpt-model-query', args: { input: '' }, result: 'gpt-6.1-terra' },
+      ];
+      const ask = async (text: string, calls: Call[], answer: string) => {
+        await session.plan([
+          ...calls.map(({ name, args }) => ({ tool: { name, arguments: args } })),
+          { chunks: [answer] },
+        ]);
+        await session.send({ text });
+        const state = await session.inspect();
+        expectCalls(state, calls);
+        const question = state.messages.at(-calls.length - 2)!;
+        expect(question.text).toBe(text);
+        expect(state.messages.at(-1)?.reply_to_message?.message_id).toBe(question.message_id);
+        return state.turns.at(-calls.length - 1)!.request;
+      };
+      const initial = await ask('@TestBot switch to Emulator and Terra', changes, 'Switched');
+      expect(initial.model).toBe('gpt-6-luna/openai');
+      expect(initial.input[0]).toMatchObject({
+        role: 'system',
+        content: expect.stringContaining('Bundesrat Schi Parmelä'),
+      });
+      expect(initial.tools.map((t) => t.name).toSorted()).toEqual(
+        [
+          ...commonTools,
+          'dall-e',
+          'minecraft-start',
+          'minecraft-status',
+          'minecraft-stop',
+        ].toSorted(),
+      );
+
+      const changed = await ask('@TestBot switch to Ghost and unknown', rejected, 'Rejected');
+      const unchanged = await ask(
+        '@TestBot which identity and model?',
+        queries,
+        'Emulator and Terra',
+      );
+      for (const request of [changed, unchanged]) {
+        expect(request.model).toBe('gpt-6.1-terra/openai');
+        expect(request.input[0]).toMatchObject({
+          role: 'system',
+          content: expect.stringContaining('Spiele-Emulator'),
+        });
+        expect(request.tools.map((t) => t.name).toSorted()).toEqual(commonTools);
+      }
+      expect(
+        unchanged.input
+          .filter((item) => item.type === 'function_call_output')
+          .map((item) => item.output),
+      ).toEqual([...changes, ...rejected].map((call) => call.result));
+      expect((await session.inspect()).messages.map((m) => m.text)).toEqual([
+        '@TestBot switch to Emulator and Terra',
+        '[identity-query]',
+        '[gpt-model-query]',
+        '[gpt-model-set: {input: gpt-6.1-terra}]',
+        '[identity-set: {identity: Emulator}]',
+        'Switched',
+        '@TestBot switch to Ghost and unknown',
+        '[identity-set: {identity: Ghost}]',
+        '[gpt-model-set: {input: unknown}]',
+        'Rejected',
+        '@TestBot which identity and model?',
+        '[identity-query]',
+        '[gpt-model-query]',
+        'Emulator and Terra',
+      ]);
+    } finally {
+      await session.close();
+    }
+  },
+  30000,
+);
+
+journey(
+  'intermediate answer precedes Swiss time and Telegram dice, only the final answer replies',
+  async (launch) => {
+    const session = await launch();
+    try {
+      await session.advance(65000);
+      const calls: Call[] = [
+        {
+          name: 'date-time',
+          args: {},
+          result: 'It is 1/1/2026, 9:01:05 AM local time in Switzerland.',
+        },
+        { name: 'dice', args: { type: '🎲' }, result: 'Your six sided die rolled a 4.' },
+      ];
+      await session.plan([
+        { tool: { name: 'intermediate-answer', arguments: { input: 'Rolling' } } },
+        ...calls.map(({ name, args }) => ({ tool: { name, arguments: args } })),
+        { chunks: ['Nine oh one, ', 'rolled four'] },
+      ]);
+      await session.send({ text: '@TestBot time and roll' });
+      const state = await session.inspect();
+      const { turns, history, messages } = state;
+      expect(turns).toHaveLength(4);
+      expect(turns[1].request.input.slice(-2)).toMatchObject([
+        {
+          type: 'function_call',
+          call_id: 'call_1',
+          name: 'intermediate-answer',
+          arguments: '{"input":"Rolling"}',
+        },
+        {
+          type: 'function_call_output',
+          call_id: 'call_1',
+          output: 'Successfully sent the text to the telegram chat',
+        },
+      ]);
+      expectCalls(state, calls);
+      expect(messages.map((m) => m.text ?? m.dice)).toEqual([
+        '@TestBot time and roll',
+        'Rolling',
+        '[date-time]',
+        '[dice: {type: 🎲}]',
+        { emoji: '🎲', value: 4 },
+        'Nine oh one, rolled four',
+      ]);
+      expect(messages[1].reply_to_message).toBeUndefined();
+      expect(messages[5].reply_to_message?.message_id).toBe(messages[0].message_id);
+      expect(history[1]).toMatchObject({
+        telegramMessageId: messages[1].message_id,
+        text: 'Rolling',
+        replyToMessageId: null,
+        toolCalls: null,
+      });
+      expect(history.at(-1)).toMatchObject({
+        telegramMessageId: messages[5].message_id,
+        replyToMessageId: history[0].id,
+        text: 'Nine oh one, rolled four',
+      });
+    } finally {
+      await session.close();
+    }
+  },
+  30000,
+);
+
+journey(
+  'Telegram dice games interpret the same roll according to the selected emoji',
+  async (launch) => {
+    const session = await launch();
+    try {
+      const games = [
+        ['🎯', 'Game 🎯: You scored 3 out of max. 5 points.'],
+        ['🎰', 'Game 🎰: you lost (reels did not stop at 777)'],
+        ['🎳', 'Game 🎳: You knocked down 4 of the 6 pins.'],
+        ['🏀', 'Game 🏀: Barely in!'],
+        ['⚽', 'Game ⚽: Tricky goal (hit both sideposts and went in)!'],
+      ];
+      const calls = games.map(([type, result]) => ({ name: 'dice', args: { type }, result }));
+      await session.plan([
+        ...calls.map(({ name, args }) => ({ tool: { name, arguments: args } })),
+        { chunks: ['Game over'] },
+      ]);
+      await session.send({ text: '@TestBot play five games' });
+      const state = await session.inspect();
+      expectCalls(state, calls);
+      expect(state.messages.map((m) => m.text ?? m.dice)).toEqual([
+        '@TestBot play five games',
+        ...games.flatMap(([emoji]) => ['[dice: {type: ' + emoji + '}]', { emoji, value: 4 }]),
+        'Game over',
+      ]);
+    } finally {
+      await session.close();
+    }
+  },
+  30000,
+);

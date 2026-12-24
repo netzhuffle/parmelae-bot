@@ -38,7 +38,7 @@ const requestSchema = z.looseObject({
   model: z.string(),
   stream: z.literal(true),
   input: z.array(z.looseObject({ role: z.string().optional(), type: z.string().optional() })),
-  tools: z.array(z.looseObject({ name: z.string() })),
+  tools: z.array(z.looseObject({ name: z.string() })).default([]),
 });
 export const turnSchema = z.object({
   id: z.int(),
@@ -108,7 +108,6 @@ export class Model {
   constructor(
     private readonly record: (turn: Turn) => void,
     private readonly hold: (id: number) => Promise<ResponseScript>,
-    private readonly fail: (detail: string) => void,
   ) {}
 
   plan(steps: Step[]) {
@@ -125,31 +124,21 @@ export class Model {
     }
   }
 
-  fetch = async (input: string | Request | URL, init?: RequestInit): Promise<Response> => {
-    try {
-      const req =
-        input instanceof Request ? new Request(input, init) : new Request(String(input), init);
-      if (req.url !== 'https://ai-gateway.helicone.ai/v1/responses' || req.method !== 'POST') {
-        throw new Error('Blocked fetch ' + req.method + ' ' + req.url);
-      }
-      const request = requestSchema.parse(await req.json());
-      const id = this.turns.length + 1;
-      const step = this.pending.shift();
-      const turn: Turn = { id, at: Date.now(), request };
-      this.turns.push(turn);
-      if (step && !('hold' in step)) {
-        turn.response = step;
-        if (step.repeat) this.pending.push({ ...step, optional: true });
-      }
-      this.record(turn);
-      if (!turn.response) {
-        if (!step && !this.manual) throw new Error('Unexpected model request for turn ' + id);
-        turn.response = await this.hold(id);
-      }
-      return stream(id, request.model, turn.response);
-    } catch (error) {
-      this.fail(String(error));
-      throw error;
+  async fetch(req: Request): Promise<Response> {
+    const request = requestSchema.parse(await req.json());
+    const id = this.turns.length + 1;
+    const step = this.pending.shift();
+    const turn: Turn = { id, at: Date.now(), request };
+    this.turns.push(turn);
+    if (step && !('hold' in step)) {
+      turn.response = step;
+      if (step.repeat) this.pending.push({ ...step, optional: true });
     }
-  };
+    this.record(turn);
+    if (!turn.response) {
+      if (!step && !this.manual) throw new Error('Unexpected model request for turn ' + id);
+      turn.response = await this.hold(id);
+    }
+    return stream(id, request.model, turn.response);
+  }
 }

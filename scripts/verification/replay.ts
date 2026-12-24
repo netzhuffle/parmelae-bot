@@ -13,7 +13,7 @@ export async function replay(directory: string, start = launch) {
     .trimEnd()
     .split('\n')
     .map((line) => actionSchema.parse(JSON.parse(line)));
-  const session = await start();
+  const session = await start({ secondaryBot: installation.secondaryBot });
   try {
     for (const action of actions) {
       if (action.type === 'close') break;

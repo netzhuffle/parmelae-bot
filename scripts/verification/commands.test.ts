@@ -39,6 +39,8 @@ journey(
         history: [],
         events: [],
         turns: [],
+        commands: [],
+        external: [],
         reminders: [],
       });
 

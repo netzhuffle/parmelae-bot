@@ -5,10 +5,12 @@ import { basename, join, resolve } from 'node:path';
 
 import { defaults } from './defaults.js';
 import { Evidence } from './evidence.js';
+import type { ExternalPlan } from './external.js';
 import { workerCommand } from './isolation.js';
+import { type MinecraftStep, serverName } from './minecraft.js';
 import type { ResponseScript, Step } from './model.js';
 import { type Action, type Progress, type Receipt, receiptSchema } from './protocol.js';
-import type { Input } from './telegram.js';
+import type { Input, Rejection } from './telegram.js';
 
 async function* responses(
   stdout: ReadableStream<Uint8Array>,
@@ -21,7 +23,8 @@ async function* responses(
     pending = lines.pop()!;
     for (const line of lines) {
       const receipt = receiptSchema.parse(JSON.parse(line));
-      if (receipt.type === 'model') evidence.record(receipt);
+      if (receipt.type === 'model' || receipt.type === 'external' || receipt.type === 'command')
+        evidence.record(receipt);
       else yield receipt;
     }
   }
@@ -30,7 +33,10 @@ async function* responses(
 
 export type Session = Awaited<ReturnType<typeof launch>>;
 
-export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? tmpdir() } = {}) {
+export async function launch({
+  evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? tmpdir(),
+  secondaryBot = false,
+} = {}) {
   mkdirSync(evidenceRoot, { recursive: true });
   const evidenceDir = mkdtempSync(resolve(evidenceRoot, 'verification-'));
   const id = basename(evidenceDir);
@@ -41,6 +47,8 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
       env: {
         VERIFICATION_ID: id,
         TMPDIR: scratch,
+        MINECRAFT_SERVER_NAME: serverName,
+        ...(secondaryBot ? { USERNAME_2: 'OtherBot', TELEGRAM_TOKEN_2: '1000001:offline' } : {}),
         TZ: defaults.timezone,
         USERNAME: defaults.username,
         TELEGRAM_TOKEN: '1:offline',
@@ -60,7 +68,7 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
     child = start();
     writeFileSync(
       join(evidenceDir, 'installation.json'),
-      JSON.stringify({ id, scratch, pid: child.pid, defaults }),
+      JSON.stringify({ id, scratch, secondaryBot, pid: child.pid, defaults }),
     );
   } catch (error) {
     child?.kill('SIGKILL');
@@ -163,6 +171,15 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
     manual: () => step({ type: 'manual' }),
     answer: (turn: number, response: ResponseScript) =>
       step({ type: 'answer', id: turn, response }),
+    async external(steps: ExternalPlan) {
+      await dispatch({ type: 'external', steps });
+    },
+    async minecraft(response: MinecraftStep) {
+      await dispatch({ type: 'minecraft', step: response });
+    },
+    async reject(rejection: Rejection) {
+      await dispatch({ type: 'reject', rejection });
+    },
     async plan(steps: Step[]) {
       await dispatch({ type: 'plan', steps });
     },
@@ -175,9 +192,12 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
     },
     async reset() {
       await dispatch({ type: 'close' });
-      return launch({ evidenceRoot });
+      return launch({ evidenceRoot, secondaryBot });
     },
-    send: (input: Input) => step({ type: 'send', input }),
+    async seed(input: Input, username?: string) {
+      await dispatch({ type: 'seed', input, username });
+    },
+    send: (input: Input, username?: string) => step({ type: 'send', input, username }),
     async inspect() {
       const receipt = await dispatch({ type: 'inspect' });
       assert(receipt.type === 'snapshot');

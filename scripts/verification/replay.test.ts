@@ -30,3 +30,16 @@ journey('replay preserves manual release order, simulated time and restart', asy
     await session.close();
   }
 });
+
+journey('replay restores the secondary bot that sent the original message', async (launch) => {
+  const session = await launch({ secondaryBot: true });
+  try {
+    await session.send({ text: 'Platform seven' }, 'OtherBot');
+  } finally {
+    await session.close();
+  }
+  const copy = await replay(session.evidenceDir, launch);
+  expect(copy.state.messages).toMatchObject([
+    { text: 'Platform seven', from: { username: 'OtherBot', is_bot: true } },
+  ]);
+});

@@ -1,33 +1,32 @@
 import { z } from 'zod';
 
+import { externalCallsSchema, externalPlanSchema } from './external.js';
+import { commandSchema, minecraftSchema } from './minecraft.js';
 import { planSchema, turnSchema, responseSchema } from './model.js';
-import { inputSchema } from './telegram.js';
+import { inputSchema, messageSchema, rejectionSchema, requestSchema } from './telegram.js';
 
 export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ready') }),
   z.strictObject({ type: z.literal('manual') }),
   z.strictObject({ type: z.literal('answer'), id: z.int().positive(), response: responseSchema }),
+  z.strictObject({ type: z.literal('external'), steps: externalPlanSchema }),
+  z.strictObject({ type: z.literal('minecraft'), step: minecraftSchema }),
+  z.strictObject({ type: z.literal('reject'), rejection: rejectionSchema }),
   z.strictObject({ type: z.literal('plan'), steps: planSchema }),
   z.strictObject({ type: z.literal('random'), value: z.number().gte(0).lt(1) }),
   z.strictObject({ type: z.literal('advance'), milliseconds: z.int().nonnegative() }),
   z.strictObject({ type: z.literal('restart') }),
-  z.strictObject({ type: z.literal('send'), input: inputSchema }),
+  z.strictObject({ type: z.literal('seed'), input: inputSchema, username: z.string().optional() }),
+  z.strictObject({ type: z.literal('send'), input: inputSchema, username: z.string().optional() }),
   z.strictObject({ type: z.literal('inspect') }),
   z.strictObject({ type: z.literal('close') }),
 ]);
 export type Action = z.infer<typeof actionSchema>;
 
-const message = z.object({
-  message_id: z.int(),
-  date: z.int(),
-  chat: z.object({ id: z.int() }),
-  from: z.object({ id: z.int(), is_bot: z.boolean(), first_name: z.string() }),
-  reply_to_message: z.object({ message_id: z.int() }).optional(),
-  text: z.string(),
-});
 const stored = z.object({
   id: z.int(),
   telegramMessageId: z.int().nullable(),
+  imageFileId: z.string().nullable(),
   chatId: z.string(),
   fromId: z.string(),
   text: z.string(),
@@ -45,16 +44,11 @@ const progress = z.discriminatedUnion('type', [
 export type Progress = z.infer<typeof progress>;
 const snapshot = z.object({
   progress,
-  messages: z.array(message),
-  events: z.array(
-    z.object({
-      at: z.number(),
-      username: z.string(),
-      method: z.string(),
-      payload: z.unknown(),
-    }),
-  ),
+  messages: z.array(messageSchema),
+  events: z.array(requestSchema),
   history: z.array(stored),
+  commands: z.array(commandSchema),
+  external: externalCallsSchema,
   turns: z.array(turnSchema),
   reminders: z.array(
     z.object({ chatId: z.string(), fromId: z.string(), text: z.string(), sendAt: z.int() }),
@@ -63,6 +57,8 @@ const snapshot = z.object({
 
 export const receiptSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready'), id: z.string(), now: z.number() }),
+  z.object({ type: z.literal('external'), call: externalCallsSchema.element }),
+  z.object({ type: z.literal('command'), command: commandSchema }),
   z.object({ type: z.literal('model'), turn: turnSchema }),
   ...progress.options,
   z.object({ type: z.literal('snapshot'), state: snapshot }),
