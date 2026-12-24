@@ -9,52 +9,54 @@ import { PrismaClient } from './generated/prisma/client.js';
 import { GptModels, GptModelsProvider, GptModelsSettings } from './GptModelsProvider.js';
 import { getDatabaseUrl } from './RuntimePaths.js';
 
-const container = new Container({
-  defaultScope: 'Singleton',
-  autobind: true,
-});
+export function assemble() {
+  const container = new Container({
+    defaultScope: 'Singleton',
+    autobind: true,
+  });
 
-container.bind(GptModelsProvider).toDynamicValue(
-  (context) =>
-    new GptModelsProvider({
-      cheap: new ChatOpenAI({
-        ...GptModelsSettings[GptModels.Cheap],
-        apiKey: context.get(Config).heliconeApiKey,
-        configuration: {
-          baseURL: 'https://ai-gateway.helicone.ai/v1',
-        },
+  container.bind(GptModelsProvider).toDynamicValue(
+    (context) =>
+      new GptModelsProvider({
+        cheap: new ChatOpenAI({
+          ...GptModelsSettings[GptModels.Cheap],
+          apiKey: context.get(Config).heliconeApiKey,
+          configuration: {
+            baseURL: 'https://ai-gateway.helicone.ai/v1',
+          },
+        }),
+        advanced: new ChatOpenAI({
+          ...GptModelsSettings[GptModels.Advanced],
+          apiKey: context.get(Config).heliconeApiKey,
+          configuration: {
+            baseURL: 'https://ai-gateway.helicone.ai/v1',
+          },
+        }),
+        embeddings: new OpenAIEmbeddings({
+          model: 'text-embedding-3-small',
+          apiKey: context.get(Config).openAiKey,
+        }),
       }),
-      advanced: new ChatOpenAI({
-        ...GptModelsSettings[GptModels.Advanced],
-        apiKey: context.get(Config).heliconeApiKey,
-        configuration: {
-          baseURL: 'https://ai-gateway.helicone.ai/v1',
-        },
-      }),
-      embeddings: new OpenAIEmbeddings({
-        model: 'text-embedding-3-small',
+  );
+  container.bind(DallEAPIWrapper).toDynamicValue(
+    (context) =>
+      new DallEAPIWrapper({
+        model: 'dall-e-3',
+        size: '1024x1024',
+        quality: 'hd',
         apiKey: context.get(Config).openAiKey,
       }),
-    }),
-);
-container.bind(DallEAPIWrapper).toDynamicValue(
-  (context) =>
-    new DallEAPIWrapper({
-      model: 'dall-e-3',
-      size: '1024x1024',
-      quality: 'hd',
-      apiKey: context.get(Config).openAiKey,
-    }),
-);
-container.bind(PrismaClient).toDynamicValue(() => {
-  const adapter = new PrismaBunSQLite({
-    url: getDatabaseUrl(),
+  );
+  container.bind(PrismaClient).toDynamicValue(() => {
+    const adapter = new PrismaBunSQLite({
+      url: getDatabaseUrl(),
+    });
+
+    return new PrismaClient({
+      adapter,
+      errorFormat: 'pretty',
+    });
   });
 
-  return new PrismaClient({
-    adapter,
-    errorFormat: 'pretty',
-  });
-});
-
-export default container;
+  return container;
+}
