@@ -1,0 +1,1 @@
+{"compilerOptions":{"strict":true,"module":"preserve","moduleResolution":"bundler","target":"ESNext","types":["bun"]},"include":["*.ts"]}
