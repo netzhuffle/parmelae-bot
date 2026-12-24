@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
+import { defaults } from './defaults.js';
+import { Evidence } from './evidence.js';
 import { workerCommand } from './isolation.js';
-import type { ResponseScript } from './model.js';
-import { type Action, type Receipt, receiptSchema } from './protocol.js';
+import type { ResponseScript, Step } from './model.js';
+import { type Action, type Progress, type Receipt, receiptSchema } from './protocol.js';
 import type { Input } from './telegram.js';
 
 async function* responses(
   stdout: ReadableStream<Uint8Array>,
-  events: string,
+  evidence: Evidence,
 ): AsyncGenerator<Receipt, never> {
   let pending = '';
   const decoder = new TextDecoder();
@@ -19,7 +21,7 @@ async function* responses(
     pending = lines.pop()!;
     for (const line of lines) {
       const receipt = receiptSchema.parse(JSON.parse(line));
-      if (receipt.type === 'model') appendFileSync(events, line + '\n');
+      if (receipt.type === 'model') evidence.record(receipt);
       else yield receipt;
     }
   }
@@ -39,10 +41,10 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
       env: {
         VERIFICATION_ID: id,
         TMPDIR: scratch,
-        TZ: 'UTC',
-        USERNAME: 'TestBot',
+        TZ: defaults.timezone,
+        USERNAME: defaults.username,
         TELEGRAM_TOKEN: '1:offline',
-        CHAT_ALLOWLIST: '-42,2,-44',
+        CHAT_ALLOWLIST: defaults.allowlist,
         OPENAI_API_KEY: 'offline',
         HELICONE_API_KEY: 'offline',
         SERPAPI_API_KEY: 'offline',
@@ -58,7 +60,7 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
     child = start();
     writeFileSync(
       join(evidenceDir, 'installation.json'),
-      JSON.stringify({ id, scratch, pid: child.pid }),
+      JSON.stringify({ id, scratch, pid: child.pid, defaults }),
     );
   } catch (error) {
     child?.kill('SIGKILL');
@@ -68,26 +70,44 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
   }
 
   const worker = child;
-  const events = join(evidenceDir, 'events.jsonl');
-  const stream = responses(worker.stdout, events);
+  const evidence = new Evidence(evidenceDir);
+  const stream = responses(worker.stdout, evidence);
   let phase: 'idle' | 'busy' | 'closed' = 'idle';
 
-  async function request<T extends Receipt['type']>(action: Action, expected: T) {
+  let progress: Progress = { type: 'settled' };
+  async function dispatch(action: Action): Promise<Exclude<Receipt, { type: 'failed' }>> {
+    if (action.type === 'close' && phase === 'idle') await dispatch({ type: 'inspect' });
+    const expected =
+      action.type === 'inspect'
+        ? 'snapshot'
+        : action.type === 'close'
+          ? 'closed'
+          : action.type === 'ready'
+            ? 'ready'
+            : 'settled';
     assert(phase === 'idle', 'Session is ' + phase);
     phase = 'busy';
     let timedOut = false;
+    let failure: Extract<Receipt, { type: 'failed' }> | undefined;
     const watchdog = setTimeout(() => {
       timedOut = true;
       worker.kill('SIGKILL');
     }, 15000);
     try {
       const line = JSON.stringify(action) + '\n';
-      appendFileSync(join(evidenceDir, 'actions.jsonl'), line);
+      evidence.action(action);
       await worker.stdin.write(line);
       await worker.stdin.flush();
       const { value } = await stream.next();
-      if (value.type === 'failed') throw new Error(value.detail);
-      assert(value.type === expected, 'Unexpected receipt ' + value.type);
+      if (value.type === 'failed') {
+        failure = value;
+        throw new Error(value.detail);
+      }
+      assert(
+        value.type === expected || (expected === 'settled' && value.type === 'waiting'),
+        'Unexpected receipt ' + value.type,
+      );
+      if (value.type === 'settled' || value.type === 'waiting') progress = value;
       if (value.type === 'ready') assert.equal(value.id, id);
       if (value.type === 'closed') {
         await worker.stdin.end();
@@ -96,21 +116,27 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
       } else {
         phase = 'idle';
       }
-      appendFileSync(events, JSON.stringify(value) + '\n');
-      return value as Extract<Receipt, { type: T }>;
+      evidence.record(value);
+      return value;
     } catch (error) {
       phase = 'closed';
       worker.kill('SIGKILL');
       const code = await worker.exited;
       const detail = timedOut
-        ? 'Worker timed out during ' + action.type
+        ? 'Worker timed out during ' +
+          JSON.stringify(action) +
+          '. Last progress: ' +
+          JSON.stringify(progress)
         : error instanceof Error
           ? error.message
           : String(error);
-      appendFileSync(
-        events,
-        JSON.stringify({ type: 'failed', detail, code, signal: worker.signalCode }) + '\n',
-      );
+      evidence.record({
+        type: 'failed',
+        detail,
+        code,
+        signal: worker.signalCode,
+        state: failure?.state,
+      });
       throw new Error(detail + ' (evidence in ' + evidenceDir + ')', { cause: error });
     } finally {
       clearTimeout(watchdog);
@@ -118,36 +144,47 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
     }
   }
 
-  const ready = () => request({ type: 'ready' }, 'ready');
+  const ready = async () => {
+    const receipt = await dispatch({ type: 'ready' });
+    assert(receipt.type === 'ready');
+    return receipt;
+  };
+  const step = async (action: Action): Promise<Progress> => {
+    const receipt = await dispatch(action);
+    assert(receipt.type === 'settled' || receipt.type === 'waiting');
+    return receipt;
+  };
   await ready();
   return {
     id,
     evidenceDir,
     ready,
-    async plan(steps: ResponseScript[]) {
-      await request({ type: 'plan', steps }, 'settled');
+    dispatch,
+    manual: () => step({ type: 'manual' }),
+    answer: (turn: number, response: ResponseScript) =>
+      step({ type: 'answer', id: turn, response }),
+    async plan(steps: Step[]) {
+      await dispatch({ type: 'plan', steps });
     },
     async random(value: number) {
-      await request({ type: 'random', value }, 'settled');
+      await dispatch({ type: 'random', value });
     },
-    async advance(milliseconds: number) {
-      await request({ type: 'advance', milliseconds }, 'settled');
-    },
+    advance: (milliseconds: number) => step({ type: 'advance', milliseconds }),
     async restart() {
-      await request({ type: 'restart' }, 'settled');
+      await dispatch({ type: 'restart' });
     },
     async reset() {
-      await request({ type: 'close' }, 'closed');
+      await dispatch({ type: 'close' });
       return launch({ evidenceRoot });
     },
-    async send(input: Input) {
-      await request({ type: 'send', input }, 'settled');
-    },
+    send: (input: Input) => step({ type: 'send', input }),
     async inspect() {
-      return (await request({ type: 'inspect' }, 'snapshot')).state;
+      const receipt = await dispatch({ type: 'inspect' });
+      assert(receipt.type === 'snapshot');
+      return receipt.state;
     },
     async close() {
-      if (phase !== 'closed') await request({ type: 'close' }, 'closed');
+      if (phase !== 'closed') await dispatch({ type: 'close' });
     },
   };
 }
