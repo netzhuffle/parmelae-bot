@@ -129,7 +129,7 @@ journey(
 journey('Telegram accepts a trimmed draft and rejects an oversized final reply', async (launch) => {
   const session = await launch();
   const tail = 'x'.repeat(4096);
-  try {
+  await withSession(session, async () => {
     await session.plan([{ chunks: ['a' + tail, 'b'], delays: [0, 40] }]);
     await session.send({ text: '@TestBot long reply' });
     await session.advance(30);
@@ -140,9 +140,7 @@ journey('Telegram accepts a trimmed draft and rejects an oversized final reply',
       response: true,
     });
     await expect(session.advance(10)).rejects.toThrow('message is too long');
-  } finally {
-    await session.close();
-  }
+  });
   const state = await Bun.file(join(session.evidenceDir, 'state.json')).json();
   expect(state.events).toMatchObject([
     { method: 'sendChatAction' },
