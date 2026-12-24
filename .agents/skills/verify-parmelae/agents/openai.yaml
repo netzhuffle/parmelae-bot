@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Verify Parmelae'
+  short_description: 'Drive offline Telegram journeys and inspect model calls'
+  default_prompt: 'Use $verify-parmelae to verify a Telegram interaction and save the evidence.'
