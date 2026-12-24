@@ -77,8 +77,6 @@ function installSeccomp() {
   }
 }
 
-// Install before importing application code. Report common attempts before throwing
-// so even an application that catches the error leaves a failed verification.
 export function installIsolation(onViolation: (detail: string) => void): void {
   if (process.platform === 'linux') installSeccomp();
   else if (process.platform === 'darwin') checkSeatbelt();

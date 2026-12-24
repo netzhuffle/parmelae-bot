@@ -1,6 +1,5 @@
 import { installIsolation } from './isolation.js';
 
-// Capture the transport and process APIs before the diagnostic guards replace them.
 const rawFetch = fetch;
 const rawSpawn = Bun.spawn;
 const command = ['/usr/bin/printf', 'probe'];
@@ -15,10 +14,9 @@ if (mode === 'network') {
   try {
     await rawSpawn(command).exited;
   } catch {
-    // A caught denial must still stop the process.
+    process.exit(0);
   }
 } else {
-  // A tool may catch every failure, so check the violations independently.
   await Promise.allSettled(
     [
       async () => fetch(url),

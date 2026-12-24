@@ -3,15 +3,13 @@ import assert from 'node:assert/strict';
 import { installIsolation } from './isolation.js';
 import type { Action, Receipt } from './protocol.js';
 
-// Reserve stdout for the controller even when the application logs.
-const output = console.log.bind(console);
+const writeReceiptLine = console.log.bind(console);
 console.log = console.info = console.debug = console.error;
 
 function report(receipt: Receipt) {
-  output(JSON.stringify(receipt));
+  writeReceiptLine(JSON.stringify(receipt));
 }
 
-// A client can catch an error or schedule a retry on a frozen timer.
 function fail(detail: string) {
   process.exitCode = 1;
   report({ type: 'failed', detail });
@@ -77,10 +75,13 @@ async function dispatch(action: Action): Promise<Receipt> {
 }
 
 try {
-  // Daily retention draws at startup. Later messages use a separate non-triggering draw.
-  Math.random = () => 0.5;
+  Math.random = function retentionDraw() {
+    return 0.5;
+  };
   await app.start({ ingress: 'updates' });
-  Math.random = () => 0.75;
+  Math.random = function ordinaryMessageDraw() {
+    return 0.75;
+  };
   for await (const line of console) {
     const action = actionSchema.parse(JSON.parse(line));
     report(await dispatch(action));
