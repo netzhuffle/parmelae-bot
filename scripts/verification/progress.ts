@@ -16,8 +16,6 @@ export class Tasks {
   private changed = Promise.withResolvers<void>();
   private failure?: Error;
 
-  // Track virtual timers by update. A future reminder does not block settlement
-  // after the update that scheduled it has finished.
   constructor() {
     const { timers } = this;
     globalThis.setTimeout = new Proxy(setTimeout, {

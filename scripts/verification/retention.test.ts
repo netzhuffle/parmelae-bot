@@ -19,8 +19,8 @@ journey(
       await session.send({ chatId: -44, text: 'Too short' });
       await session.send({ chatId: -44, text: other });
 
-      // The session starts at 08:00 UTC. A zero draw schedules cleanup at 11:00.
-      await session.advance(3 * hour);
+      const untilEleven = 3 * hour;
+      await session.advance(untilEleven);
       await session.send({ chatId: -44, text: boundary });
       await session.random(0);
       await session.advance(7 * day - 1);
@@ -70,7 +70,6 @@ journey(
         },
       ]);
 
-      // The message exactly seven days old now expires, but loses the reply draw.
       await session.random(0.75);
       await session.advance(day);
       const next = await session.inspect();

@@ -21,7 +21,6 @@ const formats = new Map(
   } as const),
 );
 
-// Parse the inline Markdown used by bot replies independently of Parmelae's renderer.
 function markdown(source: string) {
   const stack: { marker: string; offset: number }[] = [];
   const entities: MessageEntity[] = [];

@@ -14,8 +14,61 @@ const caption = z.string().optional();
 const size = z.strictObject({ fileId: name, width: id, height: id });
 const member = z.strictObject({ id, firstName: name, isBot: z.boolean().optional() });
 
+// Raw Telegram summaries never supply sender, routing or simulator-owned file fields.
+const attachmentTypes = z.enum([
+  'animation',
+  'audio',
+  'contact',
+  'dice',
+  'document',
+  'game',
+  'checklist',
+  'giveaway',
+  'giveaway_completed',
+  'giveaway_winners',
+  'gift',
+  'gift_upgrade_sent',
+  'invoice',
+  'live_photo',
+  'location',
+  'paid_media',
+  'passport_data',
+  'poll',
+  'refunded_payment',
+  'story',
+  'successful_payment',
+  'unique_gift',
+  'voice',
+  'venue',
+  'web_app_data',
+  'forum_topic_created',
+]);
+const attachment = z
+  .partialRecord(attachmentTypes, z.record(z.string(), z.json()))
+  .refine((value) => {
+    const keys = Object.keys(value);
+    return (
+      keys.length === 1 ||
+      (keys.length === 2 &&
+        ((value.animation && value.document) || (value.venue && value.location)))
+    );
+  });
+
 export const inputSchema = z.union([
-  z.strictObject({ ...sender, text: name }),
+  z.strictObject({
+    ...sender,
+    text: name,
+    entities: z
+      .array(
+        z.strictObject({
+          type: z.enum(['bold', 'italic', 'code']),
+          offset: z.int().nonnegative(),
+          length: id,
+        }),
+      )
+      .optional(),
+  }),
+  z.strictObject({ ...sender, attachment, caption }),
   z.strictObject({ ...sender, sticker: name, thumbnail }),
   z.strictObject({ ...sender, newMembers: z.array(member).min(1) }),
   z.strictObject({ ...sender, photo: z.array(size).min(1), caption }),
@@ -39,6 +92,7 @@ const entity = z.object({
   date_time_format: z.string().optional(),
 });
 const message = z.object({
+  ...Object.fromEntries(attachmentTypes.options.map((key) => [key, z.unknown().optional()])),
   message_id: id,
   date: z.int(),
   chat: z.object({ id: z.int(), type: name }),
@@ -75,11 +129,14 @@ function photoSize(fileId: string, width = 128, height = 128): PhotoSize {
 }
 
 export function content(input: Input): Content {
+  if ('attachment' in input) return { ...input.attachment, caption: input.caption } as Content;
   if ('text' in input) {
     const command = input.text.match(/^\/\w+(?:@\w+)?(?=\s|$)/)?.[0];
     return {
       text: input.text,
-      entities: command ? [{ type: 'bot_command', offset: 0, length: command.length }] : undefined,
+      entities:
+        input.entities ??
+        (command ? [{ type: 'bot_command', offset: 0, length: command.length }] : undefined),
     };
   }
   if ('newMembers' in input) {

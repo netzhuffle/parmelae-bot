@@ -1,28 +1,7 @@
-import { expect, test } from 'bun:test';
+import { expect } from 'bun:test';
 
-import { launch, type Session } from './session.js';
-
+import { knownDefect } from './known-defect.js';
 const bob = { userId: 3, firstName: 'Bob' };
-
-// Keep the intended result executable. Only the exact observed divergence is exempt.
-function knownDefect(name: string, run: (session: Session) => Promise<'reproduced' | 'fixed'>) {
-  test(
-    'Known defect: ' + name,
-    async () => {
-      const session = await launch();
-      try {
-        if ((await run(session)) === 'fixed') throw new Error('Unexpected pass: ' + name);
-        console.warn('Known defect: ' + name + ' (evidence in ' + session.evidenceDir + ')');
-      } finally {
-        await session.close();
-      }
-    },
-    30000,
-  );
-}
-
-// MessageRepository.store drops stickerFileId. Repetition compares the shared placeholder,
-// and the previous message is shared across chats.
 const cases = [
   {
     name: 'a private sticker returns its ID in an allowed chat',

@@ -8,6 +8,7 @@ export const responseSchema = z.union([
   z
     .strictObject({
       chunks: z.array(z.string()).min(1),
+      interrupt: z.string().min(1).optional(),
       delays: z.array(z.int().nonnegative()).optional(),
       ...options,
     })
@@ -33,7 +34,6 @@ export const planSchema = z
     'Only the last model response can be optional or repeatable',
   );
 
-// Keep all request fields, including provider options and tool definitions.
 const requestSchema = z.looseObject({
   model: z.string(),
   stream: z.literal(true),
@@ -81,7 +81,9 @@ function stream(id: number, model: string, script: ResponseScript) {
     { type: 'response.created', response },
     { type: 'response.output_item.added', item, output_index: 0 },
     ...deltas,
-    { type: 'response.completed', response },
+    'interrupt' in script && script.interrupt
+      ? { type: 'error', error: { message: script.interrupt } }
+      : { type: 'response.completed', response },
   ];
   const encode = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
