@@ -15,7 +15,7 @@ bun test scripts/verification/{commands,routing,entries}.test.ts
 bun test scripts/verification/routing-defects.test.ts
 ```
 
-Check one correctly targeted command response and no model turn. A quoted comment should use the quoted content. Check which trigger won when a mention competes with nickname substitution. Compare forced random text, stickers and silence in both allowed and denied chats.
+Expect one targeted reply and no model turn for info, unknown commands and comments without a target. Quoted comments call the model with the quoted content. Check which trigger won when a mention competes with nickname substitution. Compare forced random text, stickers and silence in both allowed and denied chats.
 
 ## Gotchas
 

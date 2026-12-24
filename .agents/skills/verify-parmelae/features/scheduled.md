@@ -19,4 +19,4 @@ Check the stored deadline, scheduling announcement, tool output and answer to Al
 
 ## Gotchas
 
-Advance virtual time explicitly. The normal reminder restarts well before the deadline. The defect checks exercise a restart with one second left and a repeated scheduling call after a failed model turn.
+Advance virtual time explicitly. Cleanup removes rows older than seven days. For a possible reply, use 100 to 1,999 characters from an allowed chat without a primary bot mention or primary bot author. Force the draw to zero and check at most one reply per chat. The normal reminder restarts well before the deadline. The defect checks exercise a restart with one second left and a repeated scheduling call after a failed model turn.

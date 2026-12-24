@@ -6,7 +6,7 @@ Search, page browsing, image generation and Minecraft status, start and stop.
 
 ## How to get to it (user POV)
 
-Mention Parmelae with a search question, a URL to summarize or a question about the page. Ask for a drawing or request a Minecraft server action with an eligible identity.
+Mention Parmelae with a search question, a URL to summarize or a question about the page. Ask for a drawing or request a Minecraft server action as Schi Parmelä. Emulator can search and browse but lacks image and Minecraft tools.
 
 ## Driving it with Bun
 

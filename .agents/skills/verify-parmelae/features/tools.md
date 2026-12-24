@@ -14,7 +14,7 @@ Ask Parmelae which identity or model it uses, request a change and ask again in 
 bun test scripts/verification/{model,conversation,eligibility}.test.ts
 ```
 
-Inspect the selected model and tool list. Check each announcement, stored call ID, result, following model input and reply. Compare allowed changes with rejected names. Check that intermediate messages stay separate from the final reply and that dice results match each game's scoring.
+Inspect the selected model and tool list. Match tool announcements to stored calls, results and the next model input. The intermediate answer skips the announcement. Its untargeted progress message has no stored call metadata, while the next model request carries the call and result. Compare allowed changes with rejected names. Check that intermediate messages stay separate from the final reply and that dice results match each game's scoring.
 
 ## Gotchas
 

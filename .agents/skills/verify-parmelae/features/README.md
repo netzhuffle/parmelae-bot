@@ -1,6 +1,6 @@
 # Parmelae verification map
 
-Use the [launch and doctor steps](../SKILL.md) before driving a feature. The default group is −42, the other allowed group is −44 and −43 is denied. Alice is user 2 and Bob is user 3. Private chat 2 is allowed and 3 is denied.
+Use the [launch and doctor steps](../SKILL.md) before driving a feature. The default group is -42, the other allowed group is -44 and -43 is denied. Alice is user 2 and Bob is user 3. Private chat 2 is allowed and 3 is denied.
 
 | User action                                                      | Recipe                                       |
 | ---------------------------------------------------------------- | -------------------------------------------- |

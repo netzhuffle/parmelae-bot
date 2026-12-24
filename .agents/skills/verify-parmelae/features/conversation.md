@@ -19,4 +19,4 @@ Compare the visible parent with stored linkage and ordered model input. Verify i
 
 ## Gotchas
 
-`seed` adds Telegram history without invoking Parmelae. Use `send` to replay real processing. The second bot is an opt-in author. Drafts are events. The defect run checks raw tool text leaking into a draft.
+`seed` adds Telegram history without invoking Parmelae. Use `send` to replay real processing. After a stored chain ends, earlier messages in the same chat can still enter context. Use `launch({ secondaryBot: true })` in a journey to add OtherBot as an author. Drafts are events. The defect run checks raw tool text leaking into a draft.
