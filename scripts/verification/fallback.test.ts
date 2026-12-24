@@ -1,10 +1,11 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 journey('a blank model answer delivers and stores the fallback once', async (launch) => {
   const session = await launch();
-  try {
+  await withSession(session, async () => {
     await session.plan([{ chunks: ['   '] }]);
     await session.send({ text: '@TestBot hello' });
     const { messages, history } = await session.inspect();
@@ -14,16 +15,14 @@ journey('a blank model answer delivers and stores the fallback once', async (lau
       { text: fallback, reply_to_message: { message_id: 1 } },
     ]);
     expect(history.slice(1)).toMatchObject([{ text: fallback, replyToMessageId: history[0].id }]);
-  } finally {
-    await session.close();
-  }
+  });
 });
 
 journey(
   'a draft parse rejection retries escaped text without a second final reply',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.reject({
         method: 'sendMessageDraft',
         code: 400,
@@ -43,8 +42,6 @@ journey(
         { text: 'Done! Ready', reply_to_message: { message_id: 1 } },
       ]);
       expect(history.slice(1)).toMatchObject([{ text: 'Done! Ready' }]);
-    } finally {
-      await session.close();
-    }
+    });
   },
 );

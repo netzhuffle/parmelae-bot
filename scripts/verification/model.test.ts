@@ -2,12 +2,13 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 journey(
   'a mention sends the group context, instructions and tools to the selected model',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.send({ text: 'Unrelated conversation', chatId: -43 });
       await session.send({ text: 'Meeting in Bern', userId: 3, firstName: 'Bob' });
       await session.plan([{ chunks: ['See you ', 'in Bern'] }]);
@@ -43,9 +44,7 @@ journey(
       expect(tools.map((tool) => tool.name)).toEqual(
         expect.arrayContaining(['date-time', 'schedule-message', 'identity-query']),
       );
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -57,7 +56,7 @@ journey(
   'a date-time call links the announcement and result to the next turn and final reply',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.plan([clock, { chunks: ['It is ', 'nine'] }]);
       await session.send({ text: '@TestBot time?' });
       const { messages, history, turns } = await session.inspect();
@@ -69,6 +68,19 @@ journey(
           from: { is_bot: true },
           reply_to_message: { message_id: messages[0].message_id },
         },
+      ]);
+      const transcript = await Bun.file(join(session.evidenceDir, 'events.jsonl')).text();
+      const calls = transcript
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+        .filter((event) => event.type === 'telegram' || event.type === 'model');
+      expect(calls).toMatchObject([
+        { type: 'telegram', event: { method: 'sendChatAction' } },
+        { type: 'model', turn: { id: 1 } },
+        { type: 'telegram', event: { method: 'sendMessage', payload: { text: '[date-time]' } } },
+        { type: 'model', turn: { id: 2 } },
+        { type: 'telegram', event: { method: 'sendMessage' } },
       ]);
       expect(history).toHaveLength(3);
       const [question, announcement, reply] = history;
@@ -93,9 +105,7 @@ journey(
         { type: 'function_call', name: 'date-time', call_id: 'call_1', arguments: '{}' },
         { type: 'function_call_output', call_id: 'call_1', output: time },
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -104,14 +114,12 @@ journey(
   'an unscripted turn after a tool retains the unanswered request and the result',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.plan([clock]);
       await expect(session.send({ text: '@TestBot time?' })).rejects.toThrow(
         'Unexpected model request for turn 2',
       );
-    } finally {
-      await session.close();
-    }
+    });
     const log = await Bun.file(join(session.evidenceDir, 'events.jsonl')).text();
     expect(log).toContain('"type":"function_call_output"');
     expect(log).toContain(time);
@@ -125,13 +133,11 @@ journey(
   'close diagnoses a missing tool turn',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.plan([{ chunks: ['Finished early'] }, clock]);
       await session.send({ text: '@TestBot time?' });
       await expect(session.close()).rejects.toThrow(/Unused model response for turn 2.*date-time/);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -140,7 +146,7 @@ journey(
   'only explicit repeat and optional plans permit extra calls and unused responses',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.plan([{ chunks: ['Here'], repeat: true }]);
       await session.send({ text: '@TestBot hello' });
       await session.send({ text: '@TestBot again' });
@@ -151,9 +157,19 @@ journey(
         'Here',
       ]);
       await session.plan([{ chunks: ['Optional'], optional: true }]);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
+
+journey('an assertion failure survives an unused planned response at teardown', async (launch) => {
+  const session = await launch();
+  await expect(
+    withSession(session, async () => {
+      await session.plan([{ chunks: ['Unused'] }]);
+      throw new Error('First divergence');
+    }),
+  ).rejects.toThrow('First divergence');
+  const log = await Bun.file(join(session.evidenceDir, 'events.jsonl')).text();
+  expect(log).toContain('Unused model response');
+});

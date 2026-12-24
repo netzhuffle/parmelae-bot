@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
@@ -9,7 +10,7 @@ journey(
   'daily cleanup forgets expired messages and replies at most once per chat',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       const first = 'First proposal for the next meeting. '.repeat(3);
       const second = 'Another proposal for the next meeting. '.repeat(3);
       const other = 'Another group is planning a retreat. '.repeat(3);
@@ -80,9 +81,7 @@ journey(
       ]);
       expect(next.messages).toEqual(after.messages);
       expect(next.turns).toEqual(after.turns);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );

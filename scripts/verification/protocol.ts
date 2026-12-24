@@ -59,6 +59,7 @@ export const receiptSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready'), id: z.string(), now: z.number() }),
   z.object({ type: z.literal('external'), call: externalCallsSchema.element }),
   z.object({ type: z.literal('command'), command: commandSchema }),
+  z.object({ type: z.literal('telegram'), event: requestSchema }),
   z.object({ type: z.literal('model'), turn: turnSchema }),
   ...progress.options,
   z.object({ type: z.literal('snapshot'), state: snapshot }),

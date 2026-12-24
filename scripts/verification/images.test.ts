@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 const request = { chatId: -44, text: '@TestBot Zeichne einen Fuchs' };
 const prompt = 'Zeichnung eines Fuchses';
@@ -13,7 +14,7 @@ journey(
   'the image tool expands the prompt and sends the provider URL to the requesting chat',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.external([{ ...provider, json: { data: [{ url: photo }] } }]);
       await session.plan([...plan, { chunks: ['Here is your fox'] }]);
       await session.send(request);
@@ -95,9 +96,7 @@ journey(
         },
         { role: 'user', content: 'What is it doing?' },
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -106,7 +105,7 @@ journey(
   'a rejected image request sends no photo',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.external([
         { ...provider, status: 400, json: { error: { message: 'Invalid image prompt' } } },
       ]);
@@ -133,9 +132,7 @@ journey(
         { imageFileId: null, toolMessages: [{ toolCallId: 'call_1', text: error }] },
         { imageFileId: null, text: 'Image unavailable' },
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );

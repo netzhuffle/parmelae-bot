@@ -8,7 +8,11 @@ knownDefect('retrying a failed turn after scheduling delivers one reminder', asy
   const announcement = '[schedule-message: {input: 600,Meet Bob}]';
   const reminder = { chatId: '-42', fromId: '2', text: 'Meet Bob', sendAt: start + 600000 };
   await session.plan([schedule, { error: 'Request rejected' }, schedule, { chunks: ['Saved'] }]);
-  expect(await session.send({ text: question })).toMatchObject({ type: 'waiting' });
+  expect(await session.send({ text: question })).toEqual({
+    type: 'waiting',
+    model: [],
+    clock: [start + 30],
+  });
   const first = await session.inspect();
   expect(first.messages.map((m) => m.text)).toEqual([question, announcement]);
   expect(first.reminders).toEqual([reminder]);

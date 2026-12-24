@@ -2,10 +2,11 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 async function overlap(launch: typeof import('./session.js').launch) {
   const session = await launch();
-  try {
+  return withSession(session, async () => {
     await session.plan([{ hold: true }, { hold: true }]);
     const alice = '@TestBot Alice?';
     const bob = '@TestBot Bob?';
@@ -56,9 +57,7 @@ async function overlap(launch: typeof import('./session.js').launch) {
       },
     ]);
     return state;
-  } finally {
-    await session.close();
-  }
+  });
 }
 
 journey(
@@ -74,7 +73,7 @@ journey(
   'a pending stream advances independently of a held response',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       const { now } = await session.ready();
       await session.plan([{ hold: true }, { chunks: ['Later'], delays: [250] }]);
       await session.send({ text: '@TestBot hold' });
@@ -88,9 +87,7 @@ journey(
         reply_to_message: { message_id: 2 },
       });
       expect(await session.answer(1, { chunks: ['Done'] })).toEqual({ type: 'settled' });
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -99,13 +96,11 @@ journey(
   'an unanswered scripted request fails teardown with the pending turn and state',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.plan([{ hold: true }]);
       await session.send({ text: '@TestBot wait' });
       await expect(session.close()).rejects.toThrow('Unresolved work at close');
-    } finally {
-      await session.close();
-    }
+    });
     const lines = await Bun.file(join(session.evidenceDir, 'events.jsonl')).text();
     expect(JSON.parse(lines.trim().split('\n').at(-1)!)).toMatchObject({
       type: 'failed',

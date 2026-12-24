@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 import type { Session } from './session.js';
 
 const commands = [
@@ -27,7 +28,7 @@ journey(
   'commands reply once to their original message only in the allowed chat',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       expect(await session.ready()).toEqual({
         type: 'ready',
         id: session.id,
@@ -80,9 +81,7 @@ journey(
           chatId: '-43',
         });
       }
-    } finally {
-      await session.close();
-    }
+    });
     expect(await evidence(session)).toContain('"type":"closed"');
   },
   30000,
@@ -92,13 +91,11 @@ journey(
   'an unexpected model request fails the journey and preserves the cause after cleanup',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await expect(session.send({ text: '@TestBot hello' })).rejects.toThrow(
         'Unexpected model request for turn 1',
       );
-    } finally {
-      await session.close();
-    }
+    });
     expect(await evidence(session)).toContain('Unexpected model request for turn 1');
   },
   30000,

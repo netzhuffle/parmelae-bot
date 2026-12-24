@@ -2,12 +2,13 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 journey(
   'the model receives the largest photo, video and sticker previews with their captions',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.send({
         photo: [
           { fileId: 'lake', width: 800, height: 600 },
@@ -60,9 +61,7 @@ journey(
         text: 'In Bern',
         reply_to_message: { text: '@TestBot where?' },
       });
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 
@@ -70,7 +69,7 @@ journey(
   'drafts appear at 30 and 75 ms, then the formatted final cancels the queued update',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       const { now } = await session.ready();
       await session.plan([
         { chunks: ['😀Hi ', '*Bob*', ' and', ' Alice'], delays: [0, 40, 40, 5] },
@@ -123,9 +122,7 @@ journey(
           telegramMessageId: messages[1].message_id,
         },
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 

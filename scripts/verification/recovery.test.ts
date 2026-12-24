@@ -1,12 +1,13 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 journey(
   'an interrupted answer after a tool resets its draft and leaves another chat alone',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.plan([
         { tool: { name: 'date-time', arguments: {} } },
         { hold: true },
@@ -76,9 +77,7 @@ journey(
         ...concurrent.history,
         { chatId: '-42', text: 'Nine o’clock', replyToMessageId: before.history[0].id },
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 
@@ -86,7 +85,7 @@ journey(
   'malformed tool arguments reach the model as a stored error without scheduling a reminder',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       const args = { input: 123 };
       await session.plan([
         { tool: { name: 'schedule-message', arguments: args } },
@@ -131,15 +130,13 @@ journey(
           output: announcement.toolMessages[0].text,
         },
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 
 journey('two failed retries give the sender only the last provider error', async (launch) => {
   const session = await launch();
-  try {
+  await withSession(session, async () => {
     await session.plan([
       { error: 'First refusal' },
       { error: 'Second refusal' },
@@ -173,7 +170,5 @@ journey('two failed retries give the sender only the last provider error', async
       { text: question },
       { text: error, replyToMessageId: history[0].id },
     ]);
-  } finally {
-    await session.close();
-  }
+  });
 });

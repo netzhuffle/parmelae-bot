@@ -32,6 +32,7 @@ jest.useFakeTimers();
 jest.setSystemTime(new Date(defaults.now));
 const { actionSchema } = await import('./protocol.js');
 const { Tasks } = await import('./progress.js');
+const backgroundTimer = setTimeout;
 const tasks = new Tasks();
 const { External } = await import('./external.js');
 const { Minecraft } = await import('./minecraft.js');
@@ -64,10 +65,11 @@ const { applyPendingMigrations } = await import('../../src/Deploy/DatabaseMigrat
 const { createApplication } = await import('../../src/Application.js');
 
 await applyPendingMigrations();
-const telegram = new Telegram(fail);
+const telegram = new Telegram(fail, (event) => report({ type: 'telegram', event }));
 let draw = defaults.draw;
 async function start() {
   const application = await createApplication({
+    backgroundTimer,
     configureBot: telegram.configureBot,
     runCommand: minecraft.runCommand,
   });

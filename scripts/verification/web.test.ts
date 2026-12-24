@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 const searchUrl =
   'https://serpapi.com/search?location=Bern%2CCanton+of+Bern%2CSwitzerland&hl=de&gl=ch&api_key=offline&q=Aare+%26+Bern';
@@ -22,7 +23,7 @@ journey(
   'search and browsing carry parsed results through the model, history and Telegram',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.external([
         {
           url: searchUrl,
@@ -115,9 +116,7 @@ journey(
           replyToMessageId: history[0].id,
         },
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -126,7 +125,7 @@ journey(
   'empty search and a rejected page reach the next turn without embeddings or summarization',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.external([
         { url: searchUrl, json: { organic_results: [] } },
         { url: page, status: 503, html: 'Unavailable' },
@@ -143,9 +142,7 @@ journey(
         text: 'No start time available',
         reply_to_message: { message_id: messages[0].message_id },
       });
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -154,7 +151,7 @@ journey(
   'an unscripted follow-up page fails verification even when the browser catches it',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.external([
         { url: searchUrl, json: { organic_results: [{ title: 'Details', link: page }] } },
       ]);
@@ -162,9 +159,7 @@ journey(
       await expect(session.send({ text: '@TestBot Find the race' })).rejects.toThrow(
         'Unexpected external request GET ' + page,
       );
-    } finally {
-      await session.close();
-    }
+    });
     const log = await Bun.file(join(session.evidenceDir, 'events.jsonl')).text();
     expect(log).toContain(searchUrl);
     expect(log).toContain('Unexpected external request GET ' + page);
@@ -176,7 +171,7 @@ journey(
   'a page summary sends visible text directly to the model without embeddings',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.external([
         {
           url: page,
@@ -207,9 +202,7 @@ journey(
         text: 'The race is today',
         reply_to_message: { message_id: messages[0].message_id },
       });
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -218,12 +211,10 @@ journey(
   'close reports unused external responses',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.external([{ url: page, html: 'Unused' }]);
       await expect(session.close()).rejects.toThrow('Unused external response for ' + page);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
