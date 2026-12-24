@@ -1,0 +1,49 @@
+import { z } from 'zod';
+
+import { inputSchema } from './telegram.js';
+
+export const actionSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('ready') }),
+  z.strictObject({ type: z.literal('send'), input: inputSchema }),
+  z.strictObject({ type: z.literal('inspect') }),
+  z.strictObject({ type: z.literal('close') }),
+]);
+export type Action = z.infer<typeof actionSchema>;
+
+const message = z.object({
+  message_id: z.int(),
+  date: z.int(),
+  chat: z.object({ id: z.int() }),
+  from: z.object({ id: z.int(), is_bot: z.boolean(), first_name: z.string() }),
+  reply_to_message: z.object({ message_id: z.int() }).optional(),
+  text: z.string(),
+});
+const stored = z.object({
+  id: z.int(),
+  telegramMessageId: z.int().nullable(),
+  chatId: z.string(),
+  fromId: z.string(),
+  text: z.string(),
+  replyToMessageId: z.int().nullable(),
+});
+const snapshot = z.object({
+  messages: z.array(message),
+  events: z.array(
+    z.object({
+      at: z.number(),
+      username: z.string(),
+      method: z.string(),
+      payload: z.unknown(),
+    }),
+  ),
+  history: z.array(stored),
+});
+
+export const receiptSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('ready'), id: z.string(), now: z.number() }),
+  z.object({ type: z.literal('settled') }),
+  z.object({ type: z.literal('snapshot'), state: snapshot }),
+  z.object({ type: z.literal('closed') }),
+  z.object({ type: z.literal('failed'), detail: z.string() }),
+]);
+export type Receipt = z.infer<typeof receiptSchema>;

@@ -1,0 +1,85 @@
+import { expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { launch, type Session } from './session.js';
+
+const commands = [
+  [
+    '/info@TestBot',
+    'Sie können mich nach dem aktuellen Status von Minecraft fragen oder mich bitten, Skycreate zu starten, zu stoppen oder zu backuppen.',
+  ],
+  [
+    '/comment@TestBot',
+    'Ich würde Ihnen gerne einen Kommentar dazu abgeben, aber dazu müssen Sie mich in einer Antwort auf einen Text fragen, s’il vous plait.',
+  ],
+  ['/unknown@TestBot', 'Dieses Kommando ist unbekannt. Ich weiss nicht, was ich tun soll.'],
+];
+
+async function evidence(session: Session) {
+  const { scratch } = await Bun.file(join(session.evidenceDir, 'installation.json')).json();
+  expect(existsSync(scratch)).toBe(false);
+  return Bun.file(join(session.evidenceDir, 'events.jsonl')).text();
+}
+
+test('commands reply once to their original message only in the allowed chat', async () => {
+  const session = await launch();
+  try {
+    expect(await session.ready()).toEqual({
+      type: 'ready',
+      id: session.id,
+      now: Date.parse('2026-01-01T08:00:00Z'),
+    });
+    expect(await session.inspect()).toEqual({ messages: [], history: [], events: [] });
+
+    for (const [index, [text, reply]] of commands.entries()) {
+      await session.send({ text });
+      await session.send({ text, chatId: -43 });
+      const { messages, history, events } = await session.inspect();
+      expect(messages).toHaveLength((index + 1) * 3);
+      expect(history).toHaveLength(messages.length);
+      expect(events.map((event) => event.method)).toEqual(Array(index + 1).fill('sendMessage'));
+      const [source, response, denied] = messages.slice(-3);
+      expect(source).toMatchObject({ chat: { id: -42 }, from: { id: 2 }, text });
+      expect(response).toMatchObject({
+        chat: { id: -42 },
+        from: { id: 1, is_bot: true },
+        text: reply,
+        reply_to_message: { message_id: source.message_id },
+      });
+      expect(denied).toMatchObject({ chat: { id: -43 }, from: { id: 2 }, text });
+      const [original, storedReply, storedDenied] = history.slice(-3);
+      expect(original).toMatchObject({
+        text,
+        telegramMessageId: source.message_id,
+        chatId: '-42',
+        fromId: '2',
+      });
+      expect(storedReply).toMatchObject({
+        text: reply,
+        telegramMessageId: response.message_id,
+        chatId: '-42',
+        fromId: '1',
+        replyToMessageId: original.id,
+      });
+      expect(storedDenied).toMatchObject({
+        text,
+        telegramMessageId: denied.message_id,
+        chatId: '-43',
+      });
+    }
+  } finally {
+    await session.close();
+  }
+  expect(await evidence(session)).toContain('"type":"closed"');
+}, 30000);
+
+test('an unexpected model request fails the journey and preserves the cause after cleanup', async () => {
+  const session = await launch();
+  try {
+    await expect(session.send({ text: '@TestBot hello' })).rejects.toThrow('Blocked fetch');
+  } finally {
+    await session.close();
+  }
+  expect(await evidence(session)).toContain('Blocked fetch');
+}, 30000);
