@@ -1,0 +1,6 @@
+(version 1)
+(allow default)
+(deny network*)
+(allow network-outbound (remote tcp (param "SIMULATOR")))
+(deny process-fork)
+(deny process-exec (require-not (literal (param "BUN"))))

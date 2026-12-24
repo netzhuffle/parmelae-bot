@@ -1,0 +1,18 @@
+name: Offline isolation experiment
+on:
+  push:
+    branches: [prototype/parmelae-201]
+permissions:
+  contents: read
+jobs:
+  isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bash prototype/linux.sh
