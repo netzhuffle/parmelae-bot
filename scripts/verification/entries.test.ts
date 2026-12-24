@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 import type { Input } from './telegram-input.js';
 
 const clock = { tool: { name: 'date-time', arguments: {} } };
@@ -9,7 +10,7 @@ journey(
   'a bare mention asks for a target, but a photo with that caption goes to the model',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.send({ text: '@TestBot' });
       await session.plan([{ chunks: ['A lake'] }]);
       await session.send({
@@ -35,9 +36,7 @@ journey(
           { type: 'input_text', text: '@TestBot' },
         ],
       });
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 
@@ -45,7 +44,7 @@ journey(
   'comments include tool announcements inline while a random reply announces separately',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.send({ text: 'What time is it?' });
       await session.plan([
         clock,
@@ -75,9 +74,7 @@ journey(
       expect(history.find((row) => row.telegramMessageId === 7)?.messageAfterToolCallsId).toBe(
         history.at(-1)?.id,
       );
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 
@@ -85,7 +82,7 @@ journey(
   'an allowed private command answers while a denied reply to the bot stays silent',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.seed({ chatId: -43, text: 'Earlier reply' }, 'TestBot');
       await session.send({ chatId: -43, text: 'Another question', replyTo: 1 });
       await session.send({ chatId: 2, text: '/info@TestBot' });
@@ -97,9 +94,7 @@ journey(
         text: expect.stringContaining('Minecraft'),
         reply_to_message: { message_id: 1 },
       });
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 
@@ -107,7 +102,7 @@ journey(
   'the model receives incoming formatting and omits plain text at 2000 characters',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       const short = 'x'.repeat(1999);
       await session.send({ text: 'Bold here', entities: [{ type: 'bold', offset: 0, length: 4 }] });
       await session.send({ text: short });
@@ -121,9 +116,7 @@ journey(
         short,
         '@TestBot what did you read?',
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 
@@ -193,7 +186,7 @@ journey(
   'attachments enter storage and the model as text while unsupported updates stay out',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.send({ attachment: { forum_topic_created: { name: 'Ignored' } } });
       for (const [chatId, examples] of [
         [-42, media],
@@ -216,8 +209,6 @@ journey(
         ).toEqual(expected);
         expect(messages.at(-1)).toMatchObject({ text: 'Read', reply_to_message: { text } });
       }
-    } finally {
-      await session.close();
-    }
+    });
   },
 );

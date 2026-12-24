@@ -54,7 +54,14 @@ export class Telegram {
   private readonly rejections: Rejection[] = [];
   private updateId = 0;
 
-  constructor(private readonly onViolation: (detail: string) => void) {}
+  constructor(
+    private readonly onViolation: (detail: string) => void,
+    private readonly onRequest?: (event: z.infer<typeof requestSchema>) => void,
+  ) {}
+  private record(event: z.infer<typeof requestSchema>) {
+    this.events.push(event);
+    this.onRequest?.(event);
+  }
 
   reject(rejection: Rejection) {
     this.rejections.push(rejection);
@@ -99,12 +106,12 @@ export class Telegram {
       const request = { at: Date.now(), username, method, payload };
       try {
         const response = this.respond(me, ...args);
-        this.events.push({ ...request, response: structuredClone(response) });
+        this.record({ ...request, response: structuredClone(response) });
         return response;
       } catch (error) {
-        if (error instanceof TelegramError) this.events.push({ ...request, error: error.response });
+        if (error instanceof TelegramError) this.record({ ...request, error: error.response });
         else {
-          this.events.push(request);
+          this.record(request);
           this.onViolation(String(error));
         }
         throw error;

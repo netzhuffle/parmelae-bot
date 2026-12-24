@@ -2,12 +2,13 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 journey(
   'Schi Parmelä runs Minecraft tools and relays server output and errors',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       const cases = [
         [{ action: 'status', stdout: 'offline\n' }, 'offline', 'The server is offline'],
         [{ action: 'start', stdout: 'started\n' }, 'started', 'The server started'],
@@ -60,9 +61,7 @@ journey(
         turns.at(-1)?.request.tools.filter(({ name }) => name.startsWith('minecraft-')),
       ).toEqual([]);
       expect(commands).toHaveLength(cases.length);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -71,7 +70,7 @@ journey(
   'an unexpected command fails verification even when the tool catches it',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.minecraft({ action: 'status', stdout: 'online' });
       await session.plan([{ tool: { name: 'minecraft-stop', arguments: {} } }]);
       await expect(session.send({ text: '@TestBot stop' })).rejects.toThrow('Unexpected command');
@@ -89,9 +88,7 @@ journey(
           argv: ['sudo', '/usr/local/bin/mscs', 'stop', 'offline-world'],
         },
       });
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );

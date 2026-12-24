@@ -1,12 +1,13 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 journey(
   'conversation history retains 2,000 characters in storage but omits them from model input',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       const included = 'a'.repeat(1999);
       const excluded = 'b'.repeat(2000);
       const question = '@TestBot what did I say?';
@@ -26,9 +27,7 @@ journey(
         { role: 'user', content: included },
         { role: 'user', content: question },
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 
@@ -36,7 +35,7 @@ journey(
   'cleanup skips denied chats, mentions, bot replies and texts of 2,000 characters',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       const denied = 'Private discussion. '.repeat(6);
       const mention = '@TestBot ' + 'Any thoughts on our plan? '.repeat(5);
       const answer = 'I like the plan. '.repeat(7);
@@ -68,9 +67,7 @@ journey(
       expect(after.messages.slice(before.messages.length)).toMatchObject([
         { chat: { id: -44 }, reply_to_message: { message_id: 1 }, text: 'Any news?' },
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -79,7 +76,7 @@ journey(
   'switching identity affects one chat while switching model affects both',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.plan([
         { tool: { name: 'identity-set', arguments: { identity: 'Emulator' } } },
         { tool: { name: 'gpt-model-set', arguments: { input: 'gpt-6.1-terra' } } },
@@ -98,8 +95,6 @@ journey(
       ]);
       expect(turns[3].request.input[0].content).toContain('Spiele-Emulator');
       expect(turns[4].request.input[0].content).toContain('Bundesrat Schi Parmelä');
-    } finally {
-      await session.close();
-    }
+    });
   },
 );

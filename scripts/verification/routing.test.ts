@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 import type { Session } from './session.js';
 
 const bob = { userId: 3, firstName: 'Bob' };
@@ -11,11 +12,9 @@ function scenario(name: string, run: (session: Session) => Promise<void>) {
     name,
     async (launch) => {
       const session = await launch();
-      try {
+      await withSession(session, async () => {
         await run(session);
-      } finally {
-        await session.close();
-      }
+      });
     },
     30000,
   );

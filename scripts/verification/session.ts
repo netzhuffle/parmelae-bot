@@ -23,7 +23,12 @@ async function* responses(
     pending = lines.pop()!;
     for (const line of lines) {
       const receipt = receiptSchema.parse(JSON.parse(line));
-      if (receipt.type === 'model' || receipt.type === 'external' || receipt.type === 'command')
+      if (
+        receipt.type === 'telegram' ||
+        receipt.type === 'model' ||
+        receipt.type === 'external' ||
+        receipt.type === 'command'
+      )
         evidence.record(receipt);
       else yield receipt;
     }
@@ -36,6 +41,7 @@ export type Session = Awaited<ReturnType<typeof launch>>;
 export async function launch({
   evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? tmpdir(),
   secondaryBot = false,
+  username = defaults.username,
 } = {}) {
   mkdirSync(evidenceRoot, { recursive: true });
   const evidenceDir = mkdtempSync(resolve(evidenceRoot, 'verification-'));
@@ -50,7 +56,7 @@ export async function launch({
         MINECRAFT_SERVER_NAME: serverName,
         ...(secondaryBot ? { USERNAME_2: 'OtherBot', TELEGRAM_TOKEN_2: '1000001:offline' } : {}),
         TZ: defaults.timezone,
-        USERNAME: defaults.username,
+        USERNAME: username,
         TELEGRAM_TOKEN: '1:offline',
         CHAT_ALLOWLIST: defaults.allowlist,
         OPENAI_API_KEY: 'offline',
@@ -68,7 +74,7 @@ export async function launch({
     child = start();
     writeFileSync(
       join(evidenceDir, 'installation.json'),
-      JSON.stringify({ id, scratch, secondaryBot, pid: child.pid, defaults }),
+      JSON.stringify({ id, scratch, secondaryBot, username, pid: child.pid, defaults }),
     );
   } catch (error) {
     child?.kill('SIGKILL');
@@ -192,12 +198,12 @@ export async function launch({
     },
     async reset() {
       await dispatch({ type: 'close' });
-      return launch({ evidenceRoot, secondaryBot });
+      return launch({ evidenceRoot, secondaryBot, username });
     },
-    async seed(input: Input, username?: string) {
-      await dispatch({ type: 'seed', input, username });
+    async seed(input: Input, author?: string) {
+      await dispatch({ type: 'seed', input, username: author });
     },
-    send: (input: Input, username?: string) => step({ type: 'send', input, username }),
+    send: (input: Input, author?: string) => step({ type: 'send', input, username: author }),
     async inspect() {
       const receipt = await dispatch({ type: 'inspect' });
       assert(receipt.type === 'snapshot');
@@ -207,4 +213,16 @@ export async function launch({
       if (phase !== 'closed') await dispatch({ type: 'close' });
     },
   };
+}
+
+export async function withSession<T>(session: Session, run: () => Promise<T>): Promise<T> {
+  let result: T;
+  try {
+    result = await run();
+  } catch (error) {
+    await session.close().catch((cleanup) => console.error('Additional cleanup failure', cleanup));
+    throw error;
+  }
+  await session.close();
+  return result;
 }

@@ -110,3 +110,25 @@ for (const [kind, draw] of [
     return 'fixed';
   });
 }
+
+knownDefect(
+  'a mention still reaches a bot whose username contains underscores',
+  async (session) => {
+    const text = '@offline_fixture_bot hello';
+    await session.plan([{ chunks: ['Hello'], optional: true }]);
+    await session.send({ text });
+    const { messages, events, turns, history } = await session.inspect();
+    if (turns.length === 1) {
+      expect(messages.slice(1)).toMatchObject([
+        { text: 'Hello', reply_to_message: { message_id: 1 } },
+      ]);
+      return 'fixed';
+    }
+    expect(messages).toMatchObject([{ text }]);
+    expect(history).toMatchObject([{ text: '@offline\\_fixture\\_bot hello' }]);
+    expect(turns).toEqual([]);
+    expect(events).toEqual([]);
+    return 'reproduced';
+  },
+  { username: 'offline_fixture_bot' },
+);

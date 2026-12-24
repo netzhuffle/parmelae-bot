@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 const parseError = {
   method: 'sendMessage',
@@ -13,7 +14,7 @@ journey(
   'a rejected MarkdownV2 reply retries with escaped text and persists once',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.reject(parseError);
       await session.plan([{ chunks: ['Done!'] }]);
       await session.send({ text: '@TestBot ready?' });
@@ -36,9 +37,7 @@ journey(
         { telegramMessageId: 1, text: '@TestBot ready?' },
         { telegramMessageId: 2, text: 'Done!', replyToMessageId: history[0].id },
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 
@@ -46,7 +45,7 @@ journey(
   'a draft rate limit suppresses subsequent drafts but allows one final delivery',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.reject({
         method: 'sendMessageDraft',
         code: 429,
@@ -74,9 +73,7 @@ journey(
       ]);
       expect(messages.map((message) => message.text)).toEqual(['@TestBot count', 'One two three']);
       expect(history.map((message) => message.text)).toEqual(['@TestBot count', 'One two three']);
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 
@@ -84,14 +81,12 @@ journey(
   'rejection of both final attempts leaves only the question in Telegram and storage',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.reject(parseError);
       await session.reject({ method: 'sendMessage', code: 403, description: 'Forbidden' });
       await session.plan([{ chunks: ['Done!'] }]);
       await expect(session.send({ text: '@TestBot ready?' })).rejects.toThrow('403: Forbidden');
-    } finally {
-      await session.close();
-    }
+    });
     const state = await Bun.file(join(session.evidenceDir, 'state.json')).json();
     expect(state.events).toMatchObject([
       { method: 'sendChatAction' },

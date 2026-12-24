@@ -1,12 +1,13 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 
 journey(
   'reply chains skip intervening messages and distinguish the responding bot',
   async (launch) => {
     const session = await launch({ secondaryBot: true });
-    try {
+    await withSession(session, async () => {
       await session.send({ text: 'Platform seven' }, 'OtherBot');
       await session.send({ userId: 3, firstName: 'Bob', text: 'The train is late' });
       await session.send({ chatId: -44, text: 'Secret in another chat' });
@@ -57,15 +58,13 @@ journey(
           { role: 'user', content: 'Same platform?' },
         ],
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
 );
 
 journey('a Telegram reply can point to a parent absent from stored history', async (launch) => {
   const session = await launch();
-  try {
+  await withSession(session, async () => {
     await session.seed({ text: 'Forgotten question' }, 'TestBot');
     const before = await session.inspect();
     expect(before).toMatchObject({
@@ -92,7 +91,5 @@ journey('a Telegram reply can point to a parent absent from stored history', asy
     expect(turns[0].request.input.slice(1)).toMatchObject([
       { role: 'user', content: '@TestBot what did you ask?' },
     ]);
-  } finally {
-    await session.close();
-  }
+  });
 });

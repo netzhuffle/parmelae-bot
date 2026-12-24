@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { withSession } from './session.js';
 import type { Session } from './session.js';
 
 interface Call {
@@ -46,7 +47,7 @@ journey(
   'identity and model changes affect later requests and survive rejected changes',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       const changes: Call[] = [
         { name: 'identity-query', args: {}, result: 'Schi Parmelä' },
         { name: 'gpt-model-query', args: { input: '' }, result: 'gpt-6-luna' },
@@ -142,9 +143,7 @@ journey(
         '[gpt-model-query]',
         'Emulator and Terra',
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -153,7 +152,7 @@ journey(
   'intermediate answer precedes Swiss time and Telegram dice, only the final answer replies',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       await session.advance(65000);
       const calls: Call[] = [
         {
@@ -207,9 +206,7 @@ journey(
         replyToMessageId: history[0].id,
         text: 'Nine oh one, rolled four',
       });
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
@@ -218,7 +215,7 @@ journey(
   'Telegram dice games interpret the same roll according to the selected emoji',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       const games = [
         ['🎯', 'Game 🎯: You scored 3 out of max. 5 points.'],
         ['🎰', 'Game 🎰: you lost (reels did not stop at 777)'],
@@ -239,9 +236,7 @@ journey(
         ...games.flatMap(([emoji]) => ['[dice: {type: ' + emoji + '}]', { emoji, value: 4 }]),
         'Game over',
       ]);
-    } finally {
-      await session.close();
-    }
+    });
   },
   30000,
 );
