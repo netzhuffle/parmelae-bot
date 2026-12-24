@@ -4,16 +4,24 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
 import { workerCommand } from './isolation.js';
+import type { ResponseScript } from './model.js';
 import { type Action, type Receipt, receiptSchema } from './protocol.js';
 import type { Input } from './telegram.js';
 
-async function* responses(stdout: ReadableStream<Uint8Array>): AsyncGenerator<Receipt, never> {
+async function* responses(
+  stdout: ReadableStream<Uint8Array>,
+  events: string,
+): AsyncGenerator<Receipt, never> {
   let pending = '';
   const decoder = new TextDecoder();
   for await (const chunk of stdout) {
     const lines = (pending + decoder.decode(chunk, { stream: true })).split('\n');
     pending = lines.pop()!;
-    for (const line of lines) yield receiptSchema.parse(JSON.parse(line));
+    for (const line of lines) {
+      const receipt = receiptSchema.parse(JSON.parse(line));
+      if (receipt.type === 'model') appendFileSync(events, line + '\n');
+      else yield receipt;
+    }
   }
   throw new Error('Worker exited without a response');
 }
@@ -60,8 +68,8 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
   }
 
   const worker = child;
-  const stream = responses(worker.stdout);
   const events = join(evidenceDir, 'events.jsonl');
+  const stream = responses(worker.stdout, events);
   let phase: 'idle' | 'busy' | 'closed' = 'idle';
 
   async function request<T extends Receipt['type']>(action: Action, expected: T) {
@@ -94,7 +102,11 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
       phase = 'closed';
       worker.kill('SIGKILL');
       const code = await worker.exited;
-      const detail = timedOut ? 'Worker timed out during ' + action.type : String(error);
+      const detail = timedOut
+        ? 'Worker timed out during ' + action.type
+        : error instanceof Error
+          ? error.message
+          : String(error);
       appendFileSync(
         events,
         JSON.stringify({ type: 'failed', detail, code, signal: worker.signalCode }) + '\n',
@@ -112,6 +124,9 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
     id,
     evidenceDir,
     ready,
+    async plan(steps: ResponseScript[]) {
+      await request({ type: 'plan', steps }, 'settled');
+    },
     async send(input: Input) {
       await request({ type: 'send', input }, 'settled');
     },

@@ -25,6 +25,9 @@ const { jest } = await import('bun:test');
 jest.useFakeTimers();
 jest.setSystemTime(new Date('2026-01-01T08:00:00Z'));
 const { actionSchema } = await import('./protocol.js');
+const { Model } = await import('./model.js');
+const model = new Model((turn) => report({ type: 'model', turn }), fail);
+globalThis.fetch = Object.assign(model.fetch, { preconnect: globalThis.fetch.preconnect });
 const { Telegram } = await import('./telegram.js');
 const { applyPendingMigrations } = await import('../../src/Deploy/DatabaseMigrator.js');
 const { createApplication } = await import('../../src/Application.js');
@@ -45,29 +48,42 @@ async function dispatch(action: Action): Promise<Receipt> {
     case 'ready':
       await app.checkStartup();
       return { type: 'ready', id: sessionId, now: Date.now() };
+    case 'plan':
+      model.plan(action.steps);
+      return { type: 'settled' };
     case 'send':
       await app.handleUpdate(telegram.input(action.input));
       await app.drain();
       return { type: 'settled' };
     case 'inspect': {
-      const rows = await app.prisma.message.findMany({ orderBy: { id: 'asc' } });
-      const history = rows.map(
-        ({ id, telegramMessageId, chatId, fromId, text, replyToMessageId }) => ({
-          id,
-          telegramMessageId,
-          chatId: String(chatId),
-          fromId: String(fromId),
-          text,
-          replyToMessageId,
-        }),
-      );
+      const rows = await app.prisma.message.findMany({
+        orderBy: { id: 'asc' },
+        include: { toolMessages: { orderBy: { id: 'asc' } } },
+      });
+      const history = rows.map((row) => ({
+        id: row.id,
+        telegramMessageId: row.telegramMessageId,
+        chatId: String(row.chatId),
+        fromId: String(row.fromId),
+        text: row.text,
+        replyToMessageId: row.replyToMessageId,
+        toolCalls: row.toolCalls,
+        toolMessages: row.toolMessages,
+        messageAfterToolCallsId: row.messageAfterToolCallsId,
+      }));
       return {
         type: 'snapshot',
-        state: { messages: telegram.messages, events: telegram.events, history },
+        state: {
+          messages: telegram.messages,
+          events: telegram.events,
+          history,
+          turns: model.turns,
+        },
       };
     }
     case 'close':
       await app.close();
+      model.check();
       return { type: 'closed' };
     default:
       throw new Error('Unexpected action ' + JSON.stringify(action satisfies never));

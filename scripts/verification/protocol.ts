@@ -1,9 +1,11 @@
 import { z } from 'zod';
 
+import { planSchema, turnSchema } from './model.js';
 import { inputSchema } from './telegram.js';
 
 export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ready') }),
+  z.strictObject({ type: z.literal('plan'), steps: planSchema }),
   z.strictObject({ type: z.literal('send'), input: inputSchema }),
   z.strictObject({ type: z.literal('inspect') }),
   z.strictObject({ type: z.literal('close') }),
@@ -25,6 +27,11 @@ const stored = z.object({
   fromId: z.string(),
   text: z.string(),
   replyToMessageId: z.int().nullable(),
+  toolCalls: z.unknown(),
+  toolMessages: z.array(
+    z.object({ id: z.int(), messageId: z.int(), toolCallId: z.string(), text: z.string() }),
+  ),
+  messageAfterToolCallsId: z.int().nullable(),
 });
 const snapshot = z.object({
   messages: z.array(message),
@@ -37,10 +44,12 @@ const snapshot = z.object({
     }),
   ),
   history: z.array(stored),
+  turns: z.array(turnSchema),
 });
 
 export const receiptSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready'), id: z.string(), now: z.number() }),
+  z.object({ type: z.literal('model'), turn: turnSchema }),
   z.object({ type: z.literal('settled') }),
   z.object({ type: z.literal('snapshot'), state: snapshot }),
   z.object({ type: z.literal('closed') }),
