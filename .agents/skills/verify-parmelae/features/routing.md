@@ -19,4 +19,4 @@ Expect one targeted reply and no model turn for info, unknown commands and comme
 
 ## Gotchas
 
-The allowlist governs specific strategies. A denied message can still be stored. The defect run checks missing sticker IDs, placeholder collisions, cross-chat repetition and failed member insertion. Verify both welcome variants separately.
+The allowlist governs specific strategies. A denied message can still be stored. The defect run checks missed mentions for usernames with underscores, missing sticker IDs, placeholder collisions, cross-chat repetition and failed member insertion. Verify both welcome variants separately.
