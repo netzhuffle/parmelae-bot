@@ -27,6 +27,13 @@ function checkSeatbelt() {
 }
 
 function installSeccomp() {
+  // SIGSYS from a blocked syscall must not start a host crash reporter.
+  const { symbols: libc } = dlopen('libc.so.6', {
+    prctl: { args: ['i32', 'u64', 'u64', 'u64', 'u64'], returns: 'i32' },
+  });
+  const PR_SET_DUMPABLE = 4;
+  if (libc.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) !== 0) throw new Error('Cannot disable core dumps');
+
   const { symbols: seccomp } = dlopen('libseccomp.so.2', {
     seccomp_init: { args: ['u32'], returns: 'ptr' },
     seccomp_attr_set: { args: ['ptr', 'u32', 'u32'], returns: 'i32' },
