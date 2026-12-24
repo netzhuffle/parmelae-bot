@@ -9,8 +9,10 @@ import type { Identity } from './MessageGenerators/Identities/Identity.js';
 import type { IdentityResolverService } from './MessageGenerators/Identities/IdentityResolverService.js';
 import type { SchiParmelaeIdentity } from './MessageGenerators/Identities/SchiParmelaeIdentity.js';
 import type { TelegramService } from './TelegramService.js';
+import type { RunCommand } from './Tools/minecraftServerCommand.js';
 
 export interface ToolContext {
+  runCommand: RunCommand;
   chatId: bigint;
   userId: bigint;
   telegramService: TelegramService;
@@ -27,6 +29,7 @@ export interface ToolContext {
 function assertIsToolContext(value: unknown): asserts value is ToolContext {
   assert(typeof value === 'object');
   assert(value !== null);
+  assert('runCommand' in value);
   assert('chatId' in value);
   assert('userId' in value);
   assert('telegramService' in value);

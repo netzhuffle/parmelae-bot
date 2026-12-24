@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 import { AIMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool, Tool } from '@langchain/core/tools';
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
 
 import { AgentStateGraphFactory } from './AgentStateGraph/AgentStateGraphFactory.js';
 import {
@@ -34,6 +34,7 @@ import { identityQueryTool } from './Tools/identityQueryTool.js';
 import { identitySetterTool } from './Tools/identitySetterTool.js';
 import { INTERMEDIATE_ANSWER_TOOL_NAME } from './Tools/IntermediateAnswerTool.js';
 import { IntermediateAnswerToolFactory } from './Tools/IntermediateAnswerToolFactory.js';
+import { RUN_COMMAND, type RunCommand } from './Tools/minecraftServerCommand.js';
 import { SCHEDULE_MESSAGE_TOOL_NAME } from './Tools/ScheduleMessageTool.js';
 import { ScheduleMessageToolFactory } from './Tools/ScheduleMessageToolFactory.js';
 import { WebBrowserToolFactory } from './Tools/WebBrowserToolFactory.js';
@@ -69,6 +70,7 @@ export class ChatGptAgentService {
     gptModelQueryTool: GptModelQueryTool,
     gptModelSetterTool: GptModelSetterTool,
     webBrowserToolFactory: WebBrowserToolFactory,
+    @inject(RUN_COMMAND) private readonly runCommand: RunCommand,
   ) {
     this.tools = [
       ...this.tools,
@@ -163,6 +165,7 @@ export class ChatGptAgentService {
 
     const config = {
       configurable: {
+        runCommand: this.runCommand,
         chatId: message.chatId,
         userId: message.fromId,
         telegramService: this.telegramService,

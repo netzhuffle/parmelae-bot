@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, it, expect, jest } from 'bun:test';
 
+import { BackgroundTasks } from './BackgroundTasks.js';
 import { MessageRepositoryFake } from './Fakes/MessageRepositoryFake.js';
 import { OldMessageReplyServiceFake } from './Fakes/OldMessageReplyServiceFake.js';
 import { MessageStorageService } from './MessageStorageService.js';
@@ -12,12 +13,16 @@ describe('MessageStorageService', () => {
   let messageRepository: MessageRepositoryFake;
   let oldMessageReplyService: OldMessageReplyServiceFake;
 
+  let background: BackgroundTasks;
+
   beforeEach(() => {
+    background = new BackgroundTasks();
     jest.useFakeTimers();
     messageRepository = new MessageRepositoryFake();
     oldMessageReplyService = new OldMessageReplyServiceFake();
     messageStorageService = new MessageStorageService(
       messageRepository as unknown as MessageRepository,
+      background,
     );
   });
 
@@ -63,13 +68,7 @@ describe('MessageStorageService', () => {
         oldMessageReplyService as unknown as OldMessageReplyService,
       );
 
-      await new Promise<void>((resolve) => {
-        setImmediate(() => {
-          setImmediate(() => {
-            resolve();
-          });
-        });
-      });
+      await background.drain();
 
       expect(messageRepository.deleteOldCallArgs.length).toBeGreaterThan(0);
       expect(oldMessageReplyService.replyCallArgs.length).toBeGreaterThan(0);

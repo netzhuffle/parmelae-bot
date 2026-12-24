@@ -8,13 +8,9 @@ void (async () => {
     process.exit(exitCode);
   }
 
-  const { botModule, configModule, containerModule } = await Promise.allKeyed({
-    botModule: import('./Bot.js'),
-    configModule: import('./Config.js'),
-    containerModule: import('./inversify.config.js'),
-  });
-  const container = containerModule.default;
-  const config = container.get(configModule.Config);
+  const { createApplication } = await import('./Application.js');
+  const { Config } = await import('./Config.js');
+  const config = new Config();
   if (config.sentryDsn) {
     Sentry.init({
       dsn: config.sentryDsn,
@@ -27,20 +23,16 @@ void (async () => {
     });
   }
 
-  const bot = await container.getAsync(botModule.Bot);
+  const app = await createApplication({ config });
   if (Bun.argv[2] === '--check-startup') {
-    const { PrismaClient } = await import('./generated/prisma/client.js');
-    const prisma = container.get(PrismaClient);
     try {
-      const { ScheduledMessageRepository } =
-        await import('./Repositories/ScheduledMessageRepository.js');
-      await container.get(ScheduledMessageRepository).retrieveAll();
+      await app.checkStartup();
     } finally {
-      await prisma.$disconnect();
+      await app.close();
     }
     console.log('Startup check passed.');
     return;
   }
 
-  bot.start();
+  await app.start({ ingress: 'poll' });
 })();

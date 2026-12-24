@@ -5,6 +5,7 @@ export function createTestToolConfig(context: Partial<ToolContext>): {
 } {
   return {
     configurable: {
+      runCommand: undefined,
       chatId: undefined,
       userId: undefined,
       telegramService: undefined,

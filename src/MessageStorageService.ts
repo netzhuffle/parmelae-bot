@@ -1,5 +1,6 @@
 import { injectable } from 'inversify';
 
+import { BackgroundTasks } from './BackgroundTasks.js';
 import { OldMessageReplyService } from './OldMessageReplyService.js';
 import { MessageRepository } from './Repositories/MessageRepository.js';
 import {
@@ -15,7 +16,10 @@ const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 
 @injectable()
 export class MessageStorageService {
-  constructor(private readonly messageRepository: MessageRepository) {}
+  constructor(
+    private readonly messageRepository: MessageRepository,
+    private readonly background: BackgroundTasks,
+  ) {}
 
   /** Stores a telegram message and its author if message type is supported by storage. */
   store(message: UnstoredMessageWithRelations): Promise<TelegramMessageWithRelations> {
@@ -54,10 +58,12 @@ export class MessageStorageService {
   }
 
   private deleteAndScheduleNext(oldMessageReplyService: OldMessageReplyService) {
-    this.messageRepository
-      .deleteOld()
-      .then((deletedMessages) => oldMessageReplyService.reply(deletedMessages))
-      .catch((e) => console.error('old messages could not be deleted or replied to', e));
+    this.background.run(
+      this.messageRepository
+        .deleteOld()
+        .then((deletedMessages) => oldMessageReplyService.reply(deletedMessages)),
+      (e) => console.error('old messages could not be deleted or replied to', e),
+    );
     this.scheduleNextDeletion(oldMessageReplyService);
   }
 
@@ -77,7 +83,7 @@ export class MessageStorageService {
     );
     const waitingTimeInMilliseconds =
       tomorrowMainChatStartTimeInMilliseconds + randomMillisecondInMainChatTime - Date.now();
-    setTimeout(
+    this.background.schedule(
       this.deleteAndScheduleNext.bind(this, oldMessageReplyService),
       waitingTimeInMilliseconds,
     );

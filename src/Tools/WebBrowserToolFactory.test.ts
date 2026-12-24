@@ -1,7 +1,7 @@
 import { describe, test, expect, expectTypeOf, beforeEach } from 'bun:test';
 
 import packageJson from '../../package.json' with { type: 'json' };
-import container from '../inversify.config.js';
+import { createContainer } from '../inversify.config.js';
 import { WebBrowserToolFactory } from './WebBrowserToolFactory.js';
 
 describe('WebBrowserToolFactory', () => {
@@ -15,7 +15,7 @@ describe('WebBrowserToolFactory', () => {
     Bun.env.SERPAPI_API_KEY = 'test-serpapi-key';
     Bun.env.CHAT_ALLOWLIST = '123456789';
 
-    factory = container.get<WebBrowserToolFactory>(WebBrowserToolFactory);
+    factory = createContainer().get(WebBrowserToolFactory);
   });
 
   test('should resolve WebBrowserToolFactory from container', () => {
