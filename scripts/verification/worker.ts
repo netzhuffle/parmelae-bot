@@ -34,14 +34,25 @@ const { createApplication } = await import('../../src/Application.js');
 
 await applyPendingMigrations();
 const telegram = new Telegram(fail);
-const app = await createApplication({
-  configureBot: telegram.configureBot,
-  runCommand: async (argv) => {
-    const detail = 'Unexpected command ' + JSON.stringify(argv);
-    fail(detail);
-    throw new Error(detail);
-  },
-});
+let draw = 0.75;
+async function start() {
+  const application = await createApplication({
+    configureBot: telegram.configureBot,
+    runCommand: async (argv) => {
+      const detail = 'Unexpected command ' + JSON.stringify(argv);
+      fail(detail);
+      throw new Error(detail);
+    },
+  });
+
+  Math.random = function retentionDraw() {
+    return 0.5;
+  };
+  await application.start({ ingress: 'updates' });
+  Math.random = () => draw;
+  return application;
+}
+let app = await start();
 
 async function dispatch(action: Action): Promise<Receipt> {
   switch (action.type) {
@@ -50,6 +61,17 @@ async function dispatch(action: Action): Promise<Receipt> {
       return { type: 'ready', id: sessionId, now: Date.now() };
     case 'plan':
       model.plan(action.steps);
+      return { type: 'settled' };
+    case 'random':
+      draw = action.value;
+      return { type: 'settled' };
+    case 'restart':
+      await app.close();
+      app = await start();
+      return { type: 'settled' };
+    case 'advance':
+      await jest.advanceTimersByTimeAsync(action.milliseconds);
+      await app.drain();
       return { type: 'settled' };
     case 'send':
       await app.handleUpdate(telegram.input(action.input));
@@ -78,6 +100,14 @@ async function dispatch(action: Action): Promise<Receipt> {
           events: telegram.events,
           history,
           turns: model.turns,
+          reminders: (await app.prisma.scheduledMessage.findMany({ orderBy: { id: 'asc' } })).map(
+            ({ chatId, fromId, text, sendAt }) => ({
+              chatId: String(chatId),
+              fromId: String(fromId),
+              text,
+              sendAt: sendAt.getTime(),
+            }),
+          ),
         },
       };
     }
@@ -91,13 +121,6 @@ async function dispatch(action: Action): Promise<Receipt> {
 }
 
 try {
-  Math.random = function retentionDraw() {
-    return 0.5;
-  };
-  await app.start({ ingress: 'updates' });
-  Math.random = function ordinaryMessageDraw() {
-    return 0.75;
-  };
   for await (const line of console) {
     const action = actionSchema.parse(JSON.parse(line));
     report(await dispatch(action));

@@ -42,7 +42,7 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
         TZ: 'UTC',
         USERNAME: 'TestBot',
         TELEGRAM_TOKEN: '1:offline',
-        CHAT_ALLOWLIST: '-42',
+        CHAT_ALLOWLIST: '-42,2,-44',
         OPENAI_API_KEY: 'offline',
         HELICONE_API_KEY: 'offline',
         SERPAPI_API_KEY: 'offline',
@@ -126,6 +126,19 @@ export async function launch({ evidenceRoot = Bun.env.PARMELAE_EVIDENCE_DIR ?? t
     ready,
     async plan(steps: ResponseScript[]) {
       await request({ type: 'plan', steps }, 'settled');
+    },
+    async random(value: number) {
+      await request({ type: 'random', value }, 'settled');
+    },
+    async advance(milliseconds: number) {
+      await request({ type: 'advance', milliseconds }, 'settled');
+    },
+    async restart() {
+      await request({ type: 'restart' }, 'settled');
+    },
+    async reset() {
+      await request({ type: 'close' }, 'closed');
+      return launch({ evidenceRoot });
     },
     async send(input: Input) {
       await request({ type: 'send', input }, 'settled');
