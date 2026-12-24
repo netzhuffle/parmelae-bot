@@ -1,0 +1,102 @@
+{
+  "revision": "820768e399288fc7d31e78f5c5df9bd5845f748a",
+  "runtime": "1.5.0",
+  "cores": 12,
+  "runCount": 58,
+  "failed": 0,
+  "schema": "9068142c55e751e4",
+  "benchmark": {
+    "injected/file": {
+      "n": 5,
+      "spawnToReadyMs": {
+        "median": 309.303625,
+        "min": 305.57575,
+        "max": 329.802708
+      },
+      "readyMs": {
+        "median": 138.01725,
+        "min": 134.6245,
+        "max": 142.905125
+      },
+      "migrationMs": {
+        "median": 106.219292,
+        "min": 103.112042,
+        "max": 111.4335
+      },
+      "queryMs": {
+        "median": 29.189833,
+        "min": 28.637375,
+        "max": 30.928125
+      }
+    },
+    "injected/memory": {
+      "n": 5,
+      "spawnToReadyMs": {
+        "median": 216.692625,
+        "min": 212.513084,
+        "max": 222.468375
+      },
+      "readyMs": {
+        "median": 44.437,
+        "min": 43.175083,
+        "max": 45.457291
+      },
+      "migrationMs": {
+        "median": 13.93475,
+        "min": 13.51375,
+        "max": 14.885666
+      },
+      "queryMs": {
+        "median": 27.484041,
+        "min": 27.339875,
+        "max": 29.462917
+      }
+    },
+    "runtime/file": {
+      "n": 5,
+      "spawnToReadyMs": {
+        "median": 310.279709,
+        "min": 302.058417,
+        "max": 317.479125
+      },
+      "readyMs": {
+        "median": 136.598667,
+        "min": 133.438625,
+        "max": 146.45875
+      },
+      "migrationMs": {
+        "median": 105.076292,
+        "min": 102.866542,
+        "max": 113.154334
+      },
+      "queryMs": {
+        "median": 29.823083,
+        "min": 28.083917,
+        "max": 30.163541
+      }
+    },
+    "runtime/memory": {
+      "n": 5,
+      "spawnToReadyMs": {
+        "median": 217.339,
+        "min": 212.945417,
+        "max": 223.302875
+      },
+      "readyMs": {
+        "median": 43.894792,
+        "min": 42.914166,
+        "max": 46.788333
+      },
+      "migrationMs": {
+        "median": 14.190542,
+        "min": 13.499458,
+        "max": 15.110166
+      },
+      "queryMs": {
+        "median": 27.877583,
+        "min": 27.20325,
+        "max": 29.9745
+      }
+    }
+  }
+}
