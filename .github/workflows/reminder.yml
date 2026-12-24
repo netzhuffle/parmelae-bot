@@ -1,0 +1,20 @@
+name: Reminder isolation experiment
+on:
+  push:
+    branches: [prototype/parmelae-203]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bunx prisma generate
+      - run: bun measure.ts
