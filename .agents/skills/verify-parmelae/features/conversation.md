@@ -1,22 +1,37 @@
 # Follow a conversation and watch delivery
 
+A reply should follow the right conversation, reflect shared media and reach the intended sender even when requests overlap or delivery fails.
+
 ## Sub-features
 
-Reply chains, forgotten parents, multiple authors and bots, media context, overlapping turns, formatting, drafts and retries.
+- `chat-thread` Follow the selected reply chain.
+- `chat-input` Read formatting and attachments.
+- `chat-overlap` Keep simultaneous replies separate.
+- `chat-stream` Watch a formatted answer arrive.
+- `chat-delivery` Handle rejection or an empty answer.
+- `chat-retry` Recover from an interrupted response.
+- `chat-draft` Keep tool text out of drafts.
 
 ## How to get to it (user POV)
 
-Reply to an older message across unrelated chatter. Send photos, captions, thumbnails or other attachments. Ask a second question while the first answer streams.
+- Choose Reply on an earlier message in a thread with multiple authors and bots. Send another question while an answer is pending.
+- Send formatted text or share media with a caption.
+- Mention the bot to request an answer and watch drafts, retries and final delivery.
 
 ## Driving it with Bun
 
-```sh
-bun test scripts/verification/{context,entries,media,delivery,fallback,overlap,recovery}.test.ts
-bun test scripts/verification/recovery-defects.test.ts
-```
+Preconditions:
 
-Compare the visible parent with stored linkage and ordered model input. Verify intervening and unrelated messages stay out of the selected chain. Check file requests and image content. Release Bob before Alice and check both targets. Advance over draft updates and confirm only the final answer persists. Compare parse retries, blank answers, exhausted sends and interrupted streams.
+- Use the [baseline chats](README.md). The journeys supply the second bot, message history, synthetic files, stream timing and Telegram errors.
+
+- **chat-thread.** Reply to an older message across chatter, include a message from OtherBot and quote a parent absent from stored history. Run `bun test scripts/verification/context.test.ts scripts/verification/replay.test.ts`. Check chat-local reply targets, speaker roles and omitted intervening text. Replay must preserve the second bot’s identity.
+- **chat-input.** Send bold text, long text, a captioned photo, video and sticker previews, and other attachments. Run `bun test scripts/verification/entries.test.ts scripts/verification/media.test.ts scripts/verification/eligibility.test.ts`. Inspect the largest photo, previews, captions and textual attachment descriptions in model input. Plain text of 2,000 characters or more stays stored but drops out of the model conversation. Images and tool calls bypass this length filter.
+- **chat-overlap.** Send Alice’s question and Bob’s before the first answer arrives. Run `bun test scripts/verification/overlap.test.ts scripts/verification/replay.test.ts`. Release Bob first. Both Telegram replies and stored links point to the correct questions, including after replay.
+- **chat-stream.** Ask for a streamed reply, then a reply over the length limit. Run `bun test scripts/verification/media.test.ts`. Drafts appear at 30 and 75 ms. Only the final answer persists. The oversized final leaves only the question.
+- **chat-delivery.** Ask `@TestBot ready?` during parse errors, ask the bot to count during rate limiting and send `@TestBot hello` with a blank model response. Run `bun test scripts/verification/delivery.test.ts scripts/verification/fallback.test.ts`. Escaped retries and the blank-answer fallback each persist once. A rejected draft permits final delivery. Two rejected final attempts leave only the question.
+- **chat-retry.** Ask for a tool result while another chat is active, then try a request that exhausts retries. Run `bun test scripts/verification/recovery.test.ts`. The draft resets without disturbing the other chat. After retry exhaustion the sender gets only the final error.
+- **chat-draft.** Watch a streamed answer after a tool call. Run `bun test scripts/verification/recovery-defects.test.ts`. Check for assistant text alone. Report the known tool-text leak even if the final message is correct.
 
 ## Gotchas
 
-`seed` adds Telegram history without invoking Parmelae. Use `send` to replay real processing. After a stored chain ends, earlier messages in the same chat can still enter context. Use `launch({ secondaryBot: true })` in a journey to add OtherBot as an author. Drafts are events. The defect run checks raw tool text leaking into a draft.
+`seed` adds Telegram history without invoking Parmelae. Use `send` to replay real processing. After a stored chain ends, earlier messages in the same chat can still enter context. OtherBot’s message appears as user input to TestBot. Drafts are events. The defect command checks both tool text leaking into a draft and duplicate scheduling after retry.

@@ -19,7 +19,9 @@ export PARMELAE_EVIDENCE_DIR="$(mktemp -d)"
 echo "$PARMELAE_EVIDENCE_DIR"
 ```
 
-Each automated journey starts a fresh installation and checks readiness after migration. For interactive use keep this shell alive across commands. The mailbox path must be new.
+Each automated journey starts an isolated worker with synthetic credentials, an empty SQLite database and a virtual clock. It applies migrations and checks readiness before the first action. No Telegram login, provider keys, seed database or listening port is required. Automated recipes below manage their own cleanup.
+
+For interactive use, keep this shell alive across commands. Use a new evidence directory and mailbox per concurrent controller. Run [Cleanup](#cleanup) on every exit path, including failed attempts.
 
 ```sh
 cli=scripts/verification/cli.ts
@@ -41,7 +43,7 @@ run=$(jq -er .evidenceDir "$PARMELAE_EVIDENCE_DIR/start.json")
 bun "$cli" doctor "$box" "$id"
 ```
 
-Require the matching ID and a ready receipt with virtual time. Check again after surprises. A failed worker can exit and remove its mailbox. Keep its evidence and launch a new installation.
+Run this read-only check before driving the session and again after any surprise. Require the matching ID and a ready receipt with virtual time. If state is uncertain, reset or start fresh. A failed worker can exit and remove its mailbox. Keep its evidence and launch a new installation.
 
 ## Drive
 
@@ -62,9 +64,15 @@ bun "$cli" act "$box" "$id" '{"type":"answer","id":1,"response":{"chunks":["Hell
 bun "$cli" inspect "$box" "$id"
 ```
 
+Expect one `Hello Alice` reply linked to the original question in Telegram and stored history. Confirm the model request ends with the user’s message.
+
 A waiting receipt lists held turns and absolute virtual deadlines. Answer a turn or advance by the difference from the doctor's `now` in milliseconds. A settled action may leave future reminders. See [actions](../../../scripts/verification/protocol.ts) and [response scripts](../../../scripts/verification/model.ts) for tool calls, delays and errors. Automated plans reject extra calls and unused responses by default.
 
+Before closing a settled session, use `bun "$cli" restart "$box" "$id"` to keep Telegram and SQLite. To start empty, use `bun "$cli" reset "$box" "$id"` and replace `id` and `run` with the returned `id` and `evidenceDir`. Repeat Doctor. Each installation has its own replay directory.
+
 ## Evidence
+
+Drive Telegram updates through the real application. Use fixtures only at external boundaries and seed history only for preconditions. Save the command, stdout, stderr, exit status and recipe ID with the evidence. Read `actions.jsonl` alongside the resulting state. To check isolation, run `bun test scripts/verification/isolation.test.ts`. Require blocked process and network probes and zero requests at the loopback listener. The guards leave filesystem access available.
 
 Compare `messages` and Telegram `events` with `history`, `reminders`, `turns`, `external` and `commands`. Check actual send counts, reply targets, model roles and omissions, tool results and durable effects. Keep the run path and first divergence. Read `timeline.txt`, then `events.jsonl`, `state.json` and `worker.log`. A hard worker exit may leave only earlier observations. Automated journeys record `assertions.json` under their journey directories. Without the export, routine successful journeys discard details.
 
@@ -73,11 +81,11 @@ Compare `messages` and Telegram `events` with `history`, `reminders`, `turns`, `
 ```sh
 bun "$cli" close "$box" "$id"
 wait "$controller"
+test -s "$run/actions.jsonl"
 test -s "$run/events.jsonl"
+test ! -e "$box"
 test ! -e "$(jq -er .scratch "$run/installation.json")"
 bun scripts/verification/replay.ts "$run"
 ```
 
-If the client fails while the controller still runs, terminate only that controller PID and wait for it. Preserve the evidence directory. Replay uses the recorded installation settings and actions in a new worker. Add independent expectations before treating a replay as regression coverage.
-
-Use `restart` on a settled session to keep Telegram and SQLite. Use `reset` to start empty and replace both `id` and `run` from its reply. Each installation has its own replay directory.
+If launch or close fails, check whether the controller you started is still running. Only for that live job, run `kill -TERM "$controller"` and `wait "$controller"`. Verify the mailbox and recorded scratch directory are gone. Inspect any partial transcript before retrying. Preserve the evidence directory. Replay uses the recorded installation settings and actions in a new worker. Add independent expectations before treating a replay as regression coverage.
