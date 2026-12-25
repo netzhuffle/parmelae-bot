@@ -1,138 +1,159 @@
-import { expect, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { join } from 'node:path';
 
-import { launch } from './session.js';
+import { journey } from './journey.js';
 
-test('a mention sends the group context, instructions and tools to the selected model', async () => {
-  const session = await launch();
-  try {
-    await session.send({ text: 'Unrelated conversation', chatId: -43 });
-    await session.send({ text: 'Meeting in Bern', userId: 3, firstName: 'Bob' });
-    await session.plan([{ chunks: ['See you ', 'in Bern'] }]);
-    await session.send({ text: '@TestBot where?' });
-    const { messages, history, turns } = await session.inspect();
+journey(
+  'a mention sends the group context, instructions and tools to the selected model',
+  async (launch) => {
+    const session = await launch();
+    try {
+      await session.send({ text: 'Unrelated conversation', chatId: -43 });
+      await session.send({ text: 'Meeting in Bern', userId: 3, firstName: 'Bob' });
+      await session.plan([{ chunks: ['See you ', 'in Bern'] }]);
+      await session.send({ text: '@TestBot where?' });
+      const { messages, history, turns } = await session.inspect();
 
-    expect(messages.map((m) => m.text)).toEqual([
-      'Unrelated conversation',
-      'Meeting in Bern',
-      '@TestBot where?',
-      'See you in Bern',
-    ]);
-    expect(messages[3]).toMatchObject({
-      from: { is_bot: true },
-      chat: { id: -42 },
-      reply_to_message: { message_id: messages[2].message_id },
-    });
-    expect(history).toMatchObject([
-      { chatId: '-43', text: 'Unrelated conversation' },
-      { chatId: '-42', fromId: '3', text: 'Meeting in Bern' },
-      { chatId: '-42', fromId: '2', text: '@TestBot where?' },
-      { chatId: '-42', fromId: '1', text: 'See you in Bern', replyToMessageId: history[2].id },
-    ]);
-    expect(turns).toHaveLength(1);
-    const { model, input, tools } = turns[0].request;
-    expect(model).toBe('gpt-6-luna/openai');
-    expect(input).toMatchObject([
-      { role: 'system', content: expect.stringContaining('Schweizer Bundesrat Schi Parmelä') },
-      { role: 'user', content: 'Meeting in Bern' },
-      { role: 'user', content: '@TestBot where?' },
-    ]);
-    expect(JSON.stringify(input)).not.toContain('Unrelated conversation');
-    expect(tools.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining(['date-time', 'schedule-message', 'identity-query']),
-    );
-  } finally {
-    await session.close();
-  }
-}, 30000);
+      expect(messages.map((m) => m.text)).toEqual([
+        'Unrelated conversation',
+        'Meeting in Bern',
+        '@TestBot where?',
+        'See you in Bern',
+      ]);
+      expect(messages[3]).toMatchObject({
+        from: { is_bot: true },
+        chat: { id: -42 },
+        reply_to_message: { message_id: messages[2].message_id },
+      });
+      expect(history).toMatchObject([
+        { chatId: '-43', text: 'Unrelated conversation' },
+        { chatId: '-42', fromId: '3', text: 'Meeting in Bern' },
+        { chatId: '-42', fromId: '2', text: '@TestBot where?' },
+        { chatId: '-42', fromId: '1', text: 'See you in Bern', replyToMessageId: history[2].id },
+      ]);
+      expect(turns).toHaveLength(1);
+      const { model, input, tools } = turns[0].request;
+      expect(model).toBe('gpt-6-luna/openai');
+      expect(input).toMatchObject([
+        { role: 'system', content: expect.stringContaining('Schweizer Bundesrat Schi Parmelä') },
+        { role: 'user', content: 'Meeting in Bern' },
+        { role: 'user', content: '@TestBot where?' },
+      ]);
+      expect(JSON.stringify(input)).not.toContain('Unrelated conversation');
+      expect(tools.map((tool) => tool.name)).toEqual(
+        expect.arrayContaining(['date-time', 'schedule-message', 'identity-query']),
+      );
+    } finally {
+      await session.close();
+    }
+  },
+  30000,
+);
 
 const clock = { tool: { name: 'date-time', arguments: {} } };
 const time = 'It is 1/1/2026, 9:00:00 AM local time in Switzerland.';
 
-test('a date-time call links the announcement and result to the next turn and final reply', async () => {
-  const session = await launch();
-  try {
-    await session.plan([clock, { chunks: ['It is ', 'nine'] }]);
-    await session.send({ text: '@TestBot time?' });
-    const { messages, history, turns } = await session.inspect();
-    expect(messages).toMatchObject([
-      { text: '@TestBot time?', from: { id: 2 } },
-      { text: '[date-time]', from: { is_bot: true } },
-      {
+journey(
+  'a date-time call links the announcement and result to the next turn and final reply',
+  async (launch) => {
+    const session = await launch();
+    try {
+      await session.plan([clock, { chunks: ['It is ', 'nine'] }]);
+      await session.send({ text: '@TestBot time?' });
+      const { messages, history, turns } = await session.inspect();
+      expect(messages).toMatchObject([
+        { text: '@TestBot time?', from: { id: 2 } },
+        { text: '[date-time]', from: { is_bot: true } },
+        {
+          text: 'It is nine',
+          from: { is_bot: true },
+          reply_to_message: { message_id: messages[0].message_id },
+        },
+      ]);
+      expect(history).toHaveLength(3);
+      const [question, announcement, reply] = history;
+      expect(announcement).toMatchObject({
+        telegramMessageId: messages[1].message_id,
+        toolCalls: [{ id: 'call_1', name: 'date-time', args: {} }],
+        toolMessages: [{ messageId: announcement.id, toolCallId: 'call_1', text: time }],
+        messageAfterToolCallsId: reply.id,
+      });
+      expect(reply).toMatchObject({
+        telegramMessageId: messages[2].message_id,
         text: 'It is nine',
-        from: { is_bot: true },
-        reply_to_message: { message_id: messages[0].message_id },
-      },
-    ]);
-    expect(history).toHaveLength(3);
-    const [question, announcement, reply] = history;
-    expect(announcement).toMatchObject({
-      telegramMessageId: messages[1].message_id,
-      toolCalls: [{ id: 'call_1', name: 'date-time', args: {} }],
-      toolMessages: [{ messageId: announcement.id, toolCallId: 'call_1', text: time }],
-      messageAfterToolCallsId: reply.id,
-    });
-    expect(reply).toMatchObject({
-      telegramMessageId: messages[2].message_id,
-      text: 'It is nine',
-      replyToMessageId: question.id,
-    });
-    expect(turns).toHaveLength(2);
-    expect(turns[0].request.input.at(-1)).toMatchObject({
-      role: 'user',
-      content: '@TestBot time?',
-    });
-    expect(turns[1].request.input).toMatchObject([
-      ...turns[0].request.input,
-      { type: 'function_call', name: 'date-time', call_id: 'call_1', arguments: '{}' },
-      { type: 'function_call_output', call_id: 'call_1', output: time },
-    ]);
-  } finally {
-    await session.close();
-  }
-}, 30000);
+        replyToMessageId: question.id,
+      });
+      expect(turns).toHaveLength(2);
+      expect(turns[0].request.input.at(-1)).toMatchObject({
+        role: 'user',
+        content: '@TestBot time?',
+      });
+      expect(turns[1].request.input).toMatchObject([
+        ...turns[0].request.input,
+        { type: 'function_call', name: 'date-time', call_id: 'call_1', arguments: '{}' },
+        { type: 'function_call_output', call_id: 'call_1', output: time },
+      ]);
+    } finally {
+      await session.close();
+    }
+  },
+  30000,
+);
 
-test('an unscripted turn after a tool retains the unanswered request and the result', async () => {
-  const session = await launch();
-  try {
-    await session.plan([clock]);
-    await expect(session.send({ text: '@TestBot time?' })).rejects.toThrow(
-      'Unexpected model request for turn 2',
-    );
-  } finally {
-    await session.close();
-  }
-  const log = await Bun.file(join(session.evidenceDir, 'events.jsonl')).text();
-  expect(log).toContain('"type":"function_call_output"');
-  expect(log).toContain(time);
-  expect(log).toContain('Unexpected model request for turn 2');
-}, 30000);
+journey(
+  'an unscripted turn after a tool retains the unanswered request and the result',
+  async (launch) => {
+    const session = await launch();
+    try {
+      await session.plan([clock]);
+      await expect(session.send({ text: '@TestBot time?' })).rejects.toThrow(
+        'Unexpected model request for turn 2',
+      );
+    } finally {
+      await session.close();
+    }
+    const log = await Bun.file(join(session.evidenceDir, 'events.jsonl')).text();
+    expect(log).toContain('"type":"function_call_output"');
+    expect(log).toContain(time);
+    expect((await Bun.file(join(session.evidenceDir, 'state.json')).json()).turns).toHaveLength(2);
+    expect(log).toContain('Unexpected model request for turn 2');
+  },
+  30000,
+);
 
-test('close diagnoses a missing tool turn', async () => {
-  const session = await launch();
-  try {
-    await session.plan([{ chunks: ['Finished early'] }, clock]);
-    await session.send({ text: '@TestBot time?' });
-    await expect(session.close()).rejects.toThrow(/Unused model response for turn 2.*date-time/);
-  } finally {
-    await session.close();
-  }
-}, 30000);
+journey(
+  'close diagnoses a missing tool turn',
+  async (launch) => {
+    const session = await launch();
+    try {
+      await session.plan([{ chunks: ['Finished early'] }, clock]);
+      await session.send({ text: '@TestBot time?' });
+      await expect(session.close()).rejects.toThrow(/Unused model response for turn 2.*date-time/);
+    } finally {
+      await session.close();
+    }
+  },
+  30000,
+);
 
-test('only explicit repeat and optional plans permit extra calls and unused responses', async () => {
-  const session = await launch();
-  try {
-    await session.plan([{ chunks: ['Here'], repeat: true }]);
-    await session.send({ text: '@TestBot hello' });
-    await session.send({ text: '@TestBot again' });
-    expect((await session.inspect()).messages.map((m) => m.text)).toEqual([
-      '@TestBot hello',
-      'Here',
-      '@TestBot again',
-      'Here',
-    ]);
-    await session.plan([{ chunks: ['Optional'], optional: true }]);
-  } finally {
-    await session.close();
-  }
-}, 30000);
+journey(
+  'only explicit repeat and optional plans permit extra calls and unused responses',
+  async (launch) => {
+    const session = await launch();
+    try {
+      await session.plan([{ chunks: ['Here'], repeat: true }]);
+      await session.send({ text: '@TestBot hello' });
+      await session.send({ text: '@TestBot again' });
+      expect((await session.inspect()).messages.map((m) => m.text)).toEqual([
+        '@TestBot hello',
+        'Here',
+        '@TestBot again',
+        'Here',
+      ]);
+      await session.plan([{ chunks: ['Optional'], optional: true }]);
+    } finally {
+      await session.close();
+    }
+  },
+  30000,
+);

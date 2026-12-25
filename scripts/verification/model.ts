@@ -5,18 +5,31 @@ const options = {
   repeat: z.boolean().optional(),
 };
 export const responseSchema = z.union([
-  z.strictObject({ chunks: z.array(z.string()).min(1), ...options }),
+  z
+    .strictObject({
+      chunks: z.array(z.string()).min(1),
+      delays: z.array(z.int().nonnegative()).optional(),
+      ...options,
+    })
+    .refine(
+      ({ chunks, delays }) => !delays || delays.length === chunks.length,
+      'Supply one delay per chunk',
+    ),
+  z.strictObject({ error: z.string().min(1), ...options }),
   z.strictObject({
     tool: z.strictObject({ name: z.string().min(1), arguments: z.record(z.string(), z.json()) }),
     ...options,
   }),
 ]);
 export type ResponseScript = z.infer<typeof responseSchema>;
+const stepSchema = z.union([responseSchema, z.strictObject({ hold: z.literal(true) })]);
+export type Step = z.infer<typeof stepSchema>;
 export const planSchema = z
-  .array(responseSchema)
+  .array(stepSchema)
   .min(1)
   .refine(
-    (steps) => steps.slice(0, -1).every((step) => !step.repeat && !step.optional),
+    (steps) =>
+      steps.slice(0, -1).every((step) => 'hold' in step || (!step.repeat && !step.optional)),
     'Only the last model response can be optional or repeatable',
   );
 
@@ -36,6 +49,8 @@ export const turnSchema = z.object({
 type Turn = z.infer<typeof turnSchema>;
 
 function stream(id: number, model: string, script: ResponseScript) {
+  if ('error' in script)
+    return Response.json({ error: { message: script.error } }, { status: 400 });
   const response = { model, id: 'resp_' + id, output: [] };
   const item =
     'tool' in script
@@ -68,33 +83,42 @@ function stream(id: number, model: string, script: ResponseScript) {
     ...deltas,
     { type: 'response.completed', response },
   ];
-  return new Response(
-    events
-      .map((event) => 'event: ' + event.type + '\ndata: ' + JSON.stringify(event) + '\n\n')
-      .join(''),
-    {
-      headers: { 'Content-Type': 'text/event-stream' },
+  const encode = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      for (const [index, event] of events.entries()) {
+        const delay = 'delays' in script && script.delays?.[index - 2];
+        // oxlint-disable-next-line no-await-in-loop -- Each chunk follows the previous chunk on the virtual clock.
+        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+        controller.enqueue(
+          encode.encode('event: ' + event.type + '\ndata: ' + JSON.stringify(event) + '\n\n'),
+        );
+      }
+      controller.close();
     },
-  );
+  });
+  return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
 }
 
 export class Model {
   readonly turns: Turn[] = [];
-  private pending: ResponseScript[] = [];
+  private pending: Step[] = [];
+  manual = false;
 
   constructor(
     private readonly record: (turn: Turn) => void,
+    private readonly hold: (id: number) => Promise<ResponseScript>,
     private readonly fail: (detail: string) => void,
   ) {}
 
-  plan(steps: ResponseScript[]) {
+  plan(steps: Step[]) {
     this.check();
     this.pending = steps;
   }
 
   check() {
     const next = this.pending[0];
-    if (next && !next.optional) {
+    if (next && ('hold' in next || !next.optional)) {
       throw new Error(
         `Unused model response for turn ${this.turns.length + 1}: ${JSON.stringify(next)}`,
       );
@@ -110,13 +134,19 @@ export class Model {
       }
       const request = requestSchema.parse(await req.json());
       const id = this.turns.length + 1;
-      const response = this.pending.shift();
-      const turn = { id, at: Date.now(), request, response };
+      const step = this.pending.shift();
+      const turn: Turn = { id, at: Date.now(), request };
       this.turns.push(turn);
+      if (step && !('hold' in step)) {
+        turn.response = step;
+        if (step.repeat) this.pending.push({ ...step, optional: true });
+      }
       this.record(turn);
-      if (!response) throw new Error('Unexpected model request for turn ' + id);
-      if (response.repeat) this.pending.push({ ...response, optional: true });
-      return stream(id, request.model, response);
+      if (!turn.response) {
+        if (!step && !this.manual) throw new Error('Unexpected model request for turn ' + id);
+        turn.response = await this.hold(id);
+      }
+      return stream(id, request.model, turn.response);
     } catch (error) {
       this.fail(String(error));
       throw error;
