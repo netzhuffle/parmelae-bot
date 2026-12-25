@@ -5,7 +5,6 @@ import type { Action, Receipt } from './protocol.js';
 
 export class Evidence {
   private step = 0;
-  private seen = 0;
 
   constructor(private readonly directory: string) {}
 
@@ -24,9 +23,7 @@ export class Evidence {
     if ('state' in receipt && receipt.state) {
       const state = receipt.state;
       writeFileSync(join(this.directory, 'state.json'), JSON.stringify(state, null, 2));
-      for (const event of state.events.slice(this.seen))
-        this.line(new Date(event.at).toISOString() + ' ' + event.method);
-      this.seen = state.events.length;
+
       this.line(
         state.messages.length +
           ' messages, ' +
@@ -37,6 +34,9 @@ export class Evidence {
       );
     }
     switch (receipt.type) {
+      case 'telegram':
+        this.line(new Date(receipt.event.at).toISOString() + ' ' + receipt.event.method);
+        break;
       case 'model':
         this.line('model ' + receipt.turn.id + ' ' + receipt.turn.request.model);
         break;

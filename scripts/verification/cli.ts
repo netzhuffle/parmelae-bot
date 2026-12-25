@@ -90,7 +90,6 @@ async function serve(mailbox: string) {
         process.exitCode = 1;
         stopping = true;
       }
-      // Let the last client collect its receipt, even when the worker failed.
       if (stopping) {
         const deadline = performance.now() + 2000;
         while (existsSync(reply) && performance.now() < deadline) await Bun.sleep(10);

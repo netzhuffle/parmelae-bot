@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { defaults } from './defaults.js';
 import { actionSchema } from './protocol.js';
-import { launch } from './session.js';
+import { launch, withSession } from './session.js';
 
 export async function replay(directory: string, start = launch) {
   const installation = await Bun.file(join(directory, 'installation.json')).json();
@@ -13,8 +13,11 @@ export async function replay(directory: string, start = launch) {
     .trimEnd()
     .split('\n')
     .map((line) => actionSchema.parse(JSON.parse(line)));
-  const session = await start();
-  try {
+  const session = await start({
+    secondaryBot: installation.secondaryBot,
+    username: installation.username,
+  });
+  return withSession(session, async () => {
     for (const action of actions) {
       if (action.type === 'close') break;
       if (action.type === 'ready' || action.type === 'inspect') continue;
@@ -22,9 +25,7 @@ export async function replay(directory: string, start = launch) {
       await session.dispatch(action);
     }
     return { evidenceDir: session.evidenceDir, state: await session.inspect() };
-  } finally {
-    await session.close();
-  }
+  });
 }
 if (import.meta.main) {
   const directory = process.argv[2];

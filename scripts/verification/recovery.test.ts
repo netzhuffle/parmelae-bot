@@ -1,0 +1,174 @@
+import { expect } from 'bun:test';
+
+import { journey } from './journey.js';
+import { withSession } from './session.js';
+
+journey(
+  'an interrupted answer after a tool resets its draft and leaves another chat alone',
+  async (launch) => {
+    const session = await launch();
+    await withSession(session, async () => {
+      await session.plan([
+        { tool: { name: 'date-time', arguments: {} } },
+        { hold: true },
+        { chunks: ['Hello Bob'] },
+        { chunks: ['Nine', ' o’clock'], delays: [0, 100] },
+      ]);
+      const question = '@TestBot time?';
+      expect(await session.send({ text: question })).toMatchObject({ type: 'waiting', model: [2] });
+      const before = await session.inspect();
+      expect(before.messages.map((m) => m.text)).toEqual([question, '[date-time]']);
+      const announcement = before.history[1];
+      const time = 'It is 1/1/2026, 9:00:00 AM local time in Switzerland.';
+      expect(announcement.toolMessages).toMatchObject([
+        { messageId: announcement.id, toolCallId: 'call_1', text: time },
+      ]);
+      expect(before.turns[1].request.input.slice(-2)).toMatchObject([
+        { type: 'function_call', name: 'date-time', call_id: 'call_1' },
+        { type: 'function_call_output', call_id: 'call_1', output: time },
+      ]);
+
+      await session.send({ text: '@TestBot hello', firstName: 'Bob', userId: 3, chatId: -44 });
+      const concurrent = await session.inspect();
+      expect(concurrent.progress).toMatchObject({ type: 'waiting', model: [2] });
+      expect(concurrent.messages.slice(2)).toMatchObject([
+        { chat: { id: -44 }, text: '@TestBot hello' },
+        {
+          chat: { id: -44 },
+          text: 'Hello Bob',
+          reply_to_message: { message_id: concurrent.messages[2].message_id },
+        },
+      ]);
+      expect(concurrent.turns[2].request.input.slice(1)).toMatchObject([
+        { role: 'user', content: '@TestBot hello' },
+      ]);
+
+      await session.answer(2, {
+        chunks: ['Temporary', ' fragment'],
+        delays: [0, 100],
+        interrupt: 'Stream interrupted',
+      });
+      await session.advance(30);
+      const partial = await session.inspect();
+      expect(partial.events.at(-1)).toMatchObject({
+        method: 'sendMessageDraft',
+        payload: { chat_id: '-42', draft_id: 1, text: expect.stringContaining('Temporary') },
+      });
+      expect(partial.messages).toEqual(concurrent.messages);
+      await session.advance(70);
+      await session.advance(60);
+      expect(await session.advance(100)).toEqual({ type: 'settled' });
+      const { turns, messages, history, events } = await session.inspect();
+      expect(turns).toHaveLength(4);
+      expect(turns[3].request.input).toEqual(before.turns[0].request.input);
+      expect(events.filter((e) => e.method === 'sendMessageDraft').slice(-2)).toMatchObject([
+        { payload: { chat_id: '-42', draft_id: 1, text: '…' } },
+        { payload: { chat_id: '-42', draft_id: 1, text: 'Nine' } },
+      ]);
+      expect(messages).toMatchObject([
+        ...concurrent.messages,
+        {
+          chat: { id: -42 },
+          text: 'Nine o’clock',
+          reply_to_message: { message_id: before.messages[0].message_id },
+        },
+      ]);
+      expect(history).toMatchObject([
+        ...concurrent.history,
+        { chatId: '-42', text: 'Nine o’clock', replyToMessageId: before.history[0].id },
+      ]);
+    });
+  },
+);
+
+journey(
+  'malformed tool arguments reach the model as a stored error without scheduling a reminder',
+  async (launch) => {
+    const session = await launch();
+    await withSession(session, async () => {
+      const args = { input: 123 };
+      await session.plan([
+        { tool: { name: 'schedule-message', arguments: args } },
+        { chunks: ['Please specify a delay'] },
+      ]);
+      await session.send({ text: '@TestBot remind me' });
+      const { messages, history, turns, reminders } = await session.inspect();
+      expect(reminders).toEqual([]);
+      expect(messages.map((m) => m.text)).toEqual([
+        '@TestBot remind me',
+        '[schedule-message: {input: 123}]',
+        'Please specify a delay',
+      ]);
+      expect(history).toHaveLength(3);
+      const [question, announcement, reply] = history;
+      expect(announcement).toMatchObject({
+        toolCalls: [{ id: 'call_1', name: 'schedule-message', args }],
+        toolMessages: [
+          {
+            messageId: announcement.id,
+            toolCallId: 'call_1',
+            text: expect.stringContaining('Expected string, received number'),
+          },
+        ],
+        messageAfterToolCallsId: reply.id,
+      });
+      expect(reply).toMatchObject({
+        text: 'Please specify a delay',
+        replyToMessageId: question.id,
+      });
+      expect(turns).toHaveLength(2);
+      expect(turns[1].request.input.slice(-2)).toMatchObject([
+        {
+          type: 'function_call',
+          name: 'schedule-message',
+          call_id: 'call_1',
+          arguments: '{"input":123}',
+        },
+        {
+          type: 'function_call_output',
+          call_id: 'call_1',
+          output: announcement.toolMessages[0].text,
+        },
+      ]);
+    });
+  },
+);
+
+journey('two failed retries give the sender only the last provider error', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    await session.plan([
+      { error: 'First refusal' },
+      { error: 'Second refusal' },
+      { error: 'Request rejected' },
+    ]);
+    const question = '@TestBot hello';
+    const error = 'Fehler: 400 Request rejected';
+    const start = (await session.ready()).now;
+    expect(await session.send({ text: question })).toMatchObject({
+      type: 'waiting',
+      clock: [start + 30],
+    });
+    expect(await session.advance(30)).toMatchObject({ type: 'waiting', clock: [start + 75] });
+    expect((await session.inspect()).messages.map((m) => m.text)).toEqual([question]);
+    expect(await session.advance(45)).toEqual({ type: 'settled' });
+    const { messages, history, turns, events } = await session.inspect();
+    expect(turns.map((t) => t.at)).toEqual([start, start + 30, start + 75]);
+    expect(turns.slice(1).map((t) => t.request.input)).toEqual([
+      turns[0].request.input,
+      turns[0].request.input,
+    ]);
+    expect(events.filter((e) => e.method === 'sendMessageDraft')).toMatchObject([
+      { payload: { draft_id: 1, text: '…' } },
+      { payload: { draft_id: 1, text: '…' } },
+    ]);
+    expect(messages).toMatchObject([
+      { text: question },
+      { text: error, reply_to_message: { message_id: messages[0].message_id } },
+    ]);
+    expect(history).toMatchObject([
+      { text: question },
+      { text: error, replyToMessageId: history[0].id },
+    ]);
+  });
+});

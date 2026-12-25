@@ -1,10 +1,14 @@
-import { injectable } from 'inversify';
-
 import { ErrorService } from './ErrorService.js';
 
 /** Work started by the clock or during startup, independent of individual updates. */
-@injectable()
 export class BackgroundTasks {
+  constructor(
+    private readonly scheduleTimer: (
+      start: () => void,
+      delay: number,
+    ) => ReturnType<typeof setTimeout> = (start, delay) => setTimeout(start, delay),
+  ) {}
+
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   private readonly running = new Set<Promise<void>>();
   private failures?: unknown[];
@@ -26,7 +30,7 @@ export class BackgroundTasks {
   }
 
   schedule(start: () => void, delay: number): void {
-    const timer = setTimeout(() => {
+    const timer = this.scheduleTimer(() => {
       this.timers.delete(timer);
       start();
     }, delay);

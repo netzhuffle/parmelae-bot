@@ -3,10 +3,11 @@ import { join } from 'node:path';
 
 import { journey } from './journey.js';
 import { replay } from './replay.js';
+import { withSession } from './session.js';
 
 journey('replay preserves manual release order, simulated time and restart', async (launch) => {
   const session = await launch();
-  try {
+  await withSession(session, async () => {
     await session.manual();
     await session.random(0.8);
     await session.send({ text: '@TestBot first' });
@@ -26,7 +27,16 @@ journey('replay preserves manual release order, simulated time and restart', asy
     ]);
     expect(await Bun.file(join(copy.evidenceDir, 'timeline.txt')).text()).toContain('restart');
     expect(await Bun.file(join(copy.evidenceDir, 'state.json')).json()).toEqual(original);
-  } finally {
-    await session.close();
-  }
+  });
+});
+
+journey('replay restores the secondary bot that sent the original message', async (launch) => {
+  const session = await launch({ secondaryBot: true });
+  await withSession(session, async () => {
+    await session.send({ text: 'Platform seven' }, 'OtherBot');
+  });
+  const copy = await replay(session.evidenceDir, launch);
+  expect(copy.state.messages).toMatchObject([
+    { text: 'Platform seven', from: { username: 'OtherBot', is_bot: true } },
+  ]);
 });

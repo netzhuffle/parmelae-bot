@@ -2,12 +2,13 @@ import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
 import { replay } from './replay.js';
+import { withSession } from './session.js';
 
 journey(
   'a group reminder survives restart and fires once at its deadline',
   async (launch) => {
     const session = await launch();
-    try {
+    await withSession(session, async () => {
       const start = (await session.ready()).now;
       await session.send({ userId: 3, firstName: 'Bob', text: 'Meeting in ten minutes' });
       const args = { input: '600,Meet Bob' };
@@ -73,7 +74,7 @@ journey(
       const copy = await replay(session.evidenceDir, launch);
       expect(copy.state).toEqual(due);
       const fresh = await session.reset();
-      try {
+      await withSession(fresh, async () => {
         expect(fresh.id).not.toBe(session.id);
         expect((await fresh.ready()).now).toBe(start);
         expect(await fresh.inspect()).toMatchObject({
@@ -83,12 +84,8 @@ journey(
           reminders: [],
           events: [],
         });
-      } finally {
-        await fresh.close();
-      }
-    } finally {
-      await session.close();
-    }
+      });
+    });
   },
   30000,
 );

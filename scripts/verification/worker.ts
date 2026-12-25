@@ -32,29 +32,46 @@ jest.useFakeTimers();
 jest.setSystemTime(new Date(defaults.now));
 const { actionSchema } = await import('./protocol.js');
 const { Tasks } = await import('./progress.js');
+const backgroundTimer = setTimeout;
 const tasks = new Tasks();
+const { External } = await import('./external.js');
+const { Minecraft } = await import('./minecraft.js');
 const { Model } = await import('./model.js');
+const minecraft = new Minecraft((command) => report({ type: 'command', command }), fail);
 const model = new Model(
   (turn) => report({ type: 'model', turn }),
   (id) => tasks.hold(id),
-  fail,
 );
-globalThis.fetch = Object.assign(model.fetch, { preconnect: globalThis.fetch.preconnect });
+const external = new External((call) => report({ type: 'external', call }));
+
+async function simulatedFetch(input: Request | URL | string, init?: RequestInit) {
+  try {
+    const req =
+      input instanceof Request ? new Request(input, init) : new Request(String(input), init);
+    if (req.url === 'https://ai-gateway.helicone.ai/v1/responses' && req.method === 'POST') {
+      return await model.fetch(req);
+    }
+    return await external.fetch(req);
+  } catch (error) {
+    // LangChain may catch a failed request and return the error as a tool result.
+    fail(String(error));
+    throw error;
+  }
+}
+
+globalThis.fetch = Object.assign(simulatedFetch, { preconnect: globalThis.fetch.preconnect });
 const { Telegram } = await import('./telegram.js');
 const { applyPendingMigrations } = await import('../../src/Deploy/DatabaseMigrator.js');
 const { createApplication } = await import('../../src/Application.js');
 
 await applyPendingMigrations();
-const telegram = new Telegram(fail);
+const telegram = new Telegram(fail, (event) => report({ type: 'telegram', event }));
 let draw = defaults.draw;
 async function start() {
   const application = await createApplication({
+    backgroundTimer,
     configureBot: telegram.configureBot,
-    runCommand: async (argv) => {
-      const detail = 'Unexpected command ' + JSON.stringify(argv);
-      fail(detail);
-      throw new Error(detail);
-    },
+    runCommand: minecraft.runCommand,
   });
 
   Math.random = function retentionDraw() {
@@ -74,6 +91,7 @@ async function inspect() {
   const history = rows.map((row) => ({
     id: row.id,
     telegramMessageId: row.telegramMessageId,
+    imageFileId: row.imageFileId,
     chatId: String(row.chatId),
     fromId: String(row.fromId),
     text: row.text,
@@ -88,6 +106,8 @@ async function inspect() {
     messages: telegram.messages,
     events: telegram.events,
     history,
+    commands: minecraft.commands,
+    external: external.calls,
     turns: model.turns,
     reminders: (await app.prisma.scheduledMessage.findMany({ orderBy: { id: 'asc' } })).map(
       ({ chatId, fromId, text, sendAt }) => ({
@@ -111,6 +131,15 @@ async function dispatch(action: Action): Promise<Receipt> {
     case 'answer':
       tasks.answer(action.id, action.response);
       return tasks.settle(() => app.drain());
+    case 'external':
+      external.plan(action.steps);
+      return tasks.status();
+    case 'minecraft':
+      minecraft.plan(action.step);
+      return tasks.status();
+    case 'reject':
+      telegram.reject(action.rejection);
+      return tasks.status();
     case 'plan':
       model.plan(action.steps);
       return tasks.status();
@@ -128,15 +157,21 @@ async function dispatch(action: Action): Promise<Receipt> {
         () => app.drain(),
         () => jest.advanceTimersByTimeAsync(action.milliseconds),
       );
+    case 'seed':
+      telegram.seed(action.input, action.username);
+      return tasks.status();
     case 'send': {
-      const update = telegram.input(action.input);
+      const update = telegram.input(action.input, action.username);
       tasks.run({ label: 'update ' + update.update_id }, () => app.handleUpdate(update));
       return tasks.settle(() => app.drain());
     }
     case 'inspect':
       return { type: 'snapshot', state: await inspect() };
     case 'close':
+      telegram.check();
+      minecraft.check();
       model.check();
+      external.check();
       if (tasks.status().type === 'settled') await app.close();
       else if (!model.manual)
         throw new Error('Unresolved work at close: ' + JSON.stringify(tasks.status()));
