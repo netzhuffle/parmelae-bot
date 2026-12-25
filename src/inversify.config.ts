@@ -8,53 +8,61 @@ import { Config } from './Config.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { GptModels, GptModelsProvider, GptModelsSettings } from './GptModelsProvider.js';
 import { getDatabaseUrl } from './RuntimePaths.js';
+import { RUN_COMMAND, runCommand, type RunCommand } from './Tools/minecraftServerCommand.js';
 
-const container = new Container({
-  defaultScope: 'Singleton',
-  autobind: true,
-});
-
-container.bind(GptModelsProvider).toDynamicValue(
-  (context) =>
-    new GptModelsProvider({
-      cheap: new ChatOpenAI({
-        ...GptModelsSettings[GptModels.Cheap],
-        apiKey: context.get(Config).heliconeApiKey,
-        configuration: {
-          baseURL: 'https://ai-gateway.helicone.ai/v1',
-        },
-      }),
-      advanced: new ChatOpenAI({
-        ...GptModelsSettings[GptModels.Advanced],
-        apiKey: context.get(Config).heliconeApiKey,
-        configuration: {
-          baseURL: 'https://ai-gateway.helicone.ai/v1',
-        },
-      }),
-      embeddings: new OpenAIEmbeddings({
-        model: 'text-embedding-3-small',
-        apiKey: context.get(Config).openAiKey,
-      }),
-    }),
-);
-container.bind(DallEAPIWrapper).toDynamicValue(
-  (context) =>
-    new DallEAPIWrapper({
-      model: 'dall-e-3',
-      size: '1024x1024',
-      quality: 'hd',
-      apiKey: context.get(Config).openAiKey,
-    }),
-);
-container.bind(PrismaClient).toDynamicValue(() => {
-  const adapter = new PrismaBunSQLite({
-    url: getDatabaseUrl(),
+export function createContainer(
+  execute: RunCommand = runCommand,
+  config = new Config(),
+): Container {
+  const container = new Container({
+    defaultScope: 'Singleton',
+    autobind: true,
   });
 
-  return new PrismaClient({
-    adapter,
-    errorFormat: 'pretty',
-  });
-});
+  container.bind(Config).toConstantValue(config);
+  container.bind<RunCommand>(RUN_COMMAND).toConstantValue(execute);
+  container.bind(GptModelsProvider).toDynamicValue(
+    () =>
+      new GptModelsProvider({
+        cheap: new ChatOpenAI({
+          ...GptModelsSettings[GptModels.Cheap],
+          apiKey: config.heliconeApiKey,
+          configuration: {
+            baseURL: 'https://ai-gateway.helicone.ai/v1',
+          },
+        }),
+        advanced: new ChatOpenAI({
+          ...GptModelsSettings[GptModels.Advanced],
+          apiKey: config.heliconeApiKey,
+          configuration: {
+            baseURL: 'https://ai-gateway.helicone.ai/v1',
+          },
+        }),
+        embeddings: new OpenAIEmbeddings({
+          model: 'text-embedding-3-small',
+          apiKey: config.openAiKey,
+        }),
+      }),
+  );
+  container.bind(DallEAPIWrapper).toDynamicValue(
+    () =>
+      new DallEAPIWrapper({
+        model: 'dall-e-3',
+        size: '1024x1024',
+        quality: 'hd',
+        apiKey: config.openAiKey,
+      }),
+  );
+  container.bind(PrismaClient).toDynamicValue(() => {
+    const adapter = new PrismaBunSQLite({
+      url: getDatabaseUrl(),
+    });
 
-export default container;
+    return new PrismaClient({
+      adapter,
+      errorFormat: 'pretty',
+    });
+  });
+
+  return container;
+}

@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, it, expect, jest } from 'bun:test';
 
+import { BackgroundTasks } from './BackgroundTasks.js';
 import { ScheduledMessageRepositoryFake } from './Fakes/ScheduledMessageRepositoryFake.js';
 import { TelegramServiceFake } from './Fakes/TelegramServiceFake.js';
 import { ScheduledMessageModel } from './generated/prisma/models/ScheduledMessage.js';
@@ -11,13 +12,17 @@ describe('ScheduledMessageService', () => {
   let repository: ScheduledMessageRepositoryFake;
   let telegram: TelegramServiceFake;
 
+  let background: BackgroundTasks;
+
   beforeEach(() => {
+    background = new BackgroundTasks();
     jest.useFakeTimers();
     repository = new ScheduledMessageRepositoryFake();
     telegram = new TelegramServiceFake();
     scheduledMessageService = new ScheduledMessageService(
       repository as unknown as ScheduledMessageRepository,
       telegram,
+      background,
     );
   });
 
@@ -168,13 +173,7 @@ describe('ScheduledMessageService', () => {
       scheduledMessageService.send(messageText, messageId, chatId);
 
       jest.runAllTimers();
-      await new Promise<void>((resolve) => {
-        setImmediate(() => {
-          setImmediate(() => {
-            resolve();
-          });
-        });
-      });
+      await background.drain();
 
       expect(telegram.sendCallArgs.length).toBeGreaterThan(0);
       expect(telegram.sendCallArgs[0]?.message).toBe(messageText);
@@ -189,17 +188,12 @@ describe('ScheduledMessageService', () => {
 
       telegram.sendShouldThrow = true;
       telegram.sendError = new Error('Send failed');
+      background.captureFailures();
 
       scheduledMessageService.send(messageText, messageId, chatId);
 
-      jest.runAllTimers();
-      await new Promise<void>((resolve) => {
-        setImmediate(() => {
-          setImmediate(() => {
-            resolve();
-          });
-        });
-      });
+      await expect(background.drain()).rejects.toBeInstanceOf(AggregateError);
+      await background.drain();
 
       expect(telegram.sendCallArgs.length).toBeGreaterThan(0);
       expect(repository.deleteCallArgs).not.toContain(messageId);

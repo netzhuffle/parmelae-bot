@@ -48,10 +48,7 @@ export class ScheduleMessageTool extends Tool {
         this.chatId,
         this.fromId,
       );
-      setTimeout(
-        this.service.send.bind(this.service, message, scheduledMessage.id, this.chatId),
-        seconds * MILLISECONDS_IN_SECOND,
-      );
+      this.service.scheduleDelivery(scheduledMessage, seconds * MILLISECONDS_IN_SECOND);
     } catch (e) {
       ErrorService.log(e);
       return 'Error: Failed scheduling the message.';

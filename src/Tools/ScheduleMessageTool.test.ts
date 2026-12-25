@@ -1,5 +1,6 @@
-import { beforeEach, afterEach, describe, it, expect, jest, spyOn } from 'bun:test';
+import { beforeEach, afterEach, describe, it, expect, jest } from 'bun:test';
 
+import { BackgroundTasks } from '../BackgroundTasks.js';
 import { ScheduledMessageRepositoryFake } from '../Fakes/ScheduledMessageRepositoryFake.js';
 import { TelegramServiceFake } from '../Fakes/TelegramServiceFake.js';
 import type { ScheduledMessageRepository } from '../Repositories/ScheduledMessageRepository.js';
@@ -9,16 +10,18 @@ import { ScheduleMessageTool } from './ScheduleMessageTool.js';
 describe('ScheduleMessageTool', () => {
   let scheduleMessageTool: ScheduleMessageTool;
   let repository: ScheduledMessageRepositoryFake;
-  let service: ScheduledMessageService;
+  let telegram: TelegramServiceFake;
+  let background: BackgroundTasks;
   const chatId = BigInt(456);
   const fromId = BigInt(789);
 
   beforeEach(() => {
     jest.useFakeTimers();
     repository = new ScheduledMessageRepositoryFake();
-    const telegram = new TelegramServiceFake();
+    telegram = new TelegramServiceFake();
+    background = new BackgroundTasks();
     const scheduledMessageRepository = repository as unknown as ScheduledMessageRepository;
-    service = new ScheduledMessageService(scheduledMessageRepository, telegram);
+    const service = new ScheduledMessageService(scheduledMessageRepository, telegram, background);
     scheduleMessageTool = new ScheduleMessageTool(
       scheduledMessageRepository,
       service,
@@ -91,18 +94,17 @@ describe('ScheduleMessageTool', () => {
       expect(repository.createCallArgs.length).toBe(0);
     });
 
-    it('should schedule setTimeout with correct delay', async () => {
-      const now = new Date('2024-01-15T12:00:00Z');
-      jest.setSystemTime(now);
-
-      const send = spyOn(service, 'send').mockReturnValue(undefined);
+    it('sends at the requested deadline and deletes the delivered reminder', async () => {
+      telegram.sendReturnData = [1];
       await scheduleMessageTool.invoke('120,Test message');
       jest.advanceTimersByTime(119999);
-      expect(send).not.toHaveBeenCalled();
+      await background.drain();
+      expect(telegram.sendCallArgs).toEqual([]);
+      expect(await repository.retrieveAll()).toHaveLength(1);
       jest.advanceTimersByTime(1);
-      expect(send).toHaveBeenCalledTimes(1);
-      expect(send).toHaveBeenCalledWith('Test message', expect.any(Number), chatId);
-      send.mockRestore();
+      await background.drain();
+      expect(telegram.sendCallArgs).toEqual([{ message: 'Test message', chatId }]);
+      expect(await repository.retrieveAll()).toEqual([]);
     });
 
     it('should return error message when repository.create fails', async () => {
