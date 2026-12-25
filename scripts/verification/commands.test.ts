@@ -30,7 +30,13 @@ test('commands reply once to their original message only in the allowed chat', a
       id: session.id,
       now: Date.parse('2026-01-01T08:00:00Z'),
     });
-    expect(await session.inspect()).toEqual({ messages: [], history: [], events: [] });
+    expect(await session.inspect()).toEqual({
+      messages: [],
+      history: [],
+      events: [],
+      turns: [],
+      reminders: [],
+    });
 
     for (const [index, [text, reply]] of commands.entries()) {
       await session.send({ text });
@@ -77,9 +83,11 @@ test('commands reply once to their original message only in the allowed chat', a
 test('an unexpected model request fails the journey and preserves the cause after cleanup', async () => {
   const session = await launch();
   try {
-    await expect(session.send({ text: '@TestBot hello' })).rejects.toThrow('Blocked fetch');
+    await expect(session.send({ text: '@TestBot hello' })).rejects.toThrow(
+      'Unexpected model request for turn 1',
+    );
   } finally {
     await session.close();
   }
-  expect(await evidence(session)).toContain('Blocked fetch');
+  expect(await evidence(session)).toContain('Unexpected model request for turn 1');
 }, 30000);
