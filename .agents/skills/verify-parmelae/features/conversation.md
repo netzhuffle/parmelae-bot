@@ -30,8 +30,8 @@ Preconditions:
 - **chat-stream.** Ask for a streamed reply, then a reply over the length limit. Run `bun test scripts/verification/media.test.ts`. Drafts appear at 30 and 75 ms. Only the final answer persists. The oversized final leaves only the question.
 - **chat-delivery.** Ask `@TestBot ready?` during parse errors, ask the bot to count during rate limiting and send `@TestBot hello` with a blank model response. Run `bun test scripts/verification/delivery.test.ts scripts/verification/fallback.test.ts`. Escaped retries and the blank-answer fallback each persist once. A rejected draft permits final delivery. Two rejected final attempts leave only the question.
 - **chat-retry.** Ask for a tool result while another chat is active, then try a request that exhausts retries. Run `bun test scripts/verification/recovery.test.ts`. The draft resets without disturbing the other chat. After retry exhaustion the sender gets only the final error.
-- **chat-draft.** Watch a streamed answer after a tool call. Run `bun test scripts/verification/recovery-defects.test.ts`. Check for assistant text alone. Report the known tool-text leak even if the final message is correct.
+- **chat-draft.** Watch a streamed answer after a tool call. Run `bun test scripts/verification/recovery.test.ts`. Check for assistant text alone. Check the stored tool result and final reply separately.
 
 ## Gotchas
 
-`seed` adds Telegram history without invoking Parmelae. Use `send` to replay real processing. After a stored chain ends, earlier messages in the same chat can still enter context. OtherBot’s message appears as user input to TestBot. Drafts are events. The defect command checks both tool text leaking into a draft and duplicate scheduling after retry.
+`seed` adds Telegram history without invoking Parmelae. Use `send` to replay real processing. After a stored chain ends, earlier messages in the same chat can still enter context. OtherBot’s message appears as user input to TestBot. Drafts are events.

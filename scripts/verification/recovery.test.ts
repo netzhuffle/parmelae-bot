@@ -172,3 +172,29 @@ journey('two failed retries give the sender only the last provider error', async
     ]);
   });
 });
+
+journey('drafts after a tool contain only assistant text', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    await session.plan([
+      { tool: { name: 'date-time', arguments: {} } },
+      { chunks: ['It is', ' nine'], delays: [0, 50] },
+    ]);
+    await session.send({ text: '@TestBot time?' });
+    await session.advance(30);
+    const { events, history } = await session.inspect();
+    const time = 'It is 1/1/2026, 9:00:00 AM local time in Switzerland.';
+    expect(history[1].toolMessages).toMatchObject([{ toolCallId: 'call_1', text: time }]);
+    expect(await session.advance(20)).toEqual({ type: 'settled' });
+    const final = await session.inspect();
+    expect(final.messages.map((m) => m.text)).toEqual([
+      '@TestBot time?',
+      '[date-time]',
+      'It is nine',
+    ]);
+    const drafts = events.filter((e) => e.method === 'sendMessageDraft');
+    expect(final.events.filter((e) => e.method === 'sendMessageDraft')).toEqual(drafts);
+    const draft = { chat_id: '-42', draft_id: 1, text: 'It is' };
+    expect(drafts).toMatchObject([{ payload: draft, response: true }]);
+  });
+});
