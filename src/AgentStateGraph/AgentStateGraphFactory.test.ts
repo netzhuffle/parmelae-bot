@@ -70,7 +70,10 @@ describe('AgentStateGraphFactory', () => {
     expect(mockBindTools).toHaveBeenCalledWith(tools);
     expect(mockAgentNodeFactoryCreate).toHaveBeenCalledWith(mockBoundLlm);
     expect(mockToolsNodeFactoryCreate).toHaveBeenCalledWith(tools);
-    expect(mockToolCallAnnouncementNodeFactoryCreate).toHaveBeenCalledWith(announceToolCall);
+    expect(mockToolCallAnnouncementNodeFactoryCreate).toHaveBeenCalledWith(
+      announceToolCall,
+      undefined,
+    );
     expect(mockToolResponsePersistenceNodeFactoryCreate).toHaveBeenCalled();
   });
 });
