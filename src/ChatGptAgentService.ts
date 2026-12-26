@@ -89,33 +89,26 @@ export class ChatGptAgentService {
     streamSink?: StreamingTextSink,
   ): Promise<ChatGptAgentResponse> {
     const tools = this.buildTools(identity, message);
-    const attempt = async (retries: number): Promise<ChatGptAgentResponse> => {
-      try {
-        return await this.getReply(
-          message,
-          identity.systemPrompt,
-          conversation,
-          announceToolCall,
-          tools,
-          streamSink,
-        );
-      } catch (error) {
-        if (retries < 2) {
-          await streamSink?.reset();
-          return attempt(retries + 1);
-        }
-        ErrorService.log(error);
-        assert(error instanceof Error);
-        return {
-          message: {
-            role: ChatGptRoles.Assistant,
-            content: `Fehler: ${error.message}`,
-          },
-          toolCallMessageIds: [],
-        };
-      }
-    };
-    return attempt(0);
+    try {
+      return await this.getReply(
+        message,
+        identity.systemPrompt,
+        conversation,
+        announceToolCall,
+        tools,
+        streamSink,
+      );
+    } catch (error) {
+      ErrorService.log(error);
+      await streamSink?.reset().catch(() => undefined);
+      return {
+        message: {
+          role: ChatGptRoles.Assistant,
+          content: `Fehler: ${error instanceof Error ? error.message : 'Unbekannter Fehler'}`,
+        },
+        toolCallMessageIds: [],
+      };
+    }
   }
 
   private buildTools(identity: Identity, message: MessageModel): (StructuredTool | Tool)[] {
