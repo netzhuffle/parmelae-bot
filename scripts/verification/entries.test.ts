@@ -212,3 +212,18 @@ journey(
     });
   },
 );
+
+journey('a bare mention of a bot with underscores still asks for a target', async (launch) => {
+  const session = await launch({ username: 'offline_fixture_bot' });
+  await withSession(session, async () => {
+    await session.send({ text: '@offline_fixture_bot' });
+    const { messages, turns } = await session.inspect();
+    expect(messages.slice(1)).toMatchObject([
+      {
+        text: expect.stringContaining('in einer Antwort auf einen Text'),
+        reply_to_message: { message_id: 1 },
+      },
+    ]);
+    expect(turns).toEqual([]);
+  });
+});
