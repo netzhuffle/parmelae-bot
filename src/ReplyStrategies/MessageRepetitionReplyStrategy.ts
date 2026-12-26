@@ -8,27 +8,27 @@ import { TelegramService } from '../TelegramService.js';
 /** Repeats a message that two other users wrote. */
 @injectable()
 export class MessageRepetitionReplyStrategy implements ReplyStrategy {
-  private lastMessage: MessageModel | null = null;
+  private readonly lastByChat = new Map<
+    bigint,
+    Pick<MessageModel, 'fromId' | 'text' | 'stickerFileId'>
+  >();
 
   constructor(private telegram: TelegramService) {}
 
   willHandle(message: MessageModel): boolean {
-    if (this.lastMessage?.fromId === message.fromId) {
-      this.lastMessage = message;
-      return false;
-    }
-
-    if (this.lastMessage?.text === message.text) {
-      this.lastMessage = null;
+    const { chatId, fromId, text, stickerFileId } = message;
+    const previous = this.lastByChat.get(chatId);
+    if (
+      previous &&
+      previous.fromId !== fromId &&
+      previous.stickerFileId === stickerFileId &&
+      (stickerFileId !== null || previous.text === text)
+    ) {
+      this.lastByChat.delete(chatId);
       return true;
     }
 
-    if (message.stickerFileId && this.lastMessage?.stickerFileId === message.stickerFileId) {
-      this.lastMessage = null;
-      return true;
-    }
-
-    this.lastMessage = message;
+    this.lastByChat.set(chatId, { fromId, text, stickerFileId });
     return false;
   }
 

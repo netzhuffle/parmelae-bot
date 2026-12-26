@@ -30,10 +30,10 @@ Preconditions:
 - **route-address.** Mention `@TestBot` with a question or `<Spitzname>`, reply to the bot without mentioning it, and try a private message. Run `bun test scripts/verification/routing.test.ts scripts/verification/entries.test.ts`. The mention wins over nickname substitution. Replies target each allowed prompt. Neither the denied group nor the denied private chat triggers a model turn.
 - **route-echo.** Repeat `Echo` as Alice then Bob. Send `<Spitzname>` as both authors. Run `bun test scripts/verification/routing.test.ts`. Only the second author triggers the echo. The first nickname gets `Gummy Worm`, the repeated one stays literal.
 - **route-random.** Send ordinary text in allowed and denied groups. Run `bun test scripts/verification/routing.test.ts`. At draw 0.75 both stay silent. At zero the allowed group gets text and the denied group gets a sticker. Only the text triggers a model turn.
-- **route-sticker.** Send a sticker privately in both chats, repeat matching and different stickers, then repeat text across groups. Run `bun test scripts/verification/routing-defects.test.ts`. Check for a private ID and an echo only for matching stickers in one chat. Report missing IDs, placeholder collisions and cross-chat echoes as known failures.
-- **route-welcome.** Add members to the group and try both text and sticker greetings. Run `bun test scripts/verification/routing-defects.test.ts`. Check each newcomer gets a greeting. Report the recorded membership failures for both variants.
-- **route-underscore.** Send `@offline_fixture_bot hello`. Run `bun test scripts/verification/routing-defects.test.ts`. Expect a model turn and a reply. Report the known missed mention.
+- **route-sticker.** Send a sticker privately in both chats, repeat matching and different stickers, then repeat text across groups. Run `bun test scripts/verification/routing.test.ts`. Check for a private ID and an echo only for matching stickers in one chat.
+- **route-welcome.** Add members to the group and try both text and sticker greetings. Run `bun test scripts/verification/routing.test.ts`. Check each newcomer gets a greeting.
+- **route-underscore.** Send `@offline_fixture_bot hello`. Run `bun test scripts/verification/routing.test.ts`. Expect a model turn and a reply.
 
 ## Gotchas
 
-The allowlist governs specific strategies. It does not suppress random stickers. A denied message can still be stored. The defect run checks missed mentions for usernames with underscores, missing sticker IDs, placeholder collisions, cross-chat repetition and failed member insertion. Verify both welcome variants separately.
+The allowlist governs specific strategies. It does not suppress random stickers. A denied message can still be stored. Verify both welcome variants separately.

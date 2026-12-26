@@ -5,6 +5,7 @@ import { Config } from '../Config.js';
 import { ReplyGenerator } from '../MessageGenerators/ReplyGenerator.js';
 import { MessageRepository } from '../Repositories/MessageRepository.js';
 import { TelegramMessage, TelegramMessageWithRelations } from '../Repositories/Types.js';
+import { renderTelegramMarkdownSource } from '../TelegramMarkdownSource.js';
 import { TelegramService } from '../TelegramService.js';
 
 /**
@@ -22,8 +23,10 @@ export class BotMentionReplyStrategy extends AllowlistedReplyStrategy {
   }
 
   willHandleAllowlisted(message: TelegramMessageWithRelations): boolean {
+    const mention = `@${this.config.primaryBot.username}`;
     return (
-      message.text.includes(`@${this.config.primaryBot.username}`) ||
+      message.text.includes(mention) ||
+      message.text.includes(renderTelegramMarkdownSource(mention)) ||
       message.replyToMessage?.from.username === this.config.primaryBot.username
     );
   }

@@ -121,3 +121,103 @@ scenario(
     ]);
   },
 );
+
+const cases = [
+  {
+    name: 'a private sticker returns its ID in an allowed chat',
+    inputs: [{ chatId: 2, sticker: 'apple' }],
+    expected: [
+      {
+        method: 'sendMessage',
+        payload: {
+          chat_id: '2',
+          text: 'Sticker file_id: apple',
+          reply_parameters: { message_id: 1 },
+        },
+      },
+    ],
+  },
+  {
+    name: 'a private sticker returns its ID outside the allowlist',
+    inputs: [{ ...bob, chatId: 3, sticker: 'pear' }],
+    expected: [
+      {
+        method: 'sendMessage',
+        payload: {
+          chat_id: '3',
+          text: 'Sticker file_id: pear',
+          reply_parameters: { message_id: 1 },
+        },
+      },
+    ],
+  },
+  {
+    name: 'a repeated sticker sends the same sticker',
+    inputs: [{ sticker: 'plum' }, { ...bob, sticker: 'plum' }],
+    expected: [{ method: 'sendSticker', payload: { chat_id: '-42', sticker: 'plum' } }],
+  },
+  {
+    name: 'different stickers do not count as repetition',
+    inputs: [{ sticker: 'apple' }, { ...bob, sticker: 'pear' }],
+    expected: [],
+  },
+  {
+    name: 'identical text in different groups does not count as repetition',
+    inputs: [{ text: 'Echo' }, { ...bob, chatId: -43, text: 'Echo' }],
+    expected: [],
+  },
+];
+
+for (const { name, inputs, expected } of cases) {
+  scenario(name, async (session) => {
+    for (const input of inputs) await session.send(input);
+    const { events, turns, history, messages } = await session.inspect();
+    expect(turns).toEqual([]);
+    expect(history).toHaveLength(inputs.length + events.length);
+    expect(messages).toHaveLength(history.length);
+    const requests = events.map(({ method, payload }) => ({ method, payload }));
+
+    expect(requests).toEqual(expected);
+  });
+}
+
+for (const [kind, draw] of [
+  ['text', 0],
+  ['sticker', 0.5],
+] as const) {
+  scenario('welcome each new member with ' + kind, async (session) => {
+    await session.random(draw);
+
+    await session.send({
+      newMembers: [
+        { id: 3, firstName: 'Bob' },
+        { id: 4, firstName: 'Clara' },
+      ],
+    });
+    const { messages, turns } = await session.inspect();
+    expect(turns).toEqual([]);
+    const replies = messages.filter((m) => m.from.is_bot);
+    expect(replies.map((m) => m.reply_to_message?.message_id)).toEqual([1, 1]);
+    if (kind === 'text') {
+      expect(replies.map((m) => m.text)).toEqual(
+        expect.arrayContaining(['Ich grüsse Sie, Bob', 'Ich grüsse Sie, Clara']),
+      );
+    } else {
+      expect(replies.map((m) => m.sticker?.file_id)).toEqual([firstSticker, firstSticker]);
+    }
+  });
+}
+
+journey('a mention still reaches a bot whose username contains underscores', async (launch) => {
+  const session = await launch({ username: 'offline_fixture_bot' });
+  await withSession(session, async () => {
+    const text = '@offline_fixture_bot hello';
+    await session.plan([{ chunks: ['Hello'] }]);
+    await session.send({ text });
+    const { messages, turns } = await session.inspect();
+    expect(turns).toHaveLength(1);
+    expect(messages.slice(1)).toMatchObject([
+      { text: 'Hello', reply_to_message: { message_id: 1 } },
+    ]);
+  });
+});
