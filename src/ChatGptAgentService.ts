@@ -35,7 +35,7 @@ import { identitySetterTool } from './Tools/identitySetterTool.js';
 import { INTERMEDIATE_ANSWER_TOOL_NAME } from './Tools/IntermediateAnswerTool.js';
 import { IntermediateAnswerToolFactory } from './Tools/IntermediateAnswerToolFactory.js';
 import { RUN_COMMAND, type RunCommand } from './Tools/minecraftServerCommand.js';
-import { SCHEDULE_MESSAGE_TOOL_NAME } from './Tools/ScheduleMessageTool.js';
+import { SCHEDULE_MESSAGE_TOOL_NAME, ScheduleMessageTool } from './Tools/ScheduleMessageTool.js';
 import { ScheduleMessageToolFactory } from './Tools/ScheduleMessageToolFactory.js';
 import { WebBrowserToolFactory } from './Tools/WebBrowserToolFactory.js';
 
@@ -149,8 +149,10 @@ export class ChatGptAgentService {
     tools: (StructuredTool | Tool)[],
     streamSink?: StreamingTextSink,
   ): Promise<ChatGptAgentResponse> {
+    const schedule = tools.find((tool) => tool instanceof ScheduleMessageTool);
     const agent = this.agentStateGraphFactory.create({
       tools,
+      schedule,
       llm: this.models.getModel(this.config.gptModel),
       announceToolCall,
     });
@@ -173,6 +175,7 @@ export class ChatGptAgentService {
       callbacks: [this.callbackHandler],
     };
     const input = {
+      toolCallMessageIds: schedule?.announcementIds ?? [],
       messages: [new SystemMessage(systemPrompt), ...conversation.messages],
     };
     if (!streamSink) {

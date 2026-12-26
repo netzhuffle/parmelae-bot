@@ -4,6 +4,7 @@ import { END, START, StateGraph } from '@langchain/langgraph';
 import { ChatOpenAI } from '@langchain/openai';
 import { injectable } from 'inversify';
 
+import type { ScheduleMessageTool } from '../Tools/ScheduleMessageTool.js';
 import { ModelNodeFactory } from './ModelNodeFactory.js';
 import { StateAnnotation } from './StateAnnotation.js';
 import { ToolCallAnnouncementNodeFactory } from './ToolCallAnnouncementNodeFactory.js';
@@ -29,10 +30,12 @@ export class AgentStateGraphFactory {
 
   create({
     tools,
+    schedule,
     llm,
     announceToolCall,
   }: {
     tools: (StructuredTool | Tool)[];
+    schedule?: ScheduleMessageTool;
     llm: ChatOpenAI;
     announceToolCall: (text: string) => Promise<number | null>;
   }) {
@@ -42,10 +45,10 @@ export class AgentStateGraphFactory {
       .addNode('model', this.modelNodeFactory.create(model))
       .addNode(
         'toolCallAnnouncement',
-        this.toolCallAnnouncementNodeFactory.create(announceToolCall),
+        this.toolCallAnnouncementNodeFactory.create(announceToolCall, schedule),
       )
       .addNode('tools', this.toolsNodeFactory.create(tools))
-      .addNode('toolResponsePersistence', this.toolResponsePersistenceNodeFactory.create())
+      .addNode('toolResponsePersistence', this.toolResponsePersistenceNodeFactory.create(schedule))
       .addEdge(START, 'model')
       .addConditionalEdges('model', routeModelReply, ['toolCallAnnouncement', END])
       .addEdge('toolCallAnnouncement', 'tools')
