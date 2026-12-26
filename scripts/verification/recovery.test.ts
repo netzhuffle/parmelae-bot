@@ -12,7 +12,6 @@ journey(
         { tool: { name: 'date-time', arguments: {} } },
         { hold: true },
         { chunks: ['Hello Bob'] },
-        { chunks: ['Nine', ' o’clock'], delays: [0, 100] },
       ]);
       const question = '@TestBot time?';
       expect(await session.send({ text: question })).toMatchObject({ type: 'waiting', model: [2] });
@@ -56,26 +55,30 @@ journey(
       });
       expect(partial.messages).toEqual(concurrent.messages);
       await session.advance(70);
-      await session.advance(60);
-      expect(await session.advance(100)).toEqual({ type: 'settled' });
+      expect(await session.advance(60)).toEqual({ type: 'settled' });
       const { turns, messages, history, events } = await session.inspect();
-      expect(turns).toHaveLength(4);
-      expect(turns[3].request.input).toEqual(before.turns[0].request.input);
-      expect(events.filter((e) => e.method === 'sendMessageDraft').slice(-2)).toMatchObject([
+      expect(turns).toHaveLength(3);
+      expect(
+        events.slice(partial.events.length).filter((e) => e.method === 'sendMessageDraft'),
+      ).toMatchObject([
+        { payload: { chat_id: '-42', draft_id: 1, text: 'Temporary fragment' } },
         { payload: { chat_id: '-42', draft_id: 1, text: '…' } },
-        { payload: { chat_id: '-42', draft_id: 1, text: 'Nine' } },
       ]);
       expect(messages).toMatchObject([
         ...concurrent.messages,
         {
           chat: { id: -42 },
-          text: 'Nine o’clock',
+          text: 'Fehler: Stream interrupted',
           reply_to_message: { message_id: before.messages[0].message_id },
         },
       ]);
       expect(history).toMatchObject([
         ...concurrent.history,
-        { chatId: '-42', text: 'Nine o’clock', replyToMessageId: before.history[0].id },
+        {
+          chatId: '-42',
+          text: 'Fehler: Stream interrupted',
+          replyToMessageId: before.history[0].id,
+        },
       ]);
     });
   },
@@ -134,32 +137,17 @@ journey(
   },
 );
 
-journey('two failed retries give the sender only the last provider error', async (launch) => {
+journey('a rejected request gives the sender one error', async (launch) => {
   const session = await launch();
   await withSession(session, async () => {
-    await session.plan([
-      { error: 'First refusal' },
-      { error: 'Second refusal' },
-      { error: 'Request rejected' },
-    ]);
+    await session.plan([{ error: 'Request rejected' }]);
     const question = '@TestBot hello';
     const error = 'Fehler: 400 Request rejected';
-    const start = (await session.ready()).now;
-    expect(await session.send({ text: question })).toMatchObject({
-      type: 'waiting',
-      clock: [start + 30],
-    });
-    expect(await session.advance(30)).toMatchObject({ type: 'waiting', clock: [start + 75] });
-    expect((await session.inspect()).messages.map((m) => m.text)).toEqual([question]);
-    expect(await session.advance(45)).toEqual({ type: 'settled' });
+    await session.send({ text: question });
+    expect(await session.advance(30)).toEqual({ type: 'settled' });
     const { messages, history, turns, events } = await session.inspect();
-    expect(turns.map((t) => t.at)).toEqual([start, start + 30, start + 75]);
-    expect(turns.slice(1).map((t) => t.request.input)).toEqual([
-      turns[0].request.input,
-      turns[0].request.input,
-    ]);
+    expect(turns).toHaveLength(1);
     expect(events.filter((e) => e.method === 'sendMessageDraft')).toMatchObject([
-      { payload: { draft_id: 1, text: '…' } },
       { payload: { draft_id: 1, text: '…' } },
     ]);
     expect(messages).toMatchObject([
@@ -196,5 +184,23 @@ journey('drafts after a tool contain only assistant text', async (launch) => {
     expect(final.events.filter((e) => e.method === 'sendMessageDraft')).toEqual(drafts);
     const draft = { chat_id: '-42', draft_id: 1, text: 'It is' };
     expect(drafts).toMatchObject([{ payload: draft, response: true }]);
+  });
+});
+
+journey('a failed follow-up leaves one intermediate answer in chat and history', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    const question = '@TestBot check';
+    await session.plan([
+      { tool: { name: 'intermediate-answer', arguments: { input: 'Checking' } } },
+      { error: 'Request rejected' },
+    ]);
+    await session.send({ text: question });
+    expect(await session.advance(30)).toEqual({ type: 'settled' });
+    const { messages, history, turns } = await session.inspect();
+    expect(turns).toHaveLength(2);
+    const expected = [question, 'Checking', 'Fehler: 400 Request rejected'];
+    expect(messages.map((m) => m.text)).toEqual(expected);
+    expect(history.map((m) => m.text)).toEqual(expected);
   });
 });

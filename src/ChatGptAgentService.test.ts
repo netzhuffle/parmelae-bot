@@ -1,13 +1,13 @@
-import { describe, expect, it, mock } from 'bun:test';
+import { describe, expect, it, mock, spyOn } from 'bun:test';
 
 import { AIMessage } from '@langchain/core/messages';
 
 import { getAiMessageTextContent, getLastAiMessageTextContent } from './AiMessageTextContent.js';
 import { ChatGptAgentService } from './ChatGptAgentService.js';
 import { Conversation } from './Conversation.js';
+import { ErrorService } from './ErrorService.js';
 import { ChatGptRoles } from './MessageGenerators/ChatGptMessage.js';
 import type { Identity } from './MessageGenerators/Identities/Identity.js';
-import { StreamingTextSink } from './StreamingTextSink.js';
 
 describe('getAiMessageTextContent', () => {
   it('returns string content unchanged', () => {
@@ -44,51 +44,56 @@ describe('getLastAiMessageTextContent', () => {
 });
 
 describe('ChatGptAgentService.generate', () => {
-  it('retries when getReply rejects asynchronously', async () => {
-    const service = Object.create(ChatGptAgentService.prototype) as ChatGptAgentService;
-    const getReply = mock()
-      .mockRejectedValueOnce(new Error('temporary failure'))
-      .mockResolvedValue({
-        message: {
-          role: ChatGptRoles.Assistant,
-          content: 'Recovered response',
+  const identity: Identity = {
+    name: 'Test',
+    systemPrompt: 'Test system prompt',
+    conversationLength: 1,
+    tools: [],
+  };
+
+  for (const [stage, expected] of [
+    ['before output', []],
+    ['after a tool', ['scheduled']],
+    ['after a draft', ['Checking']],
+  ] as const) {
+    it(`reports a failure ${stage} once without replaying the graph`, async () => {
+      const service = Object.create(ChatGptAgentService.prototype) as ChatGptAgentService;
+      const failure = new Error('Request rejected');
+      const effects: string[] = [];
+      const sink = {
+        appendText: async (text: string) => {
+          effects.push(text);
         },
-        toolCallMessageIds: [123],
+        reset: mock(async () => {
+          if (stage === 'after a draft') throw new Error('Reset failed');
+        }),
+      };
+      const getReply = mock(async () => {
+        if (stage === 'after a tool') effects.push('scheduled');
+        if (stage === 'after a draft') await sink.appendText('Checking');
+        throw failure;
       });
-    Object.assign(service as object, { getReply, buildTools: () => [] });
-
-    const identity: Identity = {
-      name: 'Test',
-      systemPrompt: 'Test system prompt',
-      conversationLength: 1,
-      tools: [],
-    };
-    const resetMock = mock(async () => {
-      return;
+      Object.assign(service, { getReply, buildTools: () => [] });
+      const log = spyOn(ErrorService, 'log').mockImplementation(() => undefined);
+      try {
+        const result = await service.generate(
+          undefined as never,
+          new Conversation([]),
+          async () => null,
+          identity,
+          sink,
+        );
+        expect(getReply).toHaveBeenCalledTimes(1);
+        expect(effects).toEqual([...expected]);
+        expect(log.mock.calls).toEqual([[failure]]);
+        expect(sink.reset).toHaveBeenCalledTimes(1);
+        expect(result).toEqual({
+          message: { role: ChatGptRoles.Assistant, content: 'Fehler: Request rejected' },
+          toolCallMessageIds: [],
+        });
+      } finally {
+        log.mockRestore();
+      }
     });
-    const streamSink: StreamingTextSink = {
-      appendText: async () => {
-        return;
-      },
-      reset: resetMock,
-    };
-
-    const result = await service.generate(
-      undefined as never,
-      new Conversation([]),
-      async () => null,
-      identity,
-      streamSink,
-    );
-
-    expect(getReply).toHaveBeenCalledTimes(2);
-    expect(resetMock).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({
-      message: {
-        role: ChatGptRoles.Assistant,
-        content: 'Recovered response',
-      },
-      toolCallMessageIds: [123],
-    });
-  });
+  }
 });

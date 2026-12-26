@@ -18,4 +18,10 @@ describe('GptModelsSettings', () => {
   it('streams tokens for the advanced model', () => {
     expect(GptModelsSettings[GptModels.Advanced].streaming).toBe(true);
   });
+
+  for (const model of Object.values(GptModels)) {
+    it(`limits each ${model} request to two retries`, () => {
+      expect(GptModelsSettings[model].maxRetries).toBe(2);
+    });
+  }
 });

@@ -10,11 +10,14 @@ export const GptModels = {
   Advanced: 'gpt-6.1-terra',
 } as const;
 
+const maxRetriesPerModelRequest = 2;
+
 export const GptModelsSettings = {
   [GptModels.Cheap]: {
     model: GptModels.Cheap + '/openai',
     useResponsesApi: true,
     streaming: true,
+    maxRetries: maxRetriesPerModelRequest,
     reasoning: { effort: 'low' },
     verbosity: 'low',
   },
@@ -22,6 +25,7 @@ export const GptModelsSettings = {
     model: GptModels.Advanced + '/openai',
     useResponsesApi: true,
     streaming: true,
+    maxRetries: maxRetriesPerModelRequest,
     reasoning: { effort: 'low' },
     verbosity: 'low',
   },

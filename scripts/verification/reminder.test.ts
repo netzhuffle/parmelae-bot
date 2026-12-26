@@ -119,7 +119,7 @@ journey('independent requests can schedule identical reminders', async (launch) 
   });
 });
 
-journey('retrying a failed turn after scheduling delivers one reminder', async (launch) => {
+journey('a failed follow-up leaves one scheduled reminder for delivery', async (launch) => {
   const session = await launch();
   await withSession(session, async () => {
     const start = (await session.ready()).now;
@@ -127,7 +127,7 @@ journey('retrying a failed turn after scheduling delivers one reminder', async (
     const question = '@TestBot remind us';
     const announcement = '[schedule-message: {input: 600,Meet Bob}]';
     const reminder = { chatId: '-42', fromId: '2', text: 'Meet Bob', sendAt: start + 600000 };
-    await session.plan([schedule, { error: 'Request rejected' }, schedule, { chunks: ['Saved'] }]);
+    await session.plan([schedule, { error: 'Request rejected' }]);
     expect(await session.send({ text: question })).toEqual({
       type: 'waiting',
       model: [],
@@ -139,24 +139,29 @@ journey('retrying a failed turn after scheduling delivers one reminder', async (
     expect(await session.advance(30)).toEqual({ type: 'settled' });
     const queued = await session.inspect();
     expect(queued.reminders).toEqual([reminder]);
-    expect(queued.messages.map((m) => m.text)).toEqual([question, announcement, 'Saved']);
+    expect(queued.messages.map((m) => m.text)).toEqual([
+      question,
+      announcement,
+      'Fehler: 400 Request rejected',
+    ]);
     expect(queued.history).toHaveLength(3);
-    const [, stored, final] = queued.history;
+    const [, stored] = queued.history;
     expect(stored).toMatchObject({
       id: first.history[1].id,
-      messageAfterToolCallsId: final.id,
+      messageAfterToolCallsId: null,
       toolCalls: [{ id: 'call_1', name: 'schedule-message' }],
       toolMessages: [
         { toolCallId: 'call_1', text: expect.stringContaining('Successfully scheduled') },
       ],
     });
+    expect(queued.turns).toHaveLength(2);
     expect(queued.turns.at(-1)?.request.input.at(-1)).toMatchObject({
       type: 'function_call_output',
-      call_id: 'call_3',
+      call_id: 'call_1',
       output: stored.toolMessages[0].text,
     });
     expect(queued.messages.at(-1)).toMatchObject({
-      text: 'Saved',
+      text: 'Fehler: 400 Request rejected',
       reply_to_message: { message_id: 1 },
     });
     await session.advance(600000);
@@ -171,14 +176,13 @@ journey('retrying a failed turn after scheduling delivers one reminder', async (
   });
 });
 
-journey('a retry still announces other tools and a different reminder', async (launch) => {
+journey('a repeated scheduling call only suppresses the duplicate announcement', async (launch) => {
   const session = await launch();
   await withSession(session, async () => {
     const schedule = { tool: { name: 'schedule-message', arguments: { input: '600,Meet Bob' } } };
     const time = { tool: { name: 'date-time', arguments: {} } };
     await session.plan([
       schedule,
-      { error: 'Request rejected' },
       time,
       schedule,
       { tool: { name: 'schedule-message', arguments: { input: '600,Meet Clara' } } },
@@ -186,7 +190,7 @@ journey('a retry still announces other tools and a different reminder', async (l
     ]);
     await session.send({ text: '@TestBot remind us' });
     expect(await session.advance(30)).toEqual({ type: 'settled' });
-    const { messages, history, reminders } = await session.inspect();
+    const { messages, history, reminders, turns } = await session.inspect();
     expect(messages.map((m) => m.text)).toEqual([
       '@TestBot remind us',
       '[schedule-message: {input: 600,Meet Bob}]',
@@ -197,9 +201,15 @@ journey('a retry still announces other tools and a different reminder', async (l
     expect(reminders.map((r) => r.text).toSorted()).toEqual(['Meet Bob', 'Meet Clara']);
     expect(history.slice(1, -1).map((m) => m.toolMessages.map((t) => t.toolCallId))).toEqual([
       ['call_1'],
-      ['call_3'],
-      ['call_5'],
+      ['call_2'],
+      ['call_4'],
     ]);
+    expect(history[1].messageAfterToolCallsId).toBe(history[4].id);
+    expect(turns[3].request.input.at(-1)).toMatchObject({
+      type: 'function_call_output',
+      call_id: 'call_3',
+      output: history[1].toolMessages[0].text,
+    });
   });
 });
 

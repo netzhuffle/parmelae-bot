@@ -107,11 +107,10 @@ test('an agent inspects the request and replies with a tool, chunks or an error 
       model: [],
       clock: [now + 30],
     });
-    expect(act({ type: 'advance', milliseconds: 30 })).toEqual({ ...waiting, model: [4] });
-    expect(act({ type: 'answer', id: 4, response: { chunks: ['Recovered'] } })).toEqual({
-      type: 'settled',
-    });
-    expect(invoke('inspect', mailbox, id).receipt.state.messages.at(-1).text).toBe('Recovered');
+    expect(act({ type: 'advance', milliseconds: 30 })).toEqual({ type: 'settled' });
+    expect(invoke('inspect', mailbox, id).receipt.state.messages.at(-1).text).toBe(
+      'Fehler: 400 Temporarily unavailable',
+    );
     invoke('close', mailbox, id);
   }, 0);
 }, 30000);

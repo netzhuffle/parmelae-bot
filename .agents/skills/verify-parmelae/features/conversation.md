@@ -9,7 +9,7 @@ A reply should follow the right conversation, reflect shared media and reach the
 - `chat-overlap` Keep simultaneous replies separate.
 - `chat-stream` Watch a formatted answer arrive.
 - `chat-delivery` Handle rejection or an empty answer.
-- `chat-retry` Recover from an interrupted response.
+- `chat-retry` Handle an interrupted response without repeating tools.
 - `chat-draft` Keep tool text out of drafts.
 
 ## How to get to it (user POV)
@@ -29,7 +29,7 @@ Preconditions:
 - **chat-overlap.** Send Alice’s question and Bob’s before the first answer arrives. Run `bun test scripts/verification/overlap.test.ts scripts/verification/replay.test.ts`. Release Bob first. Both Telegram replies and stored links point to the correct questions, including after replay.
 - **chat-stream.** Ask for a streamed reply, then a reply over the length limit. Run `bun test scripts/verification/media.test.ts`. Drafts appear at 30 and 75 ms. Only the final answer persists. The oversized final leaves only the question.
 - **chat-delivery.** Ask `@TestBot ready?` during parse errors, ask the bot to count during rate limiting and send `@TestBot hello` with a blank model response. Run `bun test scripts/verification/delivery.test.ts scripts/verification/fallback.test.ts`. Escaped retries and the blank-answer fallback each persist once. A rejected draft permits final delivery. Two rejected final attempts leave only the question.
-- **chat-retry.** Ask for a tool result while another chat is active, then try a request that exhausts retries. Run `bun test scripts/verification/recovery.test.ts`. The draft resets without disturbing the other chat. After retry exhaustion the sender gets only the final error.
+- **chat-retry.** Interrupt a streamed tool follow-up while another chat is active. Reject a request before output and another after an intermediate answer. Run `bun test scripts/verification/recovery.test.ts`. The draft resets without disturbing the other chat. A model request can retry twice. A failed graph ends with one error and never restarts. The intermediate answer appears once in chat and history.
 - **chat-draft.** Watch a streamed answer after a tool call. Run `bun test scripts/verification/recovery.test.ts`. Check for assistant text alone. Check the stored tool result and final reply separately.
 
 ## Gotchas
