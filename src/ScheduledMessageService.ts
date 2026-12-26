@@ -5,8 +5,6 @@ import type { ScheduledMessageModel } from './generated/prisma/models/ScheduledM
 import { ScheduledMessageRepository } from './Repositories/ScheduledMessageRepository.js';
 import { TelegramService } from './TelegramService.js';
 
-const ONE_SECOND_IN_MILLISECONDS = 1000;
-
 @injectable()
 export class ScheduledMessageService {
   constructor(
@@ -17,11 +15,10 @@ export class ScheduledMessageService {
 
   /** Restores reminders from the database. */
   async schedule(): Promise<void> {
-    const now = Date.now();
     const messages = await this.repository.retrieveAll();
     for (const message of messages) {
-      const timeout = message.sendAt.getTime() - now;
-      if (timeout <= ONE_SECOND_IN_MILLISECONDS) {
+      const timeout = message.sendAt.getTime() - Date.now();
+      if (timeout <= 0) {
         this.send(message.text, message.id, message.chatId);
       } else {
         this.scheduleDelivery(message, timeout);

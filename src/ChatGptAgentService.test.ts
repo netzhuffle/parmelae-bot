@@ -55,7 +55,7 @@ describe('ChatGptAgentService.generate', () => {
         },
         toolCallMessageIds: [123],
       });
-    Object.assign(service as object, { getReply });
+    Object.assign(service as object, { getReply, buildTools: () => [] });
 
     const identity: Identity = {
       name: 'Test',

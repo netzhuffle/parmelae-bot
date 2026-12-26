@@ -87,41 +87,35 @@ export class ChatGptAgentService {
     announceToolCall: (text: string) => Promise<number | null>,
     identity: Identity,
     streamSink?: StreamingTextSink,
-    retries = 0,
   ): Promise<ChatGptAgentResponse> {
-    try {
-      return await this.getReply(
-        message,
-        identity.systemPrompt,
-        conversation,
-        announceToolCall,
-        identity,
-        streamSink,
-      );
-    } catch (error) {
-      if (retries < 2) {
-        if (streamSink) {
-          await streamSink.reset();
-        }
-        return this.generate(
+    const tools = this.buildTools(identity, message);
+    const attempt = async (retries: number): Promise<ChatGptAgentResponse> => {
+      try {
+        return await this.getReply(
           message,
+          identity.systemPrompt,
           conversation,
           announceToolCall,
-          identity,
+          tools,
           streamSink,
-          retries + 1,
         );
+      } catch (error) {
+        if (retries < 2) {
+          await streamSink?.reset();
+          return attempt(retries + 1);
+        }
+        ErrorService.log(error);
+        assert(error instanceof Error);
+        return {
+          message: {
+            role: ChatGptRoles.Assistant,
+            content: `Fehler: ${error.message}`,
+          },
+          toolCallMessageIds: [],
+        };
       }
-      ErrorService.log(error);
-      assert(error instanceof Error);
-      return {
-        message: {
-          role: ChatGptRoles.Assistant,
-          content: `Fehler: ${error.message}`,
-        },
-        toolCallMessageIds: [],
-      };
-    }
+    };
+    return attempt(0);
   }
 
   private buildTools(identity: Identity, message: MessageModel): (StructuredTool | Tool)[] {
@@ -152,13 +146,11 @@ export class ChatGptAgentService {
     systemPrompt: string,
     conversation: Conversation,
     announceToolCall: (text: string) => Promise<number | null>,
-    identity: Identity,
+    tools: (StructuredTool | Tool)[],
     streamSink?: StreamingTextSink,
   ): Promise<ChatGptAgentResponse> {
-    const allTools = this.buildTools(identity, message);
-
     const agent = this.agentStateGraphFactory.create({
-      tools: allTools,
+      tools,
       llm: this.models.getModel(this.config.gptModel),
       announceToolCall,
     });
