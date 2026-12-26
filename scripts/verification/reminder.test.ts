@@ -89,3 +89,86 @@ journey(
   },
   30000,
 );
+
+journey('independent requests can schedule identical reminders', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    const start = (await session.ready()).now;
+    const schedule = { tool: { name: 'schedule-message', arguments: { input: '600,Meet Bob' } } };
+    const saved = { chunks: ['Saved'] };
+    await session.plan([schedule, saved, schedule, saved]);
+    await session.send({ text: '@TestBot remind us' });
+    await session.send({ text: '@TestBot remind us' });
+    const queued = await session.inspect();
+    const reminder = { chatId: '-42', fromId: '2', text: 'Meet Bob', sendAt: start + 600000 };
+    expect(queued.reminders).toEqual([reminder, reminder]);
+    await session.advance(600000);
+    const delivered = await session.inspect();
+    const sent = { chat: { id: -42 }, from: { is_bot: true }, text: 'Meet Bob' };
+    expect(delivered.messages.slice(queued.messages.length)).toMatchObject([sent, sent]);
+    expect(delivered.reminders).toEqual([]);
+  });
+});
+
+journey('retrying a failed turn after scheduling delivers one reminder', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    const start = (await session.ready()).now;
+    const schedule = { tool: { name: 'schedule-message', arguments: { input: '600,Meet Bob' } } };
+    const question = '@TestBot remind us';
+    const announcement = '[schedule-message: {input: 600,Meet Bob}]';
+    const reminder = { chatId: '-42', fromId: '2', text: 'Meet Bob', sendAt: start + 600000 };
+    await session.plan([schedule, { error: 'Request rejected' }, schedule, { chunks: ['Saved'] }]);
+    expect(await session.send({ text: question })).toEqual({
+      type: 'waiting',
+      model: [],
+      clock: [start + 30],
+    });
+    const first = await session.inspect();
+    expect(first.messages.map((m) => m.text)).toEqual([question, announcement]);
+    expect(first.reminders).toEqual([reminder]);
+    expect(await session.advance(30)).toEqual({ type: 'settled' });
+    const queued = await session.inspect();
+    expect(queued.reminders).toEqual([reminder]);
+    expect(queued.messages.at(-1)).toMatchObject({
+      text: 'Saved',
+      reply_to_message: { message_id: 1 },
+    });
+    await session.advance(600000);
+    const delivered = await session.inspect();
+    expect(delivered.reminders).toEqual([]);
+    const deliveries = delivered.messages.slice(queued.messages.length);
+    const sent = { chat: { id: -42 }, from: { is_bot: true }, text: 'Meet Bob' };
+    expect(deliveries).toMatchObject([sent]);
+    expect(delivered.history.slice(queued.history.length)).toMatchObject([
+      { chatId: '-42', text: 'Meet Bob' },
+    ]);
+  });
+});
+
+journey('restart with one second remaining must not deliver a reminder early', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    const start = (await session.ready()).now;
+    await session.plan([
+      { tool: { name: 'schedule-message', arguments: { input: '60,Leave now' } } },
+      { chunks: ['Scheduled'] },
+    ]);
+    await session.send({ text: '@TestBot remind me in a minute' });
+    await session.advance(59000);
+    const before = await session.inspect();
+    expect(before.reminders).toEqual([
+      { chatId: '-42', fromId: '2', text: 'Leave now', sendAt: start + 60000 },
+    ]);
+    await session.restart();
+    const after = await session.inspect();
+    expect(after.messages).toEqual(before.messages);
+    expect(after.reminders).toEqual(before.reminders);
+    await session.advance(1000);
+    const due = await session.inspect();
+    expect(due.reminders).toEqual([]);
+    const sent = due.messages.slice(before.messages.length);
+    expect(sent).toMatchObject([{ from: { is_bot: true }, chat: { id: -42 }, text: 'Leave now' }]);
+    expect(sent[0].date).toBe(start / 1000 + 60);
+  });
+});

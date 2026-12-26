@@ -122,6 +122,10 @@ describe('ScheduleMessageTool', () => {
 
       expect(result).toBe('Error: Failed scheduling the message.');
       expect(repository.createCallArgs.length).toBeGreaterThan(0);
+
+      repository.createShouldThrow = false;
+      expect(await scheduleMessageTool.invoke(input)).toContain('Successfully scheduled');
+      expect(await repository.retrieveAll()).toHaveLength(1);
     });
 
     it('should trim message text', async () => {
