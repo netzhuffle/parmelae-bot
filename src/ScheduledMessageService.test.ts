@@ -56,7 +56,7 @@ describe('ScheduledMessageService', () => {
       expect(telegram.sendCallArgs[0]?.chatId).toBe(BigInt(456));
     });
 
-    it('should send messages immediately if sendAt is within 1 second', async () => {
+    it('keeps a restored reminder pending until the last millisecond elapses', async () => {
       const now = new Date('2024-01-15T12:00:00Z');
       jest.setSystemTime(now);
 
@@ -74,8 +74,15 @@ describe('ScheduledMessageService', () => {
 
       await scheduledMessageService.schedule();
 
-      expect(telegram.sendCallArgs.length).toBeGreaterThan(0);
-      expect(telegram.sendCallArgs[0]?.message).toBe('Soon message');
+      jest.advanceTimersByTime(499);
+      await background.drain();
+      expect(telegram.sendCallArgs).toHaveLength(0);
+      expect(await repository.retrieveAll()).toEqual([soonMessage]);
+
+      jest.advanceTimersByTime(1);
+      await background.drain();
+      expect(telegram.sendCallArgs).toMatchObject([{ message: 'Soon message' }]);
+      expect(await repository.retrieveAll()).toEqual([]);
     });
 
     it('should schedule messages with setTimeout if sendAt is in the future', async () => {

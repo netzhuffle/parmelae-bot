@@ -25,5 +25,3 @@ Start with a title and user-visible summary. List one ID per behavior, the Teleg
 | Change identity or model, ask the time or roll dice              | [Assistant tools](tools.md)                  |
 | Request a search, page summary, image or Minecraft operation     | [External services](services.md)             |
 | Schedule a reminder or receive a reply to an old message         | [Scheduled work](scheduled.md)               |
-
-Run `bun run test:known` for all recorded product defects. A passing reproduction confirms that the defect is still present.

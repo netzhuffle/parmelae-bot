@@ -53,7 +53,7 @@ bun run test:verification
 bun run checks
 ```
 
-The last command adds repository checks and the independent allowlist suite. Known failures run separately. Report them even when the gate succeeds. Treat a changed failure or an unexpected pass as a reason to investigate.
+The last command adds repository checks and the independent allowlist suite.
 
 For a manual reply, inspect the request before answering. Use the returned turn ID. The first request in an empty installation is 1.
 

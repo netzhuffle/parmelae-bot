@@ -11,6 +11,8 @@ const MILLISECONDS_IN_SECOND = 1000;
 export const SCHEDULE_MESSAGE_TOOL_NAME = 'schedule-message';
 
 export class ScheduleMessageTool extends Tool {
+  private readonly confirmations = new Map<string, string>();
+
   name = SCHEDULE_MESSAGE_TOOL_NAME;
 
   description =
@@ -39,6 +41,10 @@ export class ScheduleMessageTool extends Tool {
 
     const message = arg.slice(commaIndex + 1).trim();
 
+    const key = `${seconds},${message}`;
+    const confirmation = this.confirmations.get(key);
+    if (confirmation) return confirmation;
+
     const date = new Date();
     date.setSeconds(date.getSeconds() + seconds);
     try {
@@ -57,6 +63,8 @@ export class ScheduleMessageTool extends Tool {
     const dateTime = date.toLocaleString('de-CH', {
       timeZone: 'Europe/Zurich',
     });
-    return `Successfully scheduled message for ${dateTime} CET.`;
+    const result = `Successfully scheduled message for ${dateTime} CET.`;
+    this.confirmations.set(key, result);
+    return result;
   }
 }
