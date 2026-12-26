@@ -207,10 +207,10 @@ export class ChatGptAgentService {
     });
     for await (const [mode, payload] of stream) {
       if (mode === 'messages') {
-        const [messageChunk] = payload as [
-          { content: AIMessage['content']; contentBlocks?: AIMessage['contentBlocks'] },
-          unknown,
-        ];
+        const [messageChunk] = payload;
+        if (!AIMessage.isInstance(messageChunk)) {
+          continue;
+        }
         const textChunk = getAiMessageTextChunkContent(messageChunk);
         if (textChunk.length > 0) {
           streamedAssistantText += textChunk;
