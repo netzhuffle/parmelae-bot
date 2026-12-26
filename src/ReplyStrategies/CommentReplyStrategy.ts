@@ -6,6 +6,7 @@ import { CommandService } from '../CommandService.js';
 import { Config } from '../Config.js';
 import { MessageModel } from '../generated/prisma/models/Message.js';
 import { TelegramMessageWithReplyTo } from '../Repositories/Types.js';
+import { renderTelegramMarkdownSource } from '../TelegramMarkdownSource.js';
 import { TelegramService } from '../TelegramService.js';
 
 /**
@@ -21,7 +22,8 @@ export class CommentReplyStrategy extends AllowlistedReplyStrategy {
     private readonly telegram: TelegramService,
   ) {
     super(config);
-    this.onlyUsernameRegExp = new RegExp(`^\\w*@${this.config.primaryBot.username}\\w*$`, 'is');
+    const mention = renderTelegramMarkdownSource(`@${config.primaryBot.username}`);
+    this.onlyUsernameRegExp = new RegExp(`^\\w*${RegExp.escape(mention)}\\w*$`, 'is');
   }
 
   willHandleAllowlisted(message: MessageModel): boolean {

@@ -95,6 +95,7 @@ export class MessageRepository {
         editedAt: message.editedAt,
         text: message.text,
         imageFileId: message.imageFileId,
+        stickerFileId: message.stickerFileId,
         replyToMessage: replyToMessage,
         from: this.connectUser(message.from),
         newChatMembers: this.connectNewChatMembers(message),
@@ -216,17 +217,8 @@ export class MessageRepository {
     }
 
     return {
-      connectOrCreate: message.newChatMembers.map((chatEntryMessageUser) => ({
-        where: {
-          id: {
-            messageId: chatEntryMessageUser.messageId,
-            userId: chatEntryMessageUser.userId,
-          },
-        },
-        create: {
-          messageId: chatEntryMessageUser.messageId,
-          user: this.connectUser(chatEntryMessageUser.user),
-        },
+      create: message.newChatMembers.map(({ user }) => ({
+        user: this.connectUser(user),
       })),
     };
   }
