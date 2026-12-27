@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+const toolSchema = z.strictObject({
+  name: z.string().min(1),
+  arguments: z.record(z.string(), z.json()),
+});
 const options = {
   optional: z.boolean().optional(),
   repeat: z.boolean().optional(),
@@ -18,7 +22,7 @@ export const responseSchema = z.union([
     ),
   z.strictObject({ error: z.string().min(1), ...options }),
   z.strictObject({
-    tool: z.strictObject({ name: z.string().min(1), arguments: z.record(z.string(), z.json()) }),
+    tool: z.union([toolSchema, z.array(toolSchema).min(1)]),
     ...options,
   }),
 ]);
@@ -52,35 +56,45 @@ function stream(id: number, model: string, script: ResponseScript) {
   if ('error' in script)
     return Response.json({ error: { message: script.error } }, { status: 400 });
   const response = { model, id: 'resp_' + id, output: [] };
-  const item =
+  const output =
     'tool' in script
-      ? {
-          type: 'function_call',
-          id: 'fc_' + id,
-          name: script.tool.name,
-          arguments: '',
-          call_id: 'call_' + id,
-        }
-      : { type: 'message', role: 'assistant', content: [], id: 'msg_' + id };
-  const deltas =
-    'tool' in script
-      ? [
+      ? [script.tool].flat().flatMap((tool, index) => {
+          const suffix = index === 0 ? String(id) : id + '_' + (index + 1);
+          return [
+            {
+              type: 'response.output_item.added',
+              output_index: index,
+              item: {
+                type: 'function_call',
+                id: 'fc_' + suffix,
+                name: tool.name,
+                arguments: '',
+                call_id: 'call_' + suffix,
+              },
+            },
+            {
+              type: 'response.function_call_arguments.delta',
+              output_index: index,
+              delta: JSON.stringify(tool.arguments),
+            },
+          ];
+        })
+      : [
           {
-            type: 'response.function_call_arguments.delta',
+            type: 'response.output_item.added',
             output_index: 0,
-            delta: JSON.stringify(script.tool.arguments),
+            item: { type: 'message', role: 'assistant', content: [], id: 'msg_' + id },
           },
-        ]
-      : script.chunks.map((delta) => ({
-          type: 'response.output_text.delta',
-          delta,
-          content_index: 0,
-          output_index: 0,
-        }));
+          ...script.chunks.map((delta) => ({
+            type: 'response.output_text.delta',
+            delta,
+            content_index: 0,
+            output_index: 0,
+          })),
+        ];
   const events = [
     { type: 'response.created', response },
-    { type: 'response.output_item.added', item, output_index: 0 },
-    ...deltas,
+    ...output,
     'interrupt' in script && script.interrupt
       ? { type: 'error', error: { message: script.interrupt } }
       : { type: 'response.completed', response },
