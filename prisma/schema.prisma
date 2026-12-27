@@ -77,18 +77,35 @@ model ToolMessage {
 }
 
 model ScheduledMessage {
-  id          Int      @id @default(autoincrement())
-  chat        Chat     @relation(fields: [chatId], references: [id])
+  id          Int              @id @default(autoincrement())
+  chat        Chat             @relation(fields: [chatId], references: [id])
   chatId      BigInt
-  from        User     @relation(fields: [fromId], references: [id])
+  from        User             @relation(fields: [fromId], references: [id])
   fromId      BigInt
   sendAt      DateTime
-  scheduledAt DateTime @default(now())
+  scheduledAt DateTime         @default(now())
   text        String
+  receipt     ReminderReceipt?
 
   @@index([sendAt])
   @@index([chatId])
   @@index([fromId])
+}
+
+model ReminderReceipt {
+  id                  Int               @id @default(autoincrement())
+  chatId              BigInt
+  telegramMessageId   Int
+  seconds             BigInt
+  text                String
+  sendAt              DateTime
+  deliveredAt         DateTime?
+  announcementClaimed Boolean           @default(false)
+  scheduledMessage    ScheduledMessage? @relation(fields: [scheduledMessageId], references: [id], onDelete: SetNull)
+  scheduledMessageId  Int?              @unique
+
+  @@unique([chatId, telegramMessageId, seconds, text], name: "request")
+  @@index([deliveredAt])
 }
 
 model User {
