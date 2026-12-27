@@ -28,7 +28,9 @@ export class ToolCallAnnouncementNodeFactory {
       if (calls.length && !toolCalls.length) return {};
 
       const content =
-        typeof originalAIMessage.content === 'string' ? originalAIMessage.content : '';
+        toolCalls.length === calls.length && typeof originalAIMessage.content === 'string'
+          ? originalAIMessage.content
+          : '';
       const announcement = formatToolCallAnnouncement(toolCalls);
       const text = [content, announcement].filter((part) => part.trim()).join('\n');
       if (!text) return {};

@@ -9,7 +9,7 @@ import { PrismaBunSQLite } from '@synapsenwerkstatt/prisma-bun-sqlite-adapter';
 import { applyPendingMigrations } from '../Deploy/DatabaseMigrator.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { MessageRepository } from '../Repositories/MessageRepository.js';
-import { ReminderService } from './ReminderService.js';
+import { InvalidReminder, ReminderService } from './ReminderService.js';
 
 const epoch = Date.UTC(2026, 11, 27, 8);
 const week = 7 * 24 * 60 * 60 * 1000;
@@ -80,6 +80,25 @@ beforeEach(async () => {
 afterEach(async () => {
   await prisma.$disconnect();
   await rm(dir, { recursive: true, force: true });
+});
+
+test('invalid requests never enter the delivery queue', async () => {
+  const invalid = [
+    { text: '   ' },
+    { seconds: 0 },
+    { seconds: -1 },
+    { seconds: 1.5 },
+    { seconds: 2 ** 53 },
+  ];
+  await Promise.all(
+    invalid.map(async (value) => {
+      await expect(reminders.schedule({ ...input, ...value })).rejects.toBeInstanceOf(
+        InvalidReminder,
+      );
+    }),
+  );
+  expect(await prisma.scheduledMessage.count()).toBe(0);
+  expect(clock.timers).toHaveLength(0);
 });
 
 test('concurrent and replayed duplicates keep the same deadline, queue row, and announcement claim', async () => {

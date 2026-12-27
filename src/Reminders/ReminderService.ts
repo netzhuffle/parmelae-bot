@@ -24,6 +24,8 @@ interface ScheduledReminder {
   created: boolean;
 }
 
+export class InvalidReminder extends Error {}
+
 export class ReminderService {
   private readonly repository: ReminderRepository;
   private readonly scheduling = new Map<string, Promise<ScheduledReminder>>();
@@ -62,13 +64,13 @@ export class ReminderService {
     const now = this.clock.now();
     const deadline = new Date(now + seconds * 1000);
 
-    if (
-      !Number.isSafeInteger(seconds) ||
-      seconds <= 0 ||
-      !Number.isFinite(deadline.getTime()) ||
-      !message
-    ) {
-      throw new RangeError('A reminder needs a positive delay in whole seconds and nonempty text.');
+    if (!Number.isSafeInteger(seconds) || seconds <= 0 || !message) {
+      throw new InvalidReminder(
+        'A reminder needs a positive delay in whole seconds and nonempty text.',
+      );
+    }
+    if (!Number.isFinite(deadline.getTime())) {
+      throw new InvalidReminder('The reminder delay is too long. Choose an earlier deadline.');
     }
 
     const key = JSON.stringify([chatId.toString(), telegramMessageId, seconds, message]);

@@ -1,5 +1,6 @@
 import { Tool, type ToolRunnableConfig } from '@langchain/core/tools';
 
+import { InvalidReminder } from '../Reminders/ReminderService.js';
 import { ToolAnnouncementClaim } from '../ToolCallAnnouncement.js';
 import { getToolContext } from '../ToolContext.js';
 
@@ -8,19 +9,6 @@ const INPUT_FORMAT =
   'Input should be a comma separated list of “integer amount of seconds in the future”,“message text”.';
 
 export const SCHEDULE_MESSAGE_TOOL_NAME = 'schedule-message';
-
-function parseSchedule(arg: string) {
-  const commaIndex = arg.indexOf(',');
-  const text = arg.slice(commaIndex + 1).trim();
-  if (commaIndex < 0 || !text) return `Error: Invalid input. ${INPUT_FORMAT}`;
-
-  const delay = arg.slice(0, commaIndex);
-  const seconds = Number(delay);
-  if (!NUMERIC_REGEXP.test(delay) || seconds < 1 || !Number.isSafeInteger(seconds)) {
-    return `Error: Invalid input. ${INPUT_FORMAT} First value must be a positive integer. Use the “date-time” tool if you need to get the current time for calculation purposes.`;
-  }
-  return { seconds, text };
-}
 
 export class ScheduleMessageTool extends Tool {
   name = SCHEDULE_MESSAGE_TOOL_NAME;
@@ -32,8 +20,10 @@ export class ScheduleMessageTool extends Tool {
     _runManager?: unknown,
     config: ToolRunnableConfig = {},
   ): Promise<[string, ToolAnnouncementClaim | null]> {
-    const schedule = parseSchedule(arg);
-    if (typeof schedule === 'string') return [schedule, null];
+    const comma = arg.indexOf(',');
+    if (comma < 0 || !NUMERIC_REGEXP.test(arg.slice(0, comma))) {
+      return [`Error: Invalid input. ${INPUT_FORMAT}`, null];
+    }
 
     const { reminders, chatId, userId, telegramMessageId } = getToolContext(config);
     let receipt;
@@ -42,9 +32,11 @@ export class ScheduleMessageTool extends Tool {
         chatId,
         fromId: userId,
         telegramMessageId,
-        ...schedule,
+        seconds: Number(arg.slice(0, comma)),
+        text: arg.slice(comma + 1),
       });
     } catch (error) {
+      if (error instanceof InvalidReminder) return [`Error: Invalid input. ${error.message}`, null];
       throw new Error('Failed scheduling the message.', { cause: error });
     }
 

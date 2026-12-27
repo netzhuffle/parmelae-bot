@@ -39,7 +39,7 @@ function createConfig() {
 }
 
 describe('ScheduleMessageTool', () => {
-  it('uses the requester, trims the text and confirms the stored deadline', async () => {
+  it('passes the requester and full text and confirms the stored deadline', async () => {
     const { config, reminders } = createConfig();
     const tool = new ScheduleMessageTool();
     expect(await tool.invoke(input, config)).toBe(success);
@@ -49,27 +49,23 @@ describe('ScheduleMessageTool', () => {
           chatId: 456n,
           fromId: 789n,
           telegramMessageId: 123,
-          text: 'Meet Bob, outside',
+          text: '  Meet Bob, outside  ',
           seconds: 60,
         },
       ],
     ]);
   });
 
-  it.each([
-    '',
-    '60',
-    '60,  ',
-    '0,test',
-    '-1,test',
-    '1.5,test',
-    '1e2,test',
-    '9007199254740992,test',
-  ])('rejects invalid input %s', async (arg) => {
-    const { config, reminders } = createConfig();
-    expect(await new ScheduleMessageTool().invoke(arg, config)).toContain('Error: Invalid input.');
-    expect(reminders.schedule).not.toHaveBeenCalled();
-  });
+  it.each(['', '60', '-1,test', '1.5,test', '1e2,test'])(
+    'rejects invalid input %s',
+    async (arg) => {
+      const { config, reminders } = createConfig();
+      expect(await new ScheduleMessageTool().invoke(arg, config)).toContain(
+        'Error: Invalid input.',
+      );
+      expect(reminders.schedule).not.toHaveBeenCalled();
+    },
+  );
 
   it('announces and persists only successful claims in order while returning every output', async () => {
     const { config, reminders } = createConfig();
@@ -88,7 +84,7 @@ describe('ScheduleMessageTool', () => {
           call('first'),
           { id: 'time', name: 'date-time', args: {} },
           call('duplicate'),
-          call('invalid', '0,x'),
+          call('invalid', '-1,x'),
         ],
       ],
     );
