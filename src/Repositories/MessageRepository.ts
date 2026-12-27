@@ -125,27 +125,13 @@ export class MessageRepository {
     });
   }
 
-  /**
-   * Deletes and returns old messages.
-   * @return The deleted messages
-   */
-  async deleteOld(): Promise<MessageWithUser[]> {
-    const date7DaysAgo = new Date(Date.now() - SEVEN_DAYS_IN_MILLISECONDS);
-    const where7DaysAgo: Prisma.MessageWhereInput = {
-      sentAt: {
-        lt: date7DaysAgo,
-      },
-    };
-    const messagesToDelete = await this.prisma.message.findMany({
-      where: where7DaysAgo,
-      include: {
-        from: true,
-      },
+  deleteOld(): Promise<MessageWithUser[]> {
+    const where = { sentAt: { lt: new Date(Date.now() - SEVEN_DAYS_IN_MILLISECONDS) } };
+    return this.prisma.$transaction(async (tx) => {
+      const expired = await tx.message.findMany({ where, include: { from: true } });
+      await tx.message.deleteMany({ where });
+      return expired;
     });
-    await this.prisma.message.deleteMany({
-      where: where7DaysAgo,
-    });
-    return messagesToDelete;
   }
 
   async updateToolCalls(
