@@ -2,11 +2,9 @@ import { injectable } from 'inversify';
 
 import { AllowlistedReplyStrategy } from '../AllowlistedReplyStrategy.js';
 import { Config } from '../Config.js';
-import { ReplyGenerator } from '../MessageGenerators/ReplyGenerator.js';
-import { MessageRepository } from '../Repositories/MessageRepository.js';
+import { GeneratedReplyDelivery } from '../GeneratedReplyDelivery.js';
 import { TelegramMessage, TelegramMessageWithRelations } from '../Repositories/Types.js';
 import { renderTelegramMarkdownSource } from '../TelegramMarkdownSource.js';
-import { TelegramService } from '../TelegramService.js';
 
 /**
  * Handles messages mentioning or replying to the bot in allowlisted chats.
@@ -14,9 +12,7 @@ import { TelegramService } from '../TelegramService.js';
 @injectable()
 export class BotMentionReplyStrategy extends AllowlistedReplyStrategy {
   constructor(
-    private readonly telegram: TelegramService,
-    private readonly replyGenerator: ReplyGenerator,
-    private readonly messageRepository: MessageRepository,
+    private readonly delivery: GeneratedReplyDelivery,
     config: Config,
   ) {
     super(config);
@@ -31,21 +27,7 @@ export class BotMentionReplyStrategy extends AllowlistedReplyStrategy {
     );
   }
 
-  async handle(message: TelegramMessage): Promise<void> {
-    void this.telegram.sendTyping(message.chatId);
-    const streamSession = this.telegram.createModelTextSession(
-      message.chatId,
-      message.telegramMessageId,
-    );
-    const announceToolCall = async (text: string): Promise<number | null> => {
-      return this.telegram.send(text, message.chatId);
-    };
-    const response = await this.replyGenerator.generate(message, announceToolCall, streamSession);
-    const replyMessageId = await streamSession.sendFinalText(response.text);
-
-    await this.messageRepository.updateToolCallMessages(
-      replyMessageId,
-      response.toolCallMessageIds,
-    );
+  handle(message: TelegramMessage): Promise<void> {
+    return this.delivery.deliver({ trigger: message, conversationEndpointId: message.id });
   }
 }

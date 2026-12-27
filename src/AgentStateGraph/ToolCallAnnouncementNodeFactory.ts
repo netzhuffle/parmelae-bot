@@ -14,12 +14,9 @@ import { StateAnnotation } from './StateAnnotation.js';
 export class ToolCallAnnouncementNodeFactory {
   /**
    * Creates the node for announcing tool calls.
-   * @param announceToolCall - The function to call with the announcement string. Returns the database message ID, or null if no message was stored.
+   * @param announceToolCall - The function to call with the announcement string. Returns the database message ID.
    */
-  create(
-    announceToolCall: (text: string) => Promise<number | null>,
-    schedule?: ScheduleMessageTool,
-  ) {
+  create(announceToolCall: (text: string) => Promise<number>, schedule?: ScheduleMessageTool) {
     return async ({ messages }: typeof StateAnnotation.State) => {
       const lastMessage = messages[messages.length - 1] as AIMessage;
       const toolCalls = (lastMessage.tool_calls ?? []).filter(
@@ -32,7 +29,7 @@ export class ToolCallAnnouncementNodeFactory {
       if (text) {
         const messageId = await announceToolCall(text);
 
-        if (messageId !== null && toolCalls.length > 0) {
+        if (toolCalls.length > 0) {
           return {
             toolExecution: {
               announcementMessageId: messageId,

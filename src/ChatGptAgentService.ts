@@ -39,6 +39,8 @@ import { SCHEDULE_MESSAGE_TOOL_NAME, ScheduleMessageTool } from './Tools/Schedul
 import { ScheduleMessageToolFactory } from './Tools/ScheduleMessageToolFactory.js';
 import { WebBrowserToolFactory } from './Tools/WebBrowserToolFactory.js';
 
+type ToolTrigger = Pick<MessageModel, 'chatId' | 'fromId'>;
+
 export interface ChatGptAgentResponse {
   message: ChatGptMessage;
   toolCallMessageIds: number[];
@@ -82,16 +84,16 @@ export class ChatGptAgentService {
   }
 
   async generate(
-    message: MessageModel,
+    trigger: ToolTrigger,
     conversation: Conversation,
-    announceToolCall: (text: string) => Promise<number | null>,
+    announceToolCall: (text: string) => Promise<number>,
     identity: Identity,
-    streamSink?: StreamingTextSink,
+    streamSink: StreamingTextSink,
   ): Promise<ChatGptAgentResponse> {
-    const tools = this.buildTools(identity, message);
+    const tools = this.buildTools(identity, trigger);
     try {
       return await this.getReply(
-        message,
+        trigger,
         identity.systemPrompt,
         conversation,
         announceToolCall,
@@ -100,7 +102,7 @@ export class ChatGptAgentService {
       );
     } catch (error) {
       ErrorService.log(error);
-      await streamSink?.reset().catch(() => undefined);
+      await streamSink.reset().catch(() => undefined);
       return {
         message: {
           role: ChatGptRoles.Assistant,
@@ -111,7 +113,7 @@ export class ChatGptAgentService {
     }
   }
 
-  private buildTools(identity: Identity, message: MessageModel): (StructuredTool | Tool)[] {
+  private buildTools(identity: Identity, trigger: ToolTrigger): (StructuredTool | Tool)[] {
     const criticalToolNames = new Set([SCHEDULE_MESSAGE_TOOL_NAME, INTERMEDIATE_ANSWER_TOOL_NAME]);
     const conflictingTools: string[] = [];
     const identityTools = identity.tools.filter((tool) => {
@@ -129,18 +131,18 @@ export class ChatGptAgentService {
     return [
       ...this.tools,
       ...identityTools,
-      this.scheduleMessageToolFactory.create(message.chatId, message.fromId),
-      this.intermediateAnswerToolFactory.create(message.chatId),
+      this.scheduleMessageToolFactory.create(trigger.chatId, trigger.fromId),
+      this.intermediateAnswerToolFactory.create(trigger.chatId),
     ];
   }
 
   private async getReply(
-    message: MessageModel,
+    trigger: ToolTrigger,
     systemPrompt: string,
     conversation: Conversation,
-    announceToolCall: (text: string) => Promise<number | null>,
+    announceToolCall: (text: string) => Promise<number>,
     tools: (StructuredTool | Tool)[],
-    streamSink?: StreamingTextSink,
+    streamSink: StreamingTextSink,
   ): Promise<ChatGptAgentResponse> {
     const schedule = tools.find((tool) => tool instanceof ScheduleMessageTool);
     const agent = this.agentStateGraphFactory.create({
@@ -153,8 +155,8 @@ export class ChatGptAgentService {
     const config = {
       configurable: {
         runCommand: this.runCommand,
-        chatId: message.chatId,
-        userId: message.fromId,
+        chatId: trigger.chatId,
+        userId: trigger.fromId,
         telegramService: this.telegramService,
         dallEService: this.dallEService,
         dallEPromptGenerator: this.dallEPromptGenerator,
@@ -171,19 +173,6 @@ export class ChatGptAgentService {
       toolCallMessageIds: schedule?.announcementIds ?? [],
       messages: [new SystemMessage(systemPrompt), ...conversation.messages],
     };
-    if (!streamSink) {
-      const agentOutput = await agent.invoke(input, config);
-      const content = getLastAiMessageTextContent(agentOutput.messages);
-      assert(content !== null, 'Agent output must include an assistant message.');
-      return {
-        message: {
-          role: ChatGptRoles.Assistant,
-          content,
-        },
-        toolCallMessageIds: agentOutput.toolCallMessageIds,
-      };
-    }
-
     let latestState: {
       messages: unknown[];
       toolCallMessageIds: number[];

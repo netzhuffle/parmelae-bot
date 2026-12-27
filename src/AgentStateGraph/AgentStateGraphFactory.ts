@@ -37,7 +37,7 @@ export class AgentStateGraphFactory {
     tools: (StructuredTool | Tool)[];
     schedule?: ScheduleMessageTool;
     llm: ChatOpenAI;
-    announceToolCall: (text: string) => Promise<number | null>;
+    announceToolCall: (text: string) => Promise<number>;
   }) {
     const model = llm.bindTools(tools);
 

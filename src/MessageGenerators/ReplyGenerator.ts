@@ -4,10 +4,15 @@ import { BotIdentityContext } from '../BotIdentityContext.js';
 import { ChatGptAgentService } from '../ChatGptAgentService.js';
 import { Config } from '../Config.js';
 import { ConversationService } from '../ConversationService.js';
-import { MessageModel } from '../generated/prisma/models/Message.js';
+import type { TelegramMessage } from '../Repositories/Types.js';
 import { StreamingTextSink } from '../StreamingTextSink.js';
 import { Identity } from './Identities/Identity.js';
 import { SchiParmelaeIdentity } from './Identities/SchiParmelaeIdentity.js';
+
+export interface GeneratedReplyRequest {
+  trigger: TelegramMessage;
+  conversationEndpointId: number;
+}
 
 export interface ReplyGeneratorResponse {
   text: string;
@@ -23,31 +28,22 @@ export class ReplyGenerator {
     private readonly schiParmelaeIdentity: SchiParmelaeIdentity,
   ) {}
 
-  /**
-   * Asks GPT to generate a reply using the current identity for the chat.
-   *
-   * Executes commands within the reply.
-   *
-   * @param message - The message to reply to
-   * @param announceToolCall - A callback to announce tool calls
-   * @return The reply text and tool call message IDs
-   */
   async generate(
-    message: MessageModel,
-    announceToolCall: (text: string) => Promise<number | null>,
-    streamSink?: StreamingTextSink,
+    { trigger, conversationEndpointId }: GeneratedReplyRequest,
+    announceToolCall: (text: string) => Promise<number>,
+    streamSink: StreamingTextSink,
   ): Promise<ReplyGeneratorResponse> {
-    const identity = this.getIdentityForChat(message.chatId);
+    const identity = this.getIdentityForChat(trigger.chatId);
     const botContext: BotIdentityContext = {
       username: this.config.primaryBot.username,
     };
     const conversation = await this.conversation.getConversation(
-      message.id,
+      conversationEndpointId,
       identity.conversationLength,
       botContext,
     );
     const completion = await this.chatGptAgent.generate(
-      message,
+      trigger,
       conversation,
       announceToolCall,
       identity,

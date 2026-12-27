@@ -40,43 +40,56 @@ journey(
   },
 );
 
-journey(
-  'comments include tool announcements inline while a random reply announces separately',
-  async (launch) => {
+for (const { text, endpoint, random } of [
+  { text: '/comment@TestBot', endpoint: 'What time is it?' },
+  { text: '@TestBot', endpoint: 'What time is it?' },
+  { text: '@TestBot time?', endpoint: '@TestBot time?' },
+  { text: 'Time again?', endpoint: 'Time again?', random: true },
+]) {
+  journey(`${text} delivers a separate tool announcement and a formatted reply`, async (launch) => {
     const session = await launch();
     await withSession(session, async () => {
       await session.send({ text: 'What time is it?' });
-      await session.plan([
-        clock,
-        { chunks: ['Nine'] },
-        clock,
-        { chunks: ['Still nine'] },
-        clock,
-        { chunks: ['Also nine'] },
+      await session.plan([clock, { chunks: ['*Nine*', ' o’clock'], delays: [0, 50] }]);
+      if (random) await session.random(0);
+      await session.send({ text, replyTo: 1 });
+      await session.advance(30);
+      const pending = await session.inspect();
+      expect(pending.events).toMatchObject([
+        { method: 'sendChatAction', payload: { action: 'typing' } },
+        { method: 'sendMessage', payload: { text: '[date-time]' } },
+        {
+          method: 'sendMessageDraft',
+          payload: { text: 'Nine', entities: [{ type: 'bold', offset: 0, length: 4 }] },
+        },
       ]);
-      await session.send({ text: '/comment@TestBot', replyTo: 1 });
-      await session.send({ text: '@TestBot', replyTo: 1 });
-      await session.random(0);
-      await session.send({ text: 'Time again?' });
+      await session.advance(20);
       const { messages, turns, history } = await session.inspect();
-      expect(messages.filter((m) => m.from.is_bot)).toMatchObject([
-        { text: '[date-time]\nNine', reply_to_message: { message_id: 2 } },
-        { text: '[date-time]\nStill nine', reply_to_message: { message_id: 4 } },
+      expect(messages.slice(2)).toMatchObject([
         { text: '[date-time]' },
-        { text: 'Also nine', reply_to_message: { message_id: 6 } },
+        {
+          text: 'Nine o’clock',
+          entities: [{ type: 'bold', offset: 0, length: 4 }],
+          reply_to_message: { message_id: 2 },
+        },
       ]);
-      expect(turns).toHaveLength(6);
-      for (const index of [1, 3, 5])
-        expect(turns[index].request.input.at(-1)).toMatchObject({
-          type: 'function_call_output',
-          output: 'It is 1/1/2026, 9:00:00 AM local time in Switzerland.',
-        });
-      expect(history.find((row) => row.telegramMessageId === 7)?.messageAfterToolCallsId).toBe(
-        history.at(-1)?.id,
-      );
+      expect(messages[2].reply_to_message).toBeUndefined();
+      expect(turns).toHaveLength(2);
+      expect(turns[0].request.input.at(-1)).toMatchObject({ role: 'user', content: endpoint });
+      const output = 'It is 1/1/2026, 9:00:00 AM local time in Switzerland.';
+      expect(turns[1].request.input.at(-1)).toMatchObject({ type: 'function_call_output', output });
+      expect(history.slice(2)).toMatchObject([
+        {
+          telegramMessageId: 3,
+          messageAfterToolCallsId: history[3].id,
+          toolCalls: [{ name: 'date-time', id: 'call_1' }],
+          toolMessages: [{ toolCallId: 'call_1', text: output }],
+        },
+        { telegramMessageId: 4, text: '*Nine* o’clock', replyToMessageId: history[1].id },
+      ]);
     });
-  },
-);
+  });
+}
 
 journey(
   'an allowed private command answers while a denied reply to the bot stays silent',

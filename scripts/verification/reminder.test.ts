@@ -4,6 +4,38 @@ import { journey } from './journey.js';
 import { replay } from './replay.js';
 import { withSession } from './session.js';
 
+for (const [text, failed] of [
+  ['/comment@TestBot', false],
+  ['@TestBot', false],
+  ['/comment@TestBot', true],
+] as const) {
+  const outcome = failed ? 'failure' : 'success';
+  journey(`${text} schedules once for the requester on follow-up ${outcome}`, async (launch) => {
+    const session = await launch();
+    await withSession(session, async () => {
+      await session.send({ userId: 3, firstName: 'Bob', text: 'Meet in ten minutes' });
+      await session.plan([
+        { tool: { name: 'schedule-message', arguments: { input: '600,Meeting' } } },
+        failed ? { error: 'Request rejected' } : { chunks: ['Saved'] },
+      ]);
+      await session.send({ userId: 2, text, replyTo: 1 });
+      if (failed) expect(await session.advance(30)).toEqual({ type: 'settled' });
+      const { turns, reminders, messages, history } = await session.inspect();
+      expect(turns).toHaveLength(2);
+      expect(turns[0].request.input.at(-1)).toMatchObject({ content: 'Meet in ten minutes' });
+      expect(reminders).toMatchObject([{ chatId: '-42', fromId: '2', text: 'Meeting' }]);
+      expect(messages.slice(2)).toMatchObject([
+        { text: '[schedule-message: {input: 600,Meeting}]' },
+        {
+          text: failed ? 'Fehler: 400 Request rejected' : 'Saved',
+          reply_to_message: { message_id: 2 },
+        },
+      ]);
+      expect(history[2].messageAfterToolCallsId).toBe(failed ? null : history[3].id);
+    });
+  });
+}
+
 journey(
   'a group reminder survives restart and fires once at its deadline',
   async (launch) => {
