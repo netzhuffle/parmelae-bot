@@ -4,10 +4,13 @@ import { OpenAIEmbeddings } from '@langchain/openai';
 import { PrismaBunSQLite } from '@synapsenwerkstatt/prisma-bun-sqlite-adapter';
 import { Container } from 'inversify';
 
+import { BackgroundTasks } from './BackgroundTasks.js';
 import { Config } from './Config.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { GptModels, GptModelsProvider, GptModelsSettings } from './GptModelsProvider.js';
+import { ReminderService } from './Reminders/ReminderService.js';
 import { getDatabaseUrl } from './RuntimePaths.js';
+import { TelegramService } from './TelegramService.js';
 import { RUN_COMMAND, runCommand, type RunCommand } from './Tools/minecraftServerCommand.js';
 
 export function createContainer(
@@ -20,6 +23,14 @@ export function createContainer(
   });
 
   container.bind(Config).toConstantValue(config);
+  container.bind(ReminderService).toDynamicValue((context) => {
+    const telegram = context.get(TelegramService);
+    return new ReminderService(
+      context.get(PrismaClient),
+      context.get(BackgroundTasks),
+      (text, chatId) => telegram.send(text, chatId),
+    );
+  });
   container.bind<RunCommand>(RUN_COMMAND).toConstantValue(execute);
   container.bind(GptModelsProvider).toDynamicValue(
     () =>

@@ -1,8 +1,9 @@
 import { beforeEach, describe, it, mock, expect } from 'bun:test';
 
+import { TelegramError } from 'telegraf';
+
 import { Commands } from './Command.js';
 import { CommandService } from './CommandService.js';
-import { MessageModel } from './generated/prisma/models/Message.js';
 import { ReplyGenerator } from './MessageGenerators/ReplyGenerator.js';
 import { TelegramMessageWithReplyTo } from './Repositories/Types.js';
 import { StreamingTextSink } from './StreamingTextSink.js';
@@ -23,7 +24,7 @@ describe('CommandService', () => {
       id: 123,
       telegramMessageId: 123,
       chatId: BigInt(456),
-      fromId: BigInt(789),
+      fromId: BigInt(999),
       sentAt: new Date(),
       editedAt: null,
       replyToMessageId: null,
@@ -57,13 +58,12 @@ describe('CommandService', () => {
         return;
       },
     };
-    replyGenerator.generate = mock(
-      async (
-        replyTarget: MessageModel,
-        announceToolCall: (text: string) => Promise<number | null>,
-      ) => {
-        expect(replyTarget.id).toBe(messageToReplyTo.id);
-        const messageId = await announceToolCall('Using tool X');
+    const release = mock(async () => undefined);
+    replyGenerator.generate = mock<ReplyGenerator['generate']>(
+      async (request, announceToolCall, _stream, conversationMessageId) => {
+        expect(request).toBe(message);
+        expect(conversationMessageId).toBe(messageToReplyTo.id);
+        const messageId = await announceToolCall('Using tool X', release);
         expect(messageId).toBeNull();
         return {
           text: 'This is a comment',
@@ -72,9 +72,22 @@ describe('CommandService', () => {
       },
     );
 
-    const result = await commandService.execute(Commands.Comment, message, streamSink);
-
-    expect(result).toBe('Using tool X\nThis is a comment');
+    const send = mock(async (_text: string) => 42);
+    await commandService.execute(Commands.Comment, message, send, streamSink);
+    expect(send.mock.calls).toEqual([['Using tool X\nThis is a comment']]);
     expect(streamedText).toEqual(['Using tool X\n']);
+    expect(release).not.toHaveBeenCalled();
+
+    send.mockRejectedValueOnce(new Error('Unknown outcome'));
+    await expect(commandService.execute(Commands.Comment, message, send)).rejects.toThrow(
+      'Unknown outcome',
+    );
+    expect(release).not.toHaveBeenCalled();
+
+    send.mockRejectedValueOnce(new TelegramError({ error_code: 403, description: 'Forbidden' }));
+    await expect(commandService.execute(Commands.Comment, message, send)).rejects.toThrow(
+      'Forbidden',
+    );
+    expect(release).toHaveBeenCalledTimes(1);
   });
 });
