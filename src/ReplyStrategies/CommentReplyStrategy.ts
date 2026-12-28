@@ -36,7 +36,11 @@ export class CommentReplyStrategy extends AllowlistedReplyStrategy {
       message.chatId,
       message.telegramMessageId,
     );
-    const reply = await this.command.execute(Commands.Comment, message, streamSession);
-    await streamSession.sendFinalText(reply);
+    await this.command.execute(
+      Commands.Comment,
+      message,
+      (text) => streamSession.sendFinalText(text),
+      streamSession,
+    );
   }
 }

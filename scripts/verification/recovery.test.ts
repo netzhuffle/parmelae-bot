@@ -85,7 +85,7 @@ journey(
 );
 
 journey(
-  'malformed tool arguments reach the model as a stored error without scheduling a reminder',
+  'malformed tool arguments reach the model without announcing or scheduling a reminder',
   async (launch) => {
     const session = await launch();
     await withSession(session, async () => {
@@ -97,24 +97,9 @@ journey(
       await session.send({ text: '@TestBot remind me' });
       const { messages, history, turns, reminders } = await session.inspect();
       expect(reminders).toEqual([]);
-      expect(messages.map((m) => m.text)).toEqual([
-        '@TestBot remind me',
-        '[schedule-message: {input: 123}]',
-        'Please specify a delay',
-      ]);
-      expect(history).toHaveLength(3);
-      const [question, announcement, reply] = history;
-      expect(announcement).toMatchObject({
-        toolCalls: [{ id: 'call_1', name: 'schedule-message', args }],
-        toolMessages: [
-          {
-            messageId: announcement.id,
-            toolCallId: 'call_1',
-            text: expect.stringContaining('Expected string, received number'),
-          },
-        ],
-        messageAfterToolCallsId: reply.id,
-      });
+      expect(messages.map((m) => m.text)).toEqual(['@TestBot remind me', 'Please specify a delay']);
+      expect(history).toHaveLength(2);
+      const [question, reply] = history;
       expect(reply).toMatchObject({
         text: 'Please specify a delay',
         replyToMessageId: question.id,
@@ -130,12 +115,30 @@ journey(
         {
           type: 'function_call_output',
           call_id: 'call_1',
-          output: announcement.toolMessages[0].text,
+          output: expect.stringContaining('Expected string, received number'),
         },
       ]);
     });
   },
 );
+
+journey('an unrepresentable deadline gives the model a recoverable error', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    await session.plan([
+      { tool: { name: 'schedule-message', arguments: { input: '9007199254740991,Meet Bob' } } },
+      { chunks: ['Please choose a shorter delay'] },
+    ]);
+    await session.send({ text: '@TestBot remind me' });
+    const { reminders, messages, turns } = await session.inspect();
+    expect(reminders).toEqual([]);
+    expect(messages.slice(1)).toMatchObject([{ text: 'Please choose a shorter delay' }]);
+    expect(turns[1].request.input.at(-1)).toMatchObject({
+      type: 'function_call_output',
+      output: expect.stringContaining('delay is too long'),
+    });
+  });
+});
 
 journey('a rejected request gives the sender one error', async (launch) => {
   const session = await launch();

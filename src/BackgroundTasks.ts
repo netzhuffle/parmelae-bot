@@ -13,6 +13,10 @@ export class BackgroundTasks {
   private readonly running = new Set<Promise<void>>();
   private failures?: unknown[];
 
+  now(): number {
+    return Date.now();
+  }
+
   captureFailures(): void {
     this.failures = [];
   }

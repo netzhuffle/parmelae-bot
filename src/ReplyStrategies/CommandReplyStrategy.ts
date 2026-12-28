@@ -32,8 +32,9 @@ export class CommandReplyStrategy extends AllowlistedReplyStrategy {
     assert(commandMatches && commandMatches.length >= 2);
     const command = this.getCommand(commandMatches[1]);
 
-    const reply = await this.command.execute(command, message);
-    await this.telegram.replyBotText(reply, message);
+    await this.command.execute(command, message, (text) =>
+      this.telegram.replyBotText(text, message),
+    );
   }
 
   private getCommand(command: string): Command {

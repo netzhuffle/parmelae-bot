@@ -8,6 +8,8 @@ export function createTestToolConfig(context: Partial<ToolContext>): {
       runCommand: undefined,
       chatId: undefined,
       userId: undefined,
+      telegramMessageId: undefined,
+      reminders: undefined,
       telegramService: undefined,
       dallEService: undefined,
       dallEPromptGenerator: undefined,

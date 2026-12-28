@@ -1,148 +1,176 @@
-import { beforeEach, afterEach, describe, it, expect, jest } from 'bun:test';
+import { describe, it, expect, mock, spyOn } from 'bun:test';
 
-import { BackgroundTasks } from '../BackgroundTasks.js';
-import { ScheduledMessageRepositoryFake } from '../Fakes/ScheduledMessageRepositoryFake.js';
-import { TelegramServiceFake } from '../Fakes/TelegramServiceFake.js';
-import type { ScheduledMessageRepository } from '../Repositories/ScheduledMessageRepository.js';
-import { ScheduledMessageService } from '../ScheduledMessageService.js';
+import { AIMessage, ToolMessage } from '@langchain/core/messages';
+import type { ChatOpenAI } from '@langchain/openai';
+import { TelegramError } from 'telegraf';
+
+import { AgentStateGraphFactory } from '../AgentStateGraph/AgentStateGraphFactory.js';
+import { ModelNodeFactory } from '../AgentStateGraph/ModelNodeFactory.js';
+import { ToolCallAnnouncementNodeFactory } from '../AgentStateGraph/ToolCallAnnouncementNodeFactory.js';
+import { ToolResponsePersistenceNodeFactory } from '../AgentStateGraph/ToolResponsePersistenceNodeFactory.js';
+import { ToolsNodeFactory } from '../AgentStateGraph/ToolsNodeFactory.js';
+import { ErrorService } from '../ErrorService.js';
+import { createTestToolConfig } from '../Fakes/createTestToolConfig.js';
+import type { MessageRepository } from '../Repositories/MessageRepository.js';
+import type { ToolContext } from '../ToolContext.js';
+import { dateTimeTool } from './dateTimeTool.js';
 import { ScheduleMessageTool } from './ScheduleMessageTool.js';
 
+const receipt = { id: 5, sendAt: new Date('2024-01-15T12:01:00Z'), created: true };
+const request = { chatId: 456n, userId: 789n, telegramMessageId: 123 };
+const input = '60,  Meet Bob, outside  ';
+const success = 'Successfully scheduled message for 15.1.2024, 13:01:00 CET.';
+
+function createConfig() {
+  let claimed = false;
+  const reminders = {
+    schedule: mock<ToolContext['reminders']['schedule']>(async () => receipt),
+    claimAnnouncement: async () => {
+      if (claimed) return false;
+      claimed = true;
+      return true;
+    },
+    releaseAnnouncement: async () => {
+      claimed = false;
+    },
+  };
+  const { configurable } = createTestToolConfig({ ...request, reminders });
+  return { config: { configurable: { ...configurable } }, reminders };
+}
+
 describe('ScheduleMessageTool', () => {
-  let scheduleMessageTool: ScheduleMessageTool;
-  let repository: ScheduledMessageRepositoryFake;
-  let telegram: TelegramServiceFake;
-  let background: BackgroundTasks;
-  const chatId = BigInt(456);
-  const fromId = BigInt(789);
+  it('passes the requester and full text and confirms the stored deadline', async () => {
+    const { config, reminders } = createConfig();
+    const tool = new ScheduleMessageTool();
+    expect(await tool.invoke(input, config)).toBe(success);
+    expect(reminders.schedule.mock.calls).toEqual([
+      [
+        {
+          chatId: 456n,
+          fromId: 789n,
+          telegramMessageId: 123,
+          text: '  Meet Bob, outside  ',
+          seconds: 60,
+        },
+      ],
+    ]);
+  });
 
-  beforeEach(() => {
-    jest.useFakeTimers();
-    repository = new ScheduledMessageRepositoryFake();
-    telegram = new TelegramServiceFake();
-    background = new BackgroundTasks();
-    const scheduledMessageRepository = repository as unknown as ScheduledMessageRepository;
-    const service = new ScheduledMessageService(scheduledMessageRepository, telegram, background);
-    scheduleMessageTool = new ScheduleMessageTool(
-      scheduledMessageRepository,
-      service,
-      chatId,
-      fromId,
+  it.each(['', '60', '-1,test', '1.5,test', '1e2,test'])(
+    'rejects invalid input %s',
+    async (arg) => {
+      const { config, reminders } = createConfig();
+      expect(await new ScheduleMessageTool().invoke(arg, config)).toContain(
+        'Error: Invalid input.',
+      );
+      expect(reminders.schedule).not.toHaveBeenCalled();
+    },
+  );
+
+  it('announces and persists only successful claims in order while returning every output', async () => {
+    const { config, reminders } = createConfig();
+    reminders.schedule.mockRejectedValueOnce(new Error('Database error'));
+    const announcements: string[] = [];
+    const updateToolCalls = mock<MessageRepository['updateToolCalls']>(async () => undefined);
+    const graph = createGraph(
+      async (text) => {
+        announcements.push(text);
+        return announcements.length;
+      },
+      updateToolCalls,
+      [
+        [call('failed')],
+        [
+          call('first'),
+          { id: 'time', name: 'date-time', args: {} },
+          call('duplicate'),
+          call('invalid', '-1,x'),
+        ],
+      ],
     );
+
+    const output = await graph.invoke({ messages: [], toolCallMessageIds: [] }, config);
+    const results = output.messages.filter((message) => ToolMessage.isInstance(message));
+    expect(results.map((message) => [message.tool_call_id, message.content])).toEqual([
+      ['failed', expect.stringContaining('Failed scheduling the message.')],
+      ['first', success],
+      ['time', expect.stringContaining('Switzerland')],
+      ['duplicate', success],
+      ['invalid', expect.stringContaining('Error: Invalid input.')],
+    ]);
+    expect(announcements).toEqual([`[schedule-message: {input: ${input}}]\n[date-time]`]);
+    expect(output.toolCallMessageIds).toEqual([1]);
+    expect(updateToolCalls.mock.calls).toEqual([
+      [
+        1,
+        [call('first'), { id: 'time', name: 'date-time', args: {} }],
+        [
+          { toolCallId: 'first', text: success },
+          { toolCallId: 'time', text: expect.stringContaining('Switzerland') },
+        ],
+      ],
+    ]);
   });
 
-  afterEach(() => {
-    jest.useRealTimers();
-    repository.reset();
-  });
-
-  describe('_call', () => {
-    it('should schedule message with valid input', async () => {
-      const now = new Date('2024-01-15T12:00:00Z');
-      jest.setSystemTime(now);
-
-      const seconds = 60;
-      const messageText = 'Test reminder';
-      const input = `${seconds},${messageText}`;
-
-      const result: string = await scheduleMessageTool.invoke(input);
-
-      expect(repository.createCallArgs.length).toBeGreaterThan(0);
-      const createCall = repository.createCallArgs[0];
-      if (createCall) {
-        expect(createCall.text).toBe(messageText);
-        expect(createCall.chatId).toBe(chatId);
-        expect(createCall.fromId).toBe(fromId);
+  it.each([
+    [new TelegramError({ error_code: 429, description: 'Slow down' }), true],
+    [new TelegramError({ error_code: 502, description: 'Bad gateway' }), false],
+    [new Error('Connection lost after send'), false],
+  ] as const)('only releases the claim after a definite rejection %s', async (failure, retry) => {
+    const { config } = createConfig();
+    const announce = mock(async () => 789);
+    announce.mockRejectedValueOnce(failure);
+    const updateToolCalls = mock<MessageRepository['updateToolCalls']>(async () => undefined);
+    const log = spyOn(ErrorService, 'log').mockImplementation(() => undefined);
+    const run = () =>
+      createGraph(announce, updateToolCalls, [[call('first')]]).invoke(
+        { messages: [], toolCallMessageIds: [] },
+        config,
+      );
+    try {
+      if (retry) {
+        expect(
+          (await run()).messages.find((message) => ToolMessage.isInstance(message))?.content,
+        ).toBe(success);
+      } else {
+        await expect(run()).rejects.toThrow(failure.message);
       }
-
-      const timerCount = jest.getTimerCount();
-      expect(timerCount).toBeGreaterThan(0);
-
-      expect(result).toContain('Successfully scheduled message for');
-      expect(result).toContain('CET');
-    });
-
-    it('should return error for input without comma', async () => {
-      const input = '60Test reminder';
-
-      const result: string = await scheduleMessageTool.invoke(input);
-
-      expect(result).toBe(
-        'Error: Invalid input. Input should be a comma separated list of "integer amount of seconds in the future","message text".',
+      const output = await run();
+      expect(output.messages.find((message) => ToolMessage.isInstance(message))?.content).toBe(
+        success,
       );
-      expect(repository.createCallArgs.length).toBe(0);
-    });
-
-    it('should return error for non-numeric first argument', async () => {
-      const input = 'not-a-number,Test reminder';
-
-      const result: string = await scheduleMessageTool.invoke(input);
-
-      expect(result).toBe(
-        'Error: Invalid input. Input should be a comma separated list of "integer amount of seconds in the future","message text". First value must be a positive integer. Use the "date-time" tool if you need to get the current time for calculation purposes.',
-      );
-      expect(repository.createCallArgs.length).toBe(0);
-    });
-
-    it('should return error for negative number', async () => {
-      const input = '-60,Test reminder';
-
-      const result: string = await scheduleMessageTool.invoke(input);
-
-      expect(result).toBe(
-        'Error: Invalid input. Input should be a comma separated list of "integer amount of seconds in the future","message text". First value must be a positive integer. Use the "date-time" tool if you need to get the current time for calculation purposes.',
-      );
-      expect(repository.createCallArgs.length).toBe(0);
-    });
-
-    it('sends at the requested deadline and deletes the delivered reminder', async () => {
-      telegram.sendReturnData = [1];
-      await scheduleMessageTool.invoke('120,Test message');
-      jest.advanceTimersByTime(119999);
-      await background.drain();
-      expect(telegram.sendCallArgs).toEqual([]);
-      expect(await repository.retrieveAll()).toHaveLength(1);
-      jest.advanceTimersByTime(1);
-      await background.drain();
-      expect(telegram.sendCallArgs).toEqual([{ message: 'Test message', chatId }]);
-      expect(await repository.retrieveAll()).toEqual([]);
-    });
-
-    it('should return error message when repository.create fails', async () => {
-      const now = new Date('2024-01-15T12:00:00Z');
-      jest.setSystemTime(now);
-
-      const seconds = 60;
-      const messageText = 'Test message';
-      const input = `${seconds},${messageText}`;
-
-      repository.createShouldThrow = true;
-      repository.createError = new Error('Database error');
-
-      const result: string = await scheduleMessageTool.invoke(input);
-
-      expect(result).toBe('Error: Failed scheduling the message.');
-      expect(repository.createCallArgs.length).toBeGreaterThan(0);
-
-      repository.createShouldThrow = false;
-      expect(await scheduleMessageTool.invoke(input)).toContain('Successfully scheduled');
-      expect(await repository.retrieveAll()).toHaveLength(1);
-    });
-
-    it('should trim message text', async () => {
-      const now = new Date('2024-01-15T12:00:00Z');
-      jest.setSystemTime(now);
-
-      const seconds = 60;
-      const messageText = '  Test message with spaces  ';
-      const input = `${seconds},${messageText}`;
-
-      await scheduleMessageTool.invoke(input);
-
-      expect(repository.createCallArgs.length).toBeGreaterThan(0);
-      const createCall = repository.createCallArgs[0];
-      if (createCall) {
-        expect(createCall.text).toBe('Test message with spaces');
-      }
-    });
+      expect(announce).toHaveBeenCalledTimes(retry ? 2 : 1);
+      expect(output.toolCallMessageIds).toEqual(retry ? [789] : []);
+    } finally {
+      log.mockRestore();
+    }
   });
 });
+
+function call(id: string, value = input) {
+  return { id, name: 'schedule-message', args: { input: value } };
+}
+
+function createGraph(
+  announceToolCall: (text: string) => Promise<number>,
+  updateToolCalls: MessageRepository['updateToolCalls'],
+  batches: AIMessage['tool_calls'][],
+) {
+  const factory = new AgentStateGraphFactory(
+    new ModelNodeFactory(),
+    new ToolsNodeFactory(),
+    new ToolCallAnnouncementNodeFactory(),
+    new ToolResponsePersistenceNodeFactory({ updateToolCalls } as MessageRepository),
+  );
+  const llm = {
+    bindTools: () => ({
+      invoke: async () => new AIMessage({ content: '', tool_calls: batches.shift() }),
+    }),
+  } as unknown as ChatOpenAI;
+  return factory.create({
+    tools: [new ScheduleMessageTool(), dateTimeTool],
+    announceAfterExecution: new Set(['schedule-message']),
+    llm,
+    announceToolCall,
+  });
+}

@@ -12,9 +12,8 @@ import { ErrorService } from './ErrorService.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { MessageStorageService } from './MessageStorageService.js';
 import { OldMessageReplyService } from './OldMessageReplyService.js';
+import { ReminderService } from './Reminders/ReminderService.js';
 import { ReplyStrategyFinder } from './ReplyStrategyFinder.js';
-import { ScheduledMessageRepository } from './Repositories/ScheduledMessageRepository.js';
-import { ScheduledMessageService } from './ScheduledMessageService.js';
 import { TelegramMessageService } from './TelegramMessageService.js';
 import { TelegramPollingHealthService } from './TelegramPollingHealthService.js';
 import { TelegramPollingSupervisor } from './TelegramPollingSupervisor.js';
@@ -27,7 +26,7 @@ export class Bot {
 
   constructor(
     readonly prisma: PrismaClient,
-    private readonly scheduledMessages: ScheduledMessageRepository,
+    private readonly reminders: ReminderService,
     private readonly background: BackgroundTasks,
     private readonly botManager: BotManager,
     private readonly config: Config,
@@ -35,13 +34,12 @@ export class Bot {
     private readonly oldMessageReplyService: OldMessageReplyService,
     private readonly messageService: TelegramMessageService,
     private readonly replyStrategyFinder: ReplyStrategyFinder,
-    private readonly scheduledMessageService: ScheduledMessageService,
     private readonly telegramPollingHealthService: TelegramPollingHealthService,
     private readonly telegramPollingSupervisor: TelegramPollingSupervisor,
   ) {}
 
   async checkStartup(): Promise<void> {
-    await this.scheduledMessages.retrieveAll();
+    await this.reminders.checkStartup();
   }
 
   async start({ ingress }: { ingress: 'poll' | 'updates' }): Promise<void> {
@@ -59,13 +57,10 @@ export class Bot {
       if (ingress === 'updates') throw error;
     });
 
-    if (ingress === 'poll') {
-      this.startPolling();
-    } else {
-      this.background.captureFailures();
-    }
+    if (ingress === 'updates') this.background.captureFailures();
+    await this.reminders.recover();
+    if (ingress === 'poll') this.startPolling();
     this.messageStorage.startDailyDeletion(this.oldMessageReplyService);
-    this.background.run(this.scheduledMessageService.schedule());
     if (ingress === 'updates') await this.drain();
   }
 
