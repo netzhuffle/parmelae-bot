@@ -60,7 +60,7 @@ async function simulatedFetch(input: Request | URL | string, init?: RequestInit)
 }
 
 globalThis.fetch = Object.assign(simulatedFetch, { preconnect: globalThis.fetch.preconnect });
-const { Telegram } = await import('./telegram.js');
+const { AllowedUpdateFailure, Telegram } = await import('./telegram.js');
 const { applyPendingMigrations } = await import('../../src/Deploy/DatabaseMigrator.js');
 const { createApplication } = await import('../../src/Application.js');
 
@@ -167,7 +167,13 @@ async function dispatch(action: Action): Promise<Receipt> {
       if (action.type === 'send') lastUpdate = telegram.input(action.input, action.username);
       const update = lastUpdate;
       assert(update, 'No Telegram update to redeliver');
-      tasks.run({ label: 'update ' + update.update_id }, () => app.handleUpdate(update));
+      tasks.run({ label: 'update ' + update.update_id }, async () => {
+        try {
+          await app.handleUpdate(update);
+        } catch (error) {
+          if (!(error instanceof AllowedUpdateFailure)) throw error;
+        }
+      });
       return tasks.settle(() => app.drain());
     }
     case 'inspect':
