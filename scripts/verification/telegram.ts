@@ -48,6 +48,8 @@ type Call =
   | { [M in Method]: [method: M, payload: Opts<M>] }[Method]
   | [method: 'sendMessageDraft', payload: Opts<'sendMessage'> & { draft_id: number }];
 
+export class AllowedUpdateFailure extends TelegramError {}
+
 export class Telegram {
   readonly messages: Incoming['message'][] = [];
   readonly events: z.infer<typeof requestSchema>[] = [];
@@ -128,8 +130,12 @@ export class Telegram {
   private respond(me: UserFromGetMe, ...[method, payload]: Call) {
     const index = this.rejections.findIndex((item) => item.method === method);
     if (index >= 0) {
-      const [{ code, description, retryAfter }] = this.rejections.splice(index, 1);
-      throw new TelegramError({
+      const [{ code, description, retryAfter, allowUpdateFailure }] = this.rejections.splice(
+        index,
+        1,
+      );
+      const RejectionError = allowUpdateFailure ? AllowedUpdateFailure : TelegramError;
+      throw new RejectionError({
         error_code: code,
         description,
         parameters: retryAfter ? { retry_after: retryAfter } : undefined,
