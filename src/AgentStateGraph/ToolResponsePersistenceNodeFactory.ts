@@ -2,14 +2,13 @@ import { ToolMessage } from '@langchain/core/messages';
 import { injectable } from 'inversify';
 
 import { MessageRepository } from '../Repositories/MessageRepository.js';
-import type { ScheduleMessageTool } from '../Tools/ScheduleMessageTool.js';
 import { StateAnnotation } from './StateAnnotation.js';
 
 @injectable()
 export class ToolResponsePersistenceNodeFactory {
   constructor(private readonly messageRepository: MessageRepository) {}
 
-  create(schedule?: ScheduleMessageTool) {
+  create() {
     return async ({ messages, toolExecution }: typeof StateAnnotation.State) => {
       const { announcementMessageId, originalAIMessage, currentToolCallIds } = toolExecution || {};
 
@@ -42,9 +41,6 @@ export class ToolResponsePersistenceNodeFactory {
           completed.map((pair) => pair.call),
           completed.map((pair) => pair.response),
         );
-        for (const { call } of completed) {
-          schedule?.recordAnnouncement(call, announcementMessageId);
-        }
       }
       return { toolExecution: {} };
     };

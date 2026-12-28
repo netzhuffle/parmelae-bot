@@ -4,20 +4,12 @@ import { END, START, StateGraph } from '@langchain/langgraph';
 import { ChatOpenAI } from '@langchain/openai';
 import { injectable } from 'inversify';
 
-import type { ScheduleMessageTool } from '../Tools/ScheduleMessageTool.js';
+import type { AnnounceToolCall } from '../ToolCallAnnouncement.js';
 import { ModelNodeFactory } from './ModelNodeFactory.js';
 import { StateAnnotation } from './StateAnnotation.js';
 import { ToolCallAnnouncementNodeFactory } from './ToolCallAnnouncementNodeFactory.js';
 import { ToolResponsePersistenceNodeFactory } from './ToolResponsePersistenceNodeFactory.js';
 import { ToolsNodeFactory } from './ToolsNodeFactory.js';
-
-function routeModelReply({ messages }: typeof StateAnnotation.State) {
-  const lastMessage = messages[messages.length - 1] as AIMessage;
-  if (lastMessage.tool_calls?.length) {
-    return 'toolCallAnnouncement';
-  }
-  return END;
-}
 
 @injectable()
 export class AgentStateGraphFactory {
@@ -30,29 +22,48 @@ export class AgentStateGraphFactory {
 
   create({
     tools,
-    schedule,
+    announceAfterExecution,
     llm,
     announceToolCall,
   }: {
     tools: (StructuredTool | Tool)[];
-    schedule?: ScheduleMessageTool;
+    announceAfterExecution?: ReadonlySet<string>;
     llm: ChatOpenAI;
-    announceToolCall: (text: string) => Promise<number>;
+    announceToolCall: AnnounceToolCall;
   }) {
     const model = llm.bindTools(tools);
+    const execute = this.toolsNodeFactory.create(tools);
+    const announce = this.toolCallAnnouncementNodeFactory.create(
+      announceToolCall,
+      announceAfterExecution,
+    );
+
+    function routeModelReply({ messages }: typeof StateAnnotation.State) {
+      const lastMessage = messages[messages.length - 1] as AIMessage;
+      const calls = lastMessage.tool_calls;
+      if (!calls?.length) return END;
+      return calls.some(({ name }) => announceAfterExecution?.has(name))
+        ? 'executeBeforeAnnouncement'
+        : 'toolCallAnnouncement';
+    }
 
     return new StateGraph(StateAnnotation)
       .addNode('model', this.modelNodeFactory.create(model))
-      .addNode(
-        'toolCallAnnouncement',
-        this.toolCallAnnouncementNodeFactory.create(announceToolCall, schedule),
-      )
-      .addNode('tools', this.toolsNodeFactory.create(tools))
-      .addNode('toolResponsePersistence', this.toolResponsePersistenceNodeFactory.create(schedule))
+      .addNode('toolCallAnnouncement', announce)
+      .addNode('tools', execute)
+      .addNode('executeBeforeAnnouncement', execute)
+      .addNode('announceResults', announce)
+      .addNode('toolResponsePersistence', this.toolResponsePersistenceNodeFactory.create())
       .addEdge(START, 'model')
-      .addConditionalEdges('model', routeModelReply, ['toolCallAnnouncement', END])
+      .addConditionalEdges('model', routeModelReply, [
+        'toolCallAnnouncement',
+        'executeBeforeAnnouncement',
+        END,
+      ])
       .addEdge('toolCallAnnouncement', 'tools')
       .addEdge('tools', 'toolResponsePersistence')
+      .addEdge('executeBeforeAnnouncement', 'announceResults')
+      .addEdge('announceResults', 'toolResponsePersistence')
       .addEdge('toolResponsePersistence', 'model')
       .compile();
   }

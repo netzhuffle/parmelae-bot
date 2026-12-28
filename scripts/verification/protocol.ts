@@ -16,6 +16,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('random'), value: z.number().gte(0).lt(1) }),
   z.strictObject({ type: z.literal('advance'), milliseconds: z.int().nonnegative() }),
   z.strictObject({ type: z.literal('restart') }),
+  z.strictObject({ type: z.literal('redeliver') }),
   z.strictObject({ type: z.literal('seed'), input: inputSchema, username: z.string().optional() }),
   z.strictObject({ type: z.literal('send'), input: inputSchema, username: z.string().optional() }),
   z.strictObject({ type: z.literal('inspect') }),

@@ -14,6 +14,20 @@ describe('ToolCallAnnouncementNodeFactory', () => {
     factory = new ToolCallAnnouncementNodeFactory();
   });
 
+  it('omits a success claim when only part of the batch can be announced', async () => {
+    const node = factory.create(announceToolCall, new Set(['deferred']));
+    const message = new AIMessage({
+      content: 'Your reminder has been set.',
+      tool_calls: [
+        { id: 'a', name: 'deferred', args: {} },
+        { id: 'b', name: 'date-time', args: {} },
+      ],
+    });
+    const result = await node({ messages: [message], toolExecution: {}, toolCallMessageIds: [] });
+    expect(announceToolCall).toHaveBeenCalledWith('[date-time]');
+    expect(result.toolExecution?.currentToolCallIds).toEqual(['b']);
+  });
+
   it('announces a single tool call with JSON input', async () => {
     const node = factory.create(announceToolCall);
     const messages = [

@@ -14,7 +14,6 @@ import { Config } from './Config.js';
 import { Conversation } from './Conversation.js';
 import { DallEService } from './DallEService.js';
 import { ErrorService } from './ErrorService.js';
-import { MessageModel } from './generated/prisma/models/Message.js';
 import { GptModelsProvider } from './GptModelsProvider.js';
 import { ChatGptMessage, ChatGptRoles } from './MessageGenerators/ChatGptMessage.js';
 import { DallEPromptGenerator } from './MessageGenerators/DallEPromptGenerator.js';
@@ -22,8 +21,11 @@ import { EmulatorIdentity } from './MessageGenerators/Identities/EmulatorIdentit
 import { Identity } from './MessageGenerators/Identities/Identity.js';
 import { IdentityResolverService } from './MessageGenerators/Identities/IdentityResolverService.js';
 import { SchiParmelaeIdentity } from './MessageGenerators/Identities/SchiParmelaeIdentity.js';
+import { ReminderService } from './Reminders/ReminderService.js';
+import type { TelegramMessage } from './Repositories/Types.js';
 import { StreamingTextSink } from './StreamingTextSink.js';
 import { TelegramService } from './TelegramService.js';
+import type { AnnounceToolCall } from './ToolCallAnnouncement.js';
 import type { ToolContext } from './ToolContext.js';
 import { dateTimeTool } from './Tools/dateTimeTool.js';
 import { diceTool } from './Tools/diceTool.js';
@@ -36,10 +38,9 @@ import { INTERMEDIATE_ANSWER_TOOL_NAME } from './Tools/IntermediateAnswerTool.js
 import { IntermediateAnswerToolFactory } from './Tools/IntermediateAnswerToolFactory.js';
 import { RUN_COMMAND, type RunCommand } from './Tools/minecraftServerCommand.js';
 import { SCHEDULE_MESSAGE_TOOL_NAME, ScheduleMessageTool } from './Tools/ScheduleMessageTool.js';
-import { ScheduleMessageToolFactory } from './Tools/ScheduleMessageToolFactory.js';
 import { WebBrowserToolFactory } from './Tools/WebBrowserToolFactory.js';
 
-type ToolTrigger = Pick<MessageModel, 'chatId' | 'fromId'>;
+type ToolTrigger = Pick<TelegramMessage, 'chatId' | 'fromId' | 'telegramMessageId'>;
 
 export interface ChatGptAgentResponse {
   message: ChatGptMessage;
@@ -67,7 +68,7 @@ export class ChatGptAgentService {
     private readonly emulatorIdentity: EmulatorIdentity,
     private readonly identityResolver: IdentityResolverService,
     private readonly intermediateAnswerToolFactory: IntermediateAnswerToolFactory,
-    private readonly scheduleMessageToolFactory: ScheduleMessageToolFactory,
+    @inject(ReminderService) private readonly reminders: ToolContext['reminders'],
     googleSearchToolFactory: GoogleSearchToolFactory,
     gptModelQueryTool: GptModelQueryTool,
     gptModelSetterTool: GptModelSetterTool,
@@ -86,7 +87,7 @@ export class ChatGptAgentService {
   async generate(
     trigger: ToolTrigger,
     conversation: Conversation,
-    announceToolCall: (text: string) => Promise<number>,
+    announceToolCall: AnnounceToolCall,
     identity: Identity,
     streamSink: StreamingTextSink,
   ): Promise<ChatGptAgentResponse> {
@@ -131,7 +132,7 @@ export class ChatGptAgentService {
     return [
       ...this.tools,
       ...identityTools,
-      this.scheduleMessageToolFactory.create(trigger.chatId, trigger.fromId),
+      new ScheduleMessageTool(),
       this.intermediateAnswerToolFactory.create(trigger.chatId),
     ];
   }
@@ -140,14 +141,13 @@ export class ChatGptAgentService {
     trigger: ToolTrigger,
     systemPrompt: string,
     conversation: Conversation,
-    announceToolCall: (text: string) => Promise<number>,
+    announceToolCall: AnnounceToolCall,
     tools: (StructuredTool | Tool)[],
     streamSink: StreamingTextSink,
   ): Promise<ChatGptAgentResponse> {
-    const schedule = tools.find((tool) => tool instanceof ScheduleMessageTool);
     const agent = this.agentStateGraphFactory.create({
       tools,
-      schedule,
+      announceAfterExecution: new Set([SCHEDULE_MESSAGE_TOOL_NAME]),
       llm: this.models.getModel(this.config.gptModel),
       announceToolCall,
     });
@@ -157,6 +157,8 @@ export class ChatGptAgentService {
         runCommand: this.runCommand,
         chatId: trigger.chatId,
         userId: trigger.fromId,
+        telegramMessageId: trigger.telegramMessageId,
+        reminders: this.reminders,
         telegramService: this.telegramService,
         dallEService: this.dallEService,
         dallEPromptGenerator: this.dallEPromptGenerator,
@@ -170,7 +172,7 @@ export class ChatGptAgentService {
       callbacks: [this.callbackHandler],
     };
     const input = {
-      toolCallMessageIds: schedule?.announcementIds ?? [],
+      toolCallMessageIds: [],
       messages: [new SystemMessage(systemPrompt), ...conversation.messages],
     };
     let latestState: {

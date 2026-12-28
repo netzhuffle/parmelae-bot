@@ -120,6 +120,8 @@ async function inspect() {
   };
 }
 
+let lastUpdate: ReturnType<typeof telegram.input> | undefined;
+
 async function dispatch(action: Action): Promise<Receipt> {
   switch (action.type) {
     case 'ready':
@@ -160,8 +162,11 @@ async function dispatch(action: Action): Promise<Receipt> {
     case 'seed':
       telegram.seed(action.input, action.username);
       return tasks.status();
+    case 'redeliver':
     case 'send': {
-      const update = telegram.input(action.input, action.username);
+      if (action.type === 'send') lastUpdate = telegram.input(action.input, action.username);
+      const update = lastUpdate;
+      assert(update, 'No Telegram update to redeliver');
       tasks.run({ label: 'update ' + update.update_id }, () => app.handleUpdate(update));
       return tasks.settle(() => app.drain());
     }

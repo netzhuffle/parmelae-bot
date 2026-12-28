@@ -1,49 +1,55 @@
-import { AIMessage } from '@langchain/core/messages';
+import { AIMessage, ToolMessage } from '@langchain/core/messages';
 import { injectable } from 'inversify';
 
-import { formatToolCallAnnouncement } from '../ToolCallAnnouncement.js';
-import type { ScheduleMessageTool } from '../Tools/ScheduleMessageTool.js';
+import {
+  type AnnounceToolCall,
+  formatToolCallAnnouncement,
+  sendToolCallAnnouncement,
+  ToolAnnouncementClaim,
+} from '../ToolCallAnnouncement.js';
 import { StateAnnotation } from './StateAnnotation.js';
 
-/**
- * Factory for creating a node that announces tool calls in a unified, content-aware format.
- * Combines all tool calls for a message into a single announcement, with AIMessage content as the first line if present.
- * Stores context for later persistence of tool calls and responses.
- */
 @injectable()
 export class ToolCallAnnouncementNodeFactory {
-  /**
-   * Creates the node for announcing tool calls.
-   * @param announceToolCall - The function to call with the announcement string. Returns the database message ID.
-   */
-  create(announceToolCall: (text: string) => Promise<number>, schedule?: ScheduleMessageTool) {
+  create(announceToolCall: AnnounceToolCall, announceAfterExecution?: ReadonlySet<string>) {
     return async ({ messages }: typeof StateAnnotation.State) => {
-      const lastMessage = messages[messages.length - 1] as AIMessage;
-      const toolCalls = (lastMessage.tool_calls ?? []).filter(
-        (call) => !schedule?.hasAnnouncement(call),
-      );
-      const content = typeof lastMessage.content === 'string' ? lastMessage.content : '';
-      const announcement = formatToolCallAnnouncement(toolCalls);
-      const text = [content, announcement].filter((part) => part.trim()).join('\n');
-
-      if (text) {
-        const messageId = await announceToolCall(text);
-
-        if (toolCalls.length > 0) {
-          return {
-            toolExecution: {
-              announcementMessageId: messageId,
-              originalAIMessage: lastMessage,
-              currentToolCallIds: toolCalls
-                .map((tc) => tc.id)
-                .filter((id): id is string => id !== undefined),
-            },
-            toolCallMessageIds: [messageId],
-          };
+      const index = messages.findLastIndex((message) => AIMessage.isInstance(message));
+      const originalAIMessage = messages[index] as AIMessage;
+      const claims = new Map<string, ToolAnnouncementClaim>();
+      for (const message of messages.slice(index + 1)) {
+        if (message instanceof ToolMessage && message.artifact instanceof ToolAnnouncementClaim) {
+          claims.set(message.tool_call_id, message.artifact);
         }
       }
+      const calls = originalAIMessage.tool_calls ?? [];
+      const toolCalls = calls.filter(
+        ({ name, id }) => !announceAfterExecution?.has(name) || (id && claims.has(id)),
+      );
+      if (calls.length && !toolCalls.length) return {};
 
-      return {};
+      const content =
+        toolCalls.length === calls.length && typeof originalAIMessage.content === 'string'
+          ? originalAIMessage.content
+          : '';
+      const announcement = formatToolCallAnnouncement(toolCalls);
+      const text = [content, announcement].filter((part) => part.trim()).join('\n');
+      if (!text) return {};
+
+      const messageId = await sendToolCallAnnouncement(announceToolCall, text, [
+        ...claims.values(),
+      ]);
+      if (messageId === null || !toolCalls.length) return {};
+
+      return {
+        toolExecution: {
+          announcementMessageId: messageId,
+          originalAIMessage,
+          currentToolCallIds: toolCalls
+            .map((tc) => tc.id)
+            .filter((id): id is string => id !== undefined),
+        },
+        toolCallMessageIds: [messageId],
+      };
     };
   }
 }

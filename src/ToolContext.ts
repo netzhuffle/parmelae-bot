@@ -8,6 +8,7 @@ import type { EmulatorIdentity } from './MessageGenerators/Identities/EmulatorId
 import type { Identity } from './MessageGenerators/Identities/Identity.js';
 import type { IdentityResolverService } from './MessageGenerators/Identities/IdentityResolverService.js';
 import type { SchiParmelaeIdentity } from './MessageGenerators/Identities/SchiParmelaeIdentity.js';
+import type { ReminderService } from './Reminders/ReminderService.js';
 import type { TelegramService } from './TelegramService.js';
 import type { RunCommand } from './Tools/minecraftServerCommand.js';
 
@@ -15,6 +16,8 @@ export interface ToolContext {
   runCommand: RunCommand;
   chatId: bigint;
   userId: bigint;
+  telegramMessageId: number;
+  reminders: Pick<ReminderService, 'schedule' | 'claimAnnouncement' | 'releaseAnnouncement'>;
   telegramService: TelegramService;
   dallEService: DallEService;
   dallEPromptGenerator: DallEPromptGenerator;
@@ -32,6 +35,8 @@ function assertIsToolContext(value: unknown): asserts value is ToolContext {
   assert('runCommand' in value);
   assert('chatId' in value);
   assert('userId' in value);
+  assert('telegramMessageId' in value);
+  assert('reminders' in value);
   assert('telegramService' in value);
   assert('dallEService' in value);
   assert('dallEPromptGenerator' in value);

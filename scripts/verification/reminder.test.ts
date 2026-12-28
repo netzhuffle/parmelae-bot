@@ -271,3 +271,132 @@ journey('restart with one second remaining must not deliver a reminder early', a
     expect(sent[0].date).toBe(start / 1000 + 60);
   });
 });
+
+journey('parallel duplicates return both results and announce and deliver once', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    const call = { name: 'schedule-message', arguments: { input: '600,Meet Bob' } };
+    await session.plan([{ tool: [call, call] }, { chunks: ['Saved'] }]);
+    await session.send({ text: '@TestBot remind us' });
+    await session.advance(30);
+    const { messages, history, turns, reminders } = await session.inspect();
+    const outputs = turns[1].request.input.filter((item) => item.type === 'function_call_output');
+    expect(outputs).toHaveLength(2);
+    expect(outputs.map((item) => item.call_id)).toEqual(
+      expect.arrayContaining(['call_1', 'call_1_2']),
+    );
+    expect(outputs[0].output).toContain('Successfully scheduled');
+    expect(outputs[1].output).toBe(outputs[0].output);
+    expect(messages.map((message) => message.text)).toEqual([
+      '@TestBot remind us',
+      '[schedule-message: {input: 600,Meet Bob}]',
+      'Saved',
+    ]);
+    expect(history).toHaveLength(3);
+    const [, stored, reply] = history;
+    const id = stored.toolMessages[0].toolCallId;
+    expect(['call_1', 'call_1_2']).toContain(id);
+    expect(stored).toMatchObject({
+      toolCalls: [{ id, name: call.name, args: call.arguments }],
+      toolMessages: [{ toolCallId: id, text: outputs[0].output }],
+      messageAfterToolCallsId: reply.id,
+    });
+    expect(reminders).toHaveLength(1);
+    await session.advance(600000);
+    const delivered = await session.inspect();
+    expect(delivered.messages.slice(messages.length)).toMatchObject([{ text: 'Meet Bob' }]);
+    expect(delivered.reminders).toEqual([]);
+  });
+});
+
+journey('/comment schedules for the requester and announces once per comment', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    const start = (await session.ready()).now;
+    await session.send({ userId: 3, firstName: 'Bob', text: 'Meeting in ten minutes' });
+    const schedule = { tool: { name: 'schedule-message', arguments: { input: '600,Meet Bob' } } };
+    const saved = { chunks: ['Saved'] };
+    await session.plan([
+      schedule,
+      { tool: { name: 'schedule-message', arguments: { input: '600, Meet Bob ' } } },
+      saved,
+      schedule,
+      saved,
+    ]);
+    const comment = { text: '/comment@TestBot', replyTo: 1 };
+    await session.send(comment);
+    await session.send(comment);
+    const { messages, reminders, turns } = await session.inspect();
+    expect(turns[0].request.input.at(-1)).toMatchObject({ content: 'Meeting in ten minutes' });
+    const reminder = { chatId: '-42', fromId: '2', text: 'Meet Bob', sendAt: start + 600000 };
+    expect(reminders).toEqual([reminder, reminder]);
+    const text = '[schedule-message: {input: 600,Meet Bob}]';
+    expect(messages.filter((message) => message.from.is_bot)).toMatchObject([
+      { text },
+      { text: 'Saved', reply_to_message: { message_id: 2 } },
+      { text },
+      { text: 'Saved', reply_to_message: { message_id: 5 } },
+    ]);
+  });
+});
+
+journey(
+  'redelivering a request after restart keeps the original reminder deadline',
+  async (launch) => {
+    const session = await launch();
+    await withSession(session, async () => {
+      const schedule = { tool: { name: 'schedule-message', arguments: { input: '600,Meet Bob' } } };
+      const saved = { chunks: ['Saved'] };
+      await session.plan([schedule, saved, schedule, saved]);
+      await session.send({ text: '@TestBot remind us' });
+      const queued = await session.inspect();
+      await session.advance(300000);
+      await session.restart();
+      await session.dispatch({ type: 'redeliver' });
+      const repeated = await session.inspect();
+      expect(repeated.reminders).toEqual(queued.reminders);
+      expect(repeated.messages.slice(queued.messages.length)).toMatchObject([{ text: 'Saved' }]);
+      expect(repeated.turns[3].request.input.at(-1)).toMatchObject({
+        type: 'function_call_output',
+        output: queued.history[1].toolMessages[0].text,
+      });
+      await session.advance(300000);
+      const delivered = await session.inspect();
+      expect(delivered.messages.slice(repeated.messages.length)).toMatchObject([
+        { text: 'Meet Bob' },
+      ]);
+      expect(delivered.reminders).toEqual([]);
+    });
+  },
+);
+
+journey('a repeated reminder in a mixed batch leaves the other tool in history', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    const schedule = { name: 'schedule-message', arguments: { input: '600,Meet Bob' } };
+    const time = { name: 'date-time', arguments: {} };
+    await session.plan([{ tool: schedule }, { tool: [schedule, time] }, { chunks: ['Saved'] }]);
+    await session.send({ text: '@TestBot remind us and tell us the time' });
+    await session.advance(30);
+    const { messages, history, reminders, turns } = await session.inspect();
+    expect(reminders).toHaveLength(1);
+    expect(messages.slice(1).map((row) => row.text)).toEqual([
+      '[schedule-message: {input: 600,Meet Bob}]',
+      '[date-time]',
+      'Saved',
+    ]);
+    expect(history[2]).toMatchObject({
+      toolCalls: [{ id: 'call_2_2', name: 'date-time' }],
+      toolMessages: [{ toolCallId: 'call_2_2' }],
+      messageAfterToolCallsId: history[3].id,
+    });
+    expect(turns[2].request.input.slice(-2)).toMatchObject([
+      { type: 'function_call_output', call_id: 'call_2', output: history[1].toolMessages[0].text },
+      {
+        type: 'function_call_output',
+        call_id: 'call_2_2',
+        output: history[2].toolMessages[0].text,
+      },
+    ]);
+  });
+});

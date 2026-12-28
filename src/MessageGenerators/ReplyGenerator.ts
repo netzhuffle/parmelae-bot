@@ -6,6 +6,7 @@ import { Config } from '../Config.js';
 import { ConversationService } from '../ConversationService.js';
 import type { TelegramMessage } from '../Repositories/Types.js';
 import { StreamingTextSink } from '../StreamingTextSink.js';
+import type { AnnounceToolCall } from '../ToolCallAnnouncement.js';
 import { Identity } from './Identities/Identity.js';
 import { SchiParmelaeIdentity } from './Identities/SchiParmelaeIdentity.js';
 
@@ -30,7 +31,7 @@ export class ReplyGenerator {
 
   async generate(
     { trigger, conversationEndpointId }: GeneratedReplyRequest,
-    announceToolCall: (text: string) => Promise<number>,
+    announceToolCall: AnnounceToolCall,
     streamSink: StreamingTextSink,
   ): Promise<ReplyGeneratorResponse> {
     const identity = this.getIdentityForChat(trigger.chatId);

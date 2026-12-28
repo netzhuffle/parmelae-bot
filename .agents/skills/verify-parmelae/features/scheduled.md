@@ -8,6 +8,8 @@ A group can ask for a reminder that survives restart. Parmelae may also reply to
 - `schedule-restart` Receive one reminder after restart.
 - `schedule-invalid` Handle an invalid scheduling request.
 - `schedule-retry` Detect early or duplicate delivery.
+- `schedule-comment` Schedule a reminder while commenting on a quoted message.
+- `schedule-announcement` Replay a request after Telegram fails to confirm a send.
 - `schedule-retain` Forget old history while preserving Telegram messages.
 - `schedule-reply` Receive an autonomous reply.
 
@@ -24,8 +26,10 @@ Preconditions:
 
 - **schedule-send.** Have Bob supply context and Alice request a reminder in ten minutes. Run `bun test scripts/verification/reminder.test.ts`. Check the schedule announcement, stored deadline, result in the second model turn and final confirmation linked to Alice’s message.
 - **schedule-restart.** Restart well before the group reminder is due and wait in virtual time. Run `bun test scripts/verification/reminder.test.ts`. At 599,999 ms there is no delivery. One millisecond later the message appears once and the queue is empty. Advancing again adds no duplicate. Replay reproduces the whole state.
-- **schedule-invalid.** Ask for a reminder whose model call supplies invalid arguments. Run `bun test scripts/verification/recovery.test.ts`. The next model turn contains the stored error and no reminder is scheduled.
-- **schedule-retry.** Restart one second before delivery. Separately, reject the model request after scheduling and repeat a scheduling call in a successful turn. Run `bun test scripts/verification/reminder.test.ts`. Expect one announcement and one on-time delivery per request. Only the successful turn links the announcement to the final reply.
+- **schedule-invalid.** Ask for a reminder whose model call supplies invalid arguments. Run `bun test scripts/verification/recovery.test.ts`. The model receives the error. The chat sees no schedule announcement and the queue stays empty.
+- **schedule-comment.** Have Alice use `/comment` on Bob’s message twice. Run `bun test scripts/verification/reminder.test.ts`. Each command creates a separate reminder for Alice and announces it once in a separate message.
+- **schedule-announcement.** Run `bun test scripts/verification/reminder-announcement.test.ts`. Replay the request after a restart. A 403 permits a new announcement attempt. A 500 leaves the outcome uncertain, so the bot skips that attempt. Both reminders arrive at their original deadlines.
+- **schedule-retry.** Try parallel duplicates, replay the same Telegram update after restart, and reject a model follow-up after scheduling. Run `bun test scripts/verification/reminder.test.ts`. Expect a result for each call and one announcement and delivery per distinct reminder. Only the successful turn links the announcement to the final reply.
 - **schedule-retain.** Leave messages across several groups through two cleanup cycles. Run `bun test scripts/verification/retention.test.ts`. Expired rows disappear from stored history. Original messages remain visible in Telegram.
 - **schedule-reply.** Leave eligible text alongside short messages, mentions, bot replies, long text and messages in a denied chat. Run `bun test scripts/verification/retention.test.ts scripts/verification/eligibility.test.ts`. Check the selected parent and at most one reply per eligible chat. Excluded messages receive none.
 
