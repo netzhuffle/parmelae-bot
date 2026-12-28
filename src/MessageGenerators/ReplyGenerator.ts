@@ -10,6 +10,11 @@ import type { AnnounceToolCall } from '../ToolCallAnnouncement.js';
 import { Identity } from './Identities/Identity.js';
 import { SchiParmelaeIdentity } from './Identities/SchiParmelaeIdentity.js';
 
+export interface GeneratedReplyRequest {
+  trigger: TelegramMessage;
+  conversationEndpointId: number;
+}
+
 export interface ReplyGeneratorResponse {
   text: string;
   toolCallMessageIds: number[];
@@ -25,22 +30,21 @@ export class ReplyGenerator {
   ) {}
 
   async generate(
-    message: TelegramMessage,
+    { trigger, conversationEndpointId }: GeneratedReplyRequest,
     announceToolCall: AnnounceToolCall,
-    streamSink?: StreamingTextSink,
-    conversationMessageId = message.id,
+    streamSink: StreamingTextSink,
   ): Promise<ReplyGeneratorResponse> {
-    const identity = this.getIdentityForChat(message.chatId);
+    const identity = this.getIdentityForChat(trigger.chatId);
     const botContext: BotIdentityContext = {
       username: this.config.primaryBot.username,
     };
     const conversation = await this.conversation.getConversation(
-      conversationMessageId,
+      conversationEndpointId,
       identity.conversationLength,
       botContext,
     );
     const completion = await this.chatGptAgent.generate(
-      message,
+      trigger,
       conversation,
       announceToolCall,
       identity,

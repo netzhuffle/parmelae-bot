@@ -335,35 +335,6 @@ describe('ToolCallAnnouncementNodeFactory', () => {
     expect(result).toEqual({});
   });
 
-  it('does not store tool execution context when callback returns null', async () => {
-    const announceToolCallReturningNull = mock(() => Promise.resolve(null));
-    const node = factory.create(announceToolCallReturningNull);
-    const toolCalls = [
-      {
-        id: 'call-123',
-        name: 'TestTool',
-        args: { foo: 1 },
-      },
-    ];
-    const messages = [
-      new AIMessage({
-        content: 'Test content',
-        tool_calls: toolCalls,
-      }),
-    ];
-
-    const result = await node({
-      messages,
-      toolExecution: {},
-      toolCallMessageIds: [],
-    });
-
-    expect(announceToolCallReturningNull).toHaveBeenCalledWith(
-      'Test content\n[TestTool: {foo: 1}]',
-    );
-    expect(result).toEqual({});
-  });
-
   it('filters out tool calls without ids when storing context', async () => {
     const node = factory.create(announceToolCall);
     const toolCalls = [

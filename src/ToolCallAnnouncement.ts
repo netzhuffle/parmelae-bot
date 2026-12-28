@@ -4,16 +4,13 @@ import { TelegramError } from 'telegraf';
 import { ErrorService } from './ErrorService.js';
 import { INTERMEDIATE_ANSWER_TOOL_NAME } from './Tools/IntermediateAnswerTool.js';
 
-export type AnnounceToolCall = (
-  text: string,
-  releaseOnRejection?: () => Promise<void>,
-) => Promise<number | null>;
+export type AnnounceToolCall = (text: string) => Promise<number>;
 
 export class ToolAnnouncementClaim {
   constructor(readonly release: () => Promise<void>) {}
 }
 
-export function isTelegramRejection(error: unknown): boolean {
+function isTelegramRejection(error: unknown): boolean {
   return error instanceof TelegramError && error.code >= 400 && error.code < 500;
 }
 
@@ -23,15 +20,12 @@ export async function sendToolCallAnnouncement(
   claims: ToolAnnouncementClaim[],
 ): Promise<number | null> {
   if (!claims.length) return announce(text);
-  const release = async () => {
-    await Promise.all(claims.map((claim) => claim.release()));
-  };
   try {
-    return await announce(text, release);
+    return await announce(text);
   } catch (error) {
     if (!isTelegramRejection(error)) throw error;
     ErrorService.log(error);
-    await release();
+    await Promise.all(claims.map((claim) => claim.release()));
     return null;
   }
 }

@@ -77,9 +77,9 @@ describe('ChatGptAgentService.generate', () => {
       const log = spyOn(ErrorService, 'log').mockImplementation(() => undefined);
       try {
         const result = await service.generate(
-          undefined as never,
+          { chatId: -42n, fromId: 2n, telegramMessageId: 1 },
           new Conversation([]),
-          async () => null,
+          async () => 1,
           identity,
           sink,
         );

@@ -10,6 +10,12 @@ One incoming Telegram message and all the work Parmelae does in response to it. 
 **Requester**
 The sender of the message that starts a **Request**. When Alice replies to Bob with `/comment`, Alice is the **Requester**.
 
+**Generated reply**
+A response Parmelae composes for a conversation, whether someone asks for it or Parmelae joins in spontaneously.
+
+**Conversation endpoint**
+The last message Parmelae considers when composing a **Generated reply**. When the **Requester** uses `/comment` to ask about a quoted message, the quoted message is the endpoint.
+
 **Reminder**
 A message scheduled by the **Requester** for delivery to the chat after a specified delay.
 
@@ -17,7 +23,7 @@ A message scheduled by the **Requester** for delivery to the chat after a specif
 A repeated instruction within one **Request** to schedule a **Reminder** with the same delay in seconds and the same text after trimming leading and trailing whitespace.
 
 **Reminder announcement**
-Confirmation that a **Reminder** has been successfully scheduled, either inline in a comment or as a separate message.
+A separate message confirming that Parmelae scheduled a **Reminder**.
 
 **Reminder delivery**
 Sending the **Reminder** itself to the chat when it comes due.

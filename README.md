@@ -48,6 +48,10 @@ Run `bun run deps:versions` for all direct and development dependencies, or pass
 
 ## Architecture
 
+Reply strategies choose the [conversation endpoint](GLOSSARY.md). A bare mention or `/comment@Bot` uses the quoted message. The triggering message determines who receives the reply and whose identity tools use.
+
+[`GeneratedReplyDelivery`](src/GeneratedReplyDelivery.ts) starts typing and drafts, calls [`ReplyGenerator`](src/MessageGenerators/ReplyGenerator.ts), and links separate tool announcements to the final reply.
+
 Tools extend the agent with search, images, scheduling, and other integrations.
 
 [Web-search research](docs/openai-web-search-research.md): dated migration investigation, not an implementation contract.
