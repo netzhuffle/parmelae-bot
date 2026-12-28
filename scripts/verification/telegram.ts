@@ -39,6 +39,7 @@ export const rejectionSchema = z.strictObject({
   code: z.int().min(400).max(599),
   description: z.string().min(1),
   retryAfter: z.int().positive().optional(),
+  allowUpdateFailure: z.boolean().optional(),
 });
 export type Rejection = z.infer<typeof rejectionSchema>;
 
