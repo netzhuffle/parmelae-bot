@@ -1,6 +1,7 @@
 import { AIMessage, MessageContent, ToolMessage } from '@langchain/core/messages';
 import type { ToolCall } from '@langchain/core/messages/tool';
 import { injectable } from 'inversify';
+import { z } from 'zod';
 
 import {
   BotIdentityContext,
@@ -14,6 +15,15 @@ import type { MessageWithUserAndToolMessages } from './Repositories/Types.js';
 import { renderTelegramMarkdownSource } from './TelegramMarkdownSource.js';
 import { TelegramService } from './TelegramService.js';
 import { formatToolCallAnnouncement } from './ToolCallAnnouncement.js';
+
+const storedToolCalls = z.array(
+  z.looseObject({
+    id: z.string().optional(),
+    name: z.string(),
+    args: z.record(z.string(), z.unknown()),
+    type: z.literal('tool_call').optional(),
+  }),
+);
 
 @injectable()
 export class ConversationService {
@@ -141,10 +151,8 @@ export class ConversationService {
 
   private parseToolCalls(toolCalls: unknown): ToolCall[] | null {
     try {
-      const parsed = Array.isArray(toolCalls)
-        ? (toolCalls as ToolCall[])
-        : (JSON.parse(toolCalls as string) as ToolCall[]);
-      return Array.isArray(parsed) ? parsed : null;
+      const parsed: unknown = typeof toolCalls === 'string' ? JSON.parse(toolCalls) : toolCalls;
+      return storedToolCalls.safeParse(parsed).data ?? null;
     } catch (error) {
       console.warn('Failed to parse tool calls JSON:', error);
       return null;

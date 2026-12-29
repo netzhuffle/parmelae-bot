@@ -19,7 +19,7 @@ interface ExpandableBlockquoteEntity {
   type: 'expandable_blockquote';
 }
 
-type TelegramRenderableEntity =
+export type TelegramRenderableEntity =
   | Typegram.MessageEntity
   | DateTimeEntity
   | ExpandableBlockquoteEntity;
@@ -870,7 +870,7 @@ export function renderSupportedTelegramDraftEntities(text: string): {
   entities[trailingBlockquoteIndex] = {
     ...entities[trailingBlockquoteIndex],
     type: 'expandable_blockquote',
-  } as TelegramRenderableEntity;
+  };
   return { text: rendered.text, entities };
 }
 

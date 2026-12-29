@@ -2,6 +2,8 @@ import type { MessageEntity } from '@telegraf/types';
 import { TelegramError } from 'telegraf';
 import type { Opts } from 'telegraf/types';
 
+import type { TelegramRenderableEntity } from '../../src/TelegramMarkdownV2.js';
+
 export function badRequest(description: string): never {
   throw new TelegramError({ error_code: 400, description: 'Bad Request: ' + description });
 }
@@ -71,7 +73,12 @@ export function validateLength(text: string, limit: number) {
   if (Array.from(text).length > limit) badRequest('message is too long');
 }
 
-export function render({ text, entities, parse_mode }: Opts<'sendMessage'>) {
+export function render<E extends TelegramRenderableEntity>(
+  payload: Pick<Opts<'sendMessage'>, 'text' | 'parse_mode'> & { entities?: E[] },
+) {
+  const { parse_mode } = payload;
+  let text = payload.text;
+  let entities: E[] | MessageEntity[] | undefined = payload.entities;
   if (parse_mode) {
     if (parse_mode !== 'MarkdownV2')
       throw new Error('Unsupported Telegram parse mode ' + parse_mode);

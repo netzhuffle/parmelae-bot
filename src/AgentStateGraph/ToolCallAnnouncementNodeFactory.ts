@@ -13,8 +13,9 @@ import { StateAnnotation } from './StateAnnotation.js';
 export class ToolCallAnnouncementNodeFactory {
   create(announceToolCall: AnnounceToolCall, announceAfterExecution?: ReadonlySet<string>) {
     return async ({ messages }: typeof StateAnnotation.State) => {
-      const index = messages.findLastIndex((message) => AIMessage.isInstance(message));
-      const originalAIMessage = messages[index] as AIMessage;
+      const originalAIMessage = messages.findLast((message) => AIMessage.isInstance(message));
+      if (!originalAIMessage) return {};
+      const index = messages.lastIndexOf(originalAIMessage);
       const claims = new Map<string, ToolAnnouncementClaim>();
       for (const message of messages.slice(index + 1)) {
         if (message instanceof ToolMessage && message.artifact instanceof ToolAnnouncementClaim) {

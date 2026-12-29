@@ -30,7 +30,7 @@ assert(
 const { jest } = await import('bun:test');
 jest.useFakeTimers();
 jest.setSystemTime(new Date(defaults.now));
-const { actionSchema } = await import('./protocol.js');
+const { actionSchema, snapshotSchema } = await import('./protocol.js');
 const { Tasks } = await import('./progress.js');
 const backgroundTimer = setTimeout;
 const tasks = new Tasks();
@@ -103,7 +103,7 @@ async function inspect() {
 
   return {
     progress: tasks.status(),
-    messages: telegram.messages,
+    messages: snapshotSchema.shape.messages.parse(telegram.messages),
     events: telegram.events,
     history,
     commands: minecraft.commands,

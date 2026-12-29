@@ -112,6 +112,7 @@ export const messageSchema = message.extend({
 });
 
 export type Content =
+  | (z.infer<typeof attachment> & { caption?: string })
   | Pick<Message.TextMessage, 'text' | 'entities'>
   | { sticker: Sticker }
   | { photo: PhotoSize[]; caption?: string }
@@ -128,8 +129,29 @@ function photoSize(fileId: string, width = 128, height = 128): PhotoSize {
   return { ...fileInfo(fileId), width, height };
 }
 
+export function photoContent(input: Extract<Input, { photo: unknown }>) {
+  return {
+    photo: input.photo.map(({ fileId, width, height }) => photoSize(fileId, width, height)),
+    caption: input.caption,
+  };
+}
+
+export function stickerContent(input: Extract<Input, { sticker: string }>) {
+  return {
+    sticker: {
+      ...fileInfo(input.sticker),
+      ...(input.thumbnail ? { thumbnail: photoSize(input.thumbnail) } : {}),
+      type: 'regular',
+      width: 512,
+      height: 512,
+      is_animated: false,
+      is_video: false,
+    } satisfies Sticker,
+  };
+}
+
 export function content(input: Input): Content {
-  if ('attachment' in input) return { ...input.attachment, caption: input.caption } as Content;
+  if ('attachment' in input) return { ...input.attachment, caption: input.caption };
   if ('text' in input) {
     const command = input.text.match(/^\/\w+(?:@\w+)?(?=\s|$)/)?.[0];
     return {
@@ -148,26 +170,9 @@ export function content(input: Input): Content {
       })),
     };
   }
-  if ('photo' in input) {
-    return {
-      photo: input.photo.map(({ fileId, width, height }) => photoSize(fileId, width, height)),
-      caption: input.caption,
-    };
-  }
+  if ('photo' in input) return photoContent(input);
+  if ('sticker' in input) return stickerContent(input);
   const preview = input.thumbnail ? { thumbnail: photoSize(input.thumbnail) } : {};
-  if ('sticker' in input) {
-    return {
-      sticker: {
-        ...fileInfo(input.sticker),
-        ...preview,
-        type: 'regular',
-        width: 512,
-        height: 512,
-        is_animated: false,
-        is_video: false,
-      },
-    };
-  }
   if ('video' in input) {
     return {
       video: { ...fileInfo(input.video), ...preview, width: 640, height: 480, duration: 5 },

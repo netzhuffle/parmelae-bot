@@ -123,6 +123,22 @@ journey(
   30000,
 );
 
+journey('search keeps numeric answers and links alongside partial results', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    const links = [{ title: 'Details', link: page }];
+    await session.external([
+      { url: searchUrl, json: { answer_box: { answer: 42 }, organic_results: links } },
+      { url: searchUrl, json: { answer_box: [], knowledge_graph: false, organic_results: links } },
+    ]);
+    await session.plan([search, search, { chunks: ['Found it'] }]);
+    await session.send({ text: '@TestBot Search twice' });
+    const { turns } = await session.inspect();
+    expect(turns[1].request.input.at(-1)).toMatchObject({ output: `42\n[Details](${page})` });
+    expect(turns[2].request.input.at(-1)).toMatchObject({ output: `[Details](${page})` });
+  });
+});
+
 journey(
   'empty search and a rejected page reach the next turn without embeddings or summarization',
   async (launch) => {

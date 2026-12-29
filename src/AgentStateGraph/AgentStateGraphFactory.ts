@@ -39,7 +39,8 @@ export class AgentStateGraphFactory {
     );
 
     function routeModelReply({ messages }: typeof StateAnnotation.State) {
-      const lastMessage = messages[messages.length - 1] as AIMessage;
+      const lastMessage = messages.at(-1);
+      if (!AIMessage.isInstance(lastMessage)) return END;
       const calls = lastMessage.tool_calls;
       if (!calls?.length) return END;
       return calls.some(({ name }) => announceAfterExecution?.has(name))

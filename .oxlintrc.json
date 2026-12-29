@@ -58,7 +58,7 @@
       "error",
       { "considerDefaultExhaustiveForUnions": true }
     ],
-    "@typescript-eslint/no-unsafe-type-assertion": "off",
+    "@typescript-eslint/no-unsafe-type-assertion": "error",
     "unicorn/consistent-function-scoping": "off",
     "no-restricted-imports": [
       "error",
@@ -110,6 +110,12 @@
             "message": "Use .nullish() for model-facing fields."
           }
         ]
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "src/Fakes/**"],
+      "rules": {
+        "@typescript-eslint/no-unsafe-type-assertion": "off"
       }
     }
   ]

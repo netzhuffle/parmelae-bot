@@ -58,40 +58,44 @@ describe('ConversationService', () => {
       expect(result.messages[0].content).toBe('Hello world');
     });
 
-    it('should convert bot message to AIMessage', async () => {
-      const messages: MessageWithUserAndToolMessages[] = [
-        {
-          id: 1,
-          telegramMessageId: 123,
-          chatId: BigInt(456),
-          fromId: BigInt(789),
-          sentAt: new Date(),
-          editedAt: null,
-          replyToMessageId: null,
-          text: 'Bot response',
-          imageFileId: null,
-          stickerFileId: null,
-          toolCalls: null,
-          messageAfterToolCallsId: null,
-          from: {
-            id: BigInt(789),
-            isBot: true,
-            firstName: 'Bot',
-            lastName: null,
-            username: 'testbot',
-            languageCode: null,
+    it.each([null, '[null]', '[{"name":"search_tool","args":false}]'])(
+      'keeps the bot text without usable tool calls (%s)',
+      async (toolCalls) => {
+        const messages: MessageWithUserAndToolMessages[] = [
+          {
+            id: 1,
+            telegramMessageId: 123,
+            chatId: BigInt(456),
+            fromId: BigInt(789),
+            sentAt: new Date(),
+            editedAt: null,
+            replyToMessageId: null,
+            text: 'Bot response',
+            imageFileId: null,
+            stickerFileId: null,
+            toolCalls,
+            messageAfterToolCallsId: null,
+            from: {
+              id: BigInt(789),
+              isBot: true,
+              firstName: 'Bot',
+              lastName: null,
+              username: 'testbot',
+              languageCode: null,
+            },
+            toolMessages: [],
           },
-          toolMessages: [],
-        },
-      ];
-      messageHistory.setMessages(messages);
+        ];
+        messageHistory.setMessages(messages);
 
-      const result = await service.getConversation(1, 1, botContext);
+        const result = await service.getConversation(1, 1, botContext);
 
-      expect(result.messages).toHaveLength(1);
-      expect(result.messages[0]).toBeInstanceOf(AIMessage);
-      expect(result.messages[0].content).toBe('Bot response');
-    });
+        expect(result.messages).toHaveLength(1);
+        expect(result.messages[0]).toBeInstanceOf(AIMessage);
+        expect(result.messages[0].content).toBe('Bot response');
+        expect(result.messages[0]).toMatchObject({ tool_calls: [] });
+      },
+    );
 
     it('should preserve markdown source in assistant conversation history', async () => {
       const messages: MessageWithUserAndToolMessages[] = [

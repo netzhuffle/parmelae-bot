@@ -2,7 +2,7 @@ import assert from 'assert';
 
 import type * as Typegram from '@telegraf/types';
 import { injectable } from 'inversify';
-import type { Context } from 'telegraf';
+import type { Context, Telegraf } from 'telegraf';
 import { message as messageFilter } from 'telegraf/filters';
 
 import { BackgroundTasks } from './BackgroundTasks.js';
@@ -20,7 +20,7 @@ import { TelegramPollingSupervisor } from './TelegramPollingSupervisor.js';
 
 @injectable()
 export class Bot {
-  private readonly handling = new WeakMap<Typegram.Update, Promise<void>>();
+  private readonly handling = new WeakMap<Typegram.Update.AbstractUpdate, Promise<void>>();
   private readonly activeUpdates = new Set<Promise<void>>();
   private state: 'idle' | 'updates' | 'poll' | 'closed' = 'idle';
 
@@ -64,7 +64,7 @@ export class Bot {
     if (ingress === 'updates') await this.drain();
   }
 
-  async handleUpdate(update: Typegram.Update): Promise<void> {
+  async handleUpdate(update: Parameters<Telegraf['handleUpdate']>[0]): Promise<void> {
     assert(this.state === 'updates', 'Application is not accepting updates');
     const processing = this.botManager
       .getPrimaryBot()
