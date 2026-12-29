@@ -75,19 +75,19 @@ describe('TelegramMarkdownSource', () => {
 
   it('reconstructs expandable blockquotes and date-time entities', () => {
     const text = 'Erste Zeile\nLetzte Zeile\nMorgen';
-    const entities: Typegram.MessageEntity[] = [
+    const entities: Parameters<typeof renderTelegramMarkdownSource>[1] = [
       {
         type: 'expandable_blockquote',
         offset: 0,
         length: 24,
-      } as unknown as Typegram.MessageEntity,
+      },
       {
         type: 'date_time',
         offset: 25,
         length: 6,
         unix_time: 1647531900,
         date_time_format: 'wDT',
-      } as unknown as Typegram.MessageEntity,
+      },
     ];
 
     expect(renderTelegramMarkdownSource(text, entities)).toBe(

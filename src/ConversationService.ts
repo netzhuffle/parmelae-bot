@@ -1,6 +1,6 @@
 import { AIMessage, MessageContent, ToolMessage } from '@langchain/core/messages';
 import type { ToolCall } from '@langchain/core/messages/tool';
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
 import { z } from 'zod';
 
 import {
@@ -28,7 +28,10 @@ const storedToolCalls = z.array(
 @injectable()
 export class ConversationService {
   constructor(
-    private readonly messageHistory: MessageHistoryService,
+    @inject(MessageHistoryService) private readonly messageHistory: Pick<
+      MessageHistoryService,
+      'getHistory'
+    >,
     private readonly telegram: TelegramService,
   ) {}
 

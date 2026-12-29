@@ -214,7 +214,7 @@ function renderNode(text: string, node: EntityNode): string {
 
 export function renderTelegramMarkdownSource(
   text: string,
-  entities?: Typegram.MessageEntity[],
+  entities?: TelegramMessageEntity[],
 ): string {
   if (!entities?.length) {
     return escapeMarkdownSourceText(text);

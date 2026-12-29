@@ -9,29 +9,22 @@ describe('TelegramService model-authored text', () => {
   let service: TelegramService;
   let telegrafStub: TelegrafStub;
   let storeCalls: { message_id: number; text?: string }[];
-  let messageService: {
-    store: (
-      message: { message_id: number; text?: string },
-      options?: { textOverride?: string },
-    ) => Promise<{ id: number }>;
-  };
 
   beforeEach(() => {
     jest.useFakeTimers();
     const config = new ConfigFake();
     const botManager = new BotManagerFake(config);
-    telegrafStub = botManager.getPrimaryBot() as unknown as TelegrafStub;
+    telegrafStub = botManager.getPrimaryBot();
     storeCalls = [];
-    messageService = {
+    service = new TelegramService(botManager, {
       store: async (message, options) => {
-        storeCalls.push({ ...message, text: options?.textOverride ?? message.text });
+        storeCalls.push({
+          ...message,
+          text: options?.textOverride ?? ('text' in message ? message.text : undefined),
+        });
         return { id: 123 };
       },
-    };
-    service = new TelegramService(
-      botManager,
-      messageService as unknown as import('./TelegramMessageService.js').TelegramMessageService,
-    );
+    });
   });
 
   afterEach(() => {
@@ -192,7 +185,7 @@ describe('TelegramService model-authored text', () => {
 
   it('falls back to final-only sending when drafts are rejected', async () => {
     spyOn(console, 'warn').mockImplementation(() => undefined);
-    telegrafStub.callApiErrors.push(new Error('Bad Request: method not available'));
+    telegrafStub.callApi.mockRejectedValueOnce(new Error('Bad Request: method not available'));
     const session = service.createModelTextSession(BigInt(123));
 
     await session.appendText('*Hallo');
@@ -226,7 +219,7 @@ describe('TelegramService model-authored text', () => {
 
   it('retries draft updates with escaped MarkdownV2 when Telegram rejects raw markdown', async () => {
     spyOn(console, 'warn').mockImplementation(() => undefined);
-    telegrafStub.callApiErrors.push(new Error("Bad Request: can't parse entities"));
+    telegrafStub.callApi.mockRejectedValueOnce(new Error("Bad Request: can't parse entities"));
     const session = service.createModelTextSession(BigInt(123));
 
     await session.appendText('*Hallo');

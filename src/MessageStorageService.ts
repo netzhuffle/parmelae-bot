@@ -1,4 +1,4 @@
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
 
 import { BackgroundTasks } from './BackgroundTasks.js';
 import { OldMessageReplyService } from './OldMessageReplyService.js';
@@ -17,7 +17,10 @@ const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 @injectable()
 export class MessageStorageService {
   constructor(
-    private readonly messageRepository: MessageRepository,
+    @inject(MessageRepository) private readonly messageRepository: Pick<
+      MessageRepository,
+      'store' | 'deleteOld'
+    >,
     private readonly background: BackgroundTasks,
   ) {}
 
@@ -32,7 +35,7 @@ export class MessageStorageService {
    * Waits until random time between main chat time to execute the deletion. Instantly deletes if currently in between
    * main chat time. Schedules daily deletion.
    */
-  startDailyDeletion(oldMessageReplyService: OldMessageReplyService): void {
+  startDailyDeletion(oldMessageReplyService: Pick<OldMessageReplyService, 'reply'>): void {
     const nowInMilliseconds = Date.now();
     const now = new Date();
     const todaysMainChatStartTimeInMilliseconds = now.setHours(
@@ -57,7 +60,7 @@ export class MessageStorageService {
     }
   }
 
-  private deleteAndScheduleNext(oldMessageReplyService: OldMessageReplyService) {
+  private deleteAndScheduleNext(oldMessageReplyService: Pick<OldMessageReplyService, 'reply'>) {
     this.background.run(
       this.messageRepository
         .deleteOld()
@@ -67,7 +70,7 @@ export class MessageStorageService {
     this.scheduleNextDeletion(oldMessageReplyService);
   }
 
-  private scheduleNextDeletion(oldMessageReplyService: OldMessageReplyService) {
+  private scheduleNextDeletion(oldMessageReplyService: Pick<OldMessageReplyService, 'reply'>) {
     const mainChatLengthInHours = MAIN_CHAT_TIME_ENDING_HOUR - MAIN_CHAT_TIME_STARTING_HOUR + 1;
     const mainChatLengthInMilliseconds = mainChatLengthInHours * HOUR_IN_MILLISECONDS;
     const randomMillisecondInMainChatTime = Math.floor(

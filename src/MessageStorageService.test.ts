@@ -4,8 +4,6 @@ import { BackgroundTasks } from './BackgroundTasks.js';
 import { MessageRepositoryFake } from './Fakes/MessageRepositoryFake.js';
 import { OldMessageReplyServiceFake } from './Fakes/OldMessageReplyServiceFake.js';
 import { MessageStorageService } from './MessageStorageService.js';
-import type { OldMessageReplyService } from './OldMessageReplyService.js';
-import type { MessageRepository } from './Repositories/MessageRepository.js';
 import { MessageWithUser } from './Repositories/Types.js';
 
 describe('MessageStorageService', () => {
@@ -20,10 +18,7 @@ describe('MessageStorageService', () => {
     jest.useFakeTimers();
     messageRepository = new MessageRepositoryFake();
     oldMessageReplyService = new OldMessageReplyServiceFake();
-    messageStorageService = new MessageStorageService(
-      messageRepository as unknown as MessageRepository,
-      background,
-    );
+    messageStorageService = new MessageStorageService(messageRepository, background);
   });
 
   afterEach(() => {
@@ -64,9 +59,7 @@ describe('MessageStorageService', () => {
 
       messageRepository.deleteOldReturnData = deletedMessages;
 
-      messageStorageService.startDailyDeletion(
-        oldMessageReplyService as unknown as OldMessageReplyService,
-      );
+      messageStorageService.startDailyDeletion(oldMessageReplyService);
 
       await background.drain();
 
@@ -79,9 +72,7 @@ describe('MessageStorageService', () => {
       const testTime = new Date('2024-01-15T05:00:00Z');
       jest.setSystemTime(testTime);
 
-      messageStorageService.startDailyDeletion(
-        oldMessageReplyService as unknown as OldMessageReplyService,
-      );
+      messageStorageService.startDailyDeletion(oldMessageReplyService);
 
       expect(messageRepository.deleteOldCallArgs.length).toBe(0);
 
@@ -95,9 +86,7 @@ describe('MessageStorageService', () => {
       const testTime = new Date('2024-01-15T00:00:00Z');
       jest.setSystemTime(testTime);
 
-      messageStorageService.startDailyDeletion(
-        oldMessageReplyService as unknown as OldMessageReplyService,
-      );
+      messageStorageService.startDailyDeletion(oldMessageReplyService);
 
       const timerCount = jest.getTimerCount();
       expect(timerCount).toBeGreaterThan(0);

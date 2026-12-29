@@ -1,4 +1,4 @@
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
 
 import { MessageRepository } from './Repositories/MessageRepository.js';
 import {
@@ -9,7 +9,12 @@ import {
 
 @injectable()
 export class MessageHistoryService {
-  constructor(private readonly messageRepository: MessageRepository) {}
+  constructor(
+    @inject(MessageRepository) private readonly messageRepository: Pick<
+      MessageRepository,
+      'get' | 'getPreviousChatMessage'
+    >,
+  ) {}
 
   /**
    * Returns the message and a specified number of preceding messages.

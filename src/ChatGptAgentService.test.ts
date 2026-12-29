@@ -2,10 +2,14 @@ import { describe, expect, it, mock, spyOn } from 'bun:test';
 
 import { AIMessage } from '@langchain/core/messages';
 
+import { AgentStateGraphFactory } from './AgentStateGraph/AgentStateGraphFactory.js';
 import { getAiMessageTextContent, getLastAiMessageTextContent } from './AiMessageTextContent.js';
 import { ChatGptAgentService } from './ChatGptAgentService.js';
 import { Conversation } from './Conversation.js';
 import { ErrorService } from './ErrorService.js';
+import { createTestConfig } from './Fakes/createTestConfig.js';
+import { GptModelsProvider } from './GptModelsProvider.js';
+import { createContainer } from './inversify.config.js';
 import { ChatGptRoles } from './MessageGenerators/ChatGptMessage.js';
 import type { Identity } from './MessageGenerators/Identities/Identity.js';
 
@@ -75,7 +79,15 @@ describe('ChatGptAgentService.generate', () => {
     ['after a draft', ['Checking']],
   ] as const) {
     it(`reports a failure ${stage} once without replaying the graph`, async () => {
-      const service = Object.create(ChatGptAgentService.prototype) as ChatGptAgentService;
+      const container = createContainer(undefined, createTestConfig());
+      const service = container.get(ChatGptAgentService);
+      const factory = container.get(AgentStateGraphFactory);
+      const graph = factory.create({
+        tools: [],
+        llm: container.get(GptModelsProvider).cheap,
+        announceToolCall: async () => 1,
+      });
+      spyOn(factory, 'create').mockReturnValue(graph);
       const failure = new Error('Request rejected');
       const effects: string[] = [];
       const sink = {
@@ -86,12 +98,11 @@ describe('ChatGptAgentService.generate', () => {
           if (stage === 'after a draft') throw new Error('Reset failed');
         }),
       };
-      const getReply = mock(async () => {
+      const stream = spyOn(graph, 'stream').mockImplementation(async () => {
         if (stage === 'after a tool') effects.push('scheduled');
         if (stage === 'after a draft') await sink.appendText('Checking');
         throw failure;
       });
-      Object.assign(service, { getReply, buildTools: () => [] });
       const log = spyOn(ErrorService, 'log').mockImplementation(() => undefined);
       try {
         const result = await service.generate(
@@ -101,7 +112,7 @@ describe('ChatGptAgentService.generate', () => {
           identity,
           sink,
         );
-        expect(getReply).toHaveBeenCalledTimes(1);
+        expect(stream).toHaveBeenCalledTimes(1);
         expect(effects).toEqual([...expected]);
         expect(log.mock.calls).toEqual([[failure]]);
         expect(sink.reset).toHaveBeenCalledTimes(1);

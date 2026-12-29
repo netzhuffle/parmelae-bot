@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 import type * as Typegram from '@telegraf/types';
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
 import { Telegraf } from 'telegraf';
 
 import { BotManager } from './BotManager.js';
@@ -150,7 +150,9 @@ export class TelegramService {
 
   constructor(
     private readonly botManager: BotManager,
-    private readonly messageService: TelegramMessageService,
+    @inject(TelegramMessageService) private readonly messageService: {
+      store(...args: Parameters<TelegramMessageService['store']>): Promise<{ id: number }>;
+    },
   ) {
     this.primaryTelegraf = this.botManager.getPrimaryBot();
   }

@@ -1,4 +1,5 @@
 import { describe, beforeEach, it, expect } from 'bun:test';
+import assert from 'node:assert/strict';
 
 import { AIMessage, HumanMessage, ToolMessage } from '@langchain/core/messages';
 
@@ -6,7 +7,6 @@ import { BotIdentityContext } from './BotIdentityContext.js';
 import { ConversationService } from './ConversationService.js';
 import { MessageHistoryServiceFake } from './Fakes/MessageHistoryServiceFake.js';
 import { TelegramServiceFake } from './Fakes/TelegramServiceFake.js';
-import { MessageHistoryService } from './MessageHistoryService.js';
 import { MessageWithUserAndToolMessages } from './Repositories/Types.js';
 
 describe('ConversationService', () => {
@@ -19,7 +19,7 @@ describe('ConversationService', () => {
     messageHistory = new MessageHistoryServiceFake();
     telegram = new TelegramServiceFake();
     botContext = { username: 'testbot' };
-    service = new ConversationService(messageHistory as unknown as MessageHistoryService, telegram);
+    service = new ConversationService(messageHistory, telegram);
   });
 
   describe('getConversation', () => {
@@ -184,8 +184,8 @@ describe('ConversationService', () => {
       const result = await service.getConversation(1, 1, botContext);
 
       expect(result.messages).toHaveLength(1);
-      expect(result.messages[0]).toBeInstanceOf(AIMessage);
-      const aiMessage = result.messages[0] as AIMessage;
+      const aiMessage = result.messages[0];
+      assert(aiMessage instanceof AIMessage);
       expect(aiMessage.content).toBe('Using search tool');
       expect(aiMessage.tool_calls).toEqual(toolCalls);
     });
@@ -222,8 +222,8 @@ describe('ConversationService', () => {
       const result = await service.getConversation(1, 1, botContext);
 
       expect(result.messages).toHaveLength(1);
-      expect(result.messages[0]).toBeInstanceOf(AIMessage);
-      const aiMessage = result.messages[0] as AIMessage;
+      const aiMessage = result.messages[0];
+      assert(aiMessage instanceof AIMessage);
       expect(aiMessage.content).toBe(
         '[Sources](https://example.org)\nI will search for that information.',
       );
@@ -265,8 +265,8 @@ describe('ConversationService', () => {
       const result = await service.getConversation(1, 1, botContext);
 
       expect(result.messages).toHaveLength(1);
-      expect(result.messages[0]).toBeInstanceOf(AIMessage);
-      const aiMessage = result.messages[0] as AIMessage;
+      const aiMessage = result.messages[0];
+      assert(aiMessage instanceof AIMessage);
       expect(aiMessage.content).toBe('');
       expect(aiMessage.tool_calls).toEqual(toolCalls);
     });
@@ -303,8 +303,8 @@ describe('ConversationService', () => {
       const result = await service.getConversation(1, 1, botContext);
 
       expect(result.messages).toHaveLength(1);
-      expect(result.messages[0]).toBeInstanceOf(AIMessage);
-      const aiMessage = result.messages[0] as AIMessage;
+      const aiMessage = result.messages[0];
+      assert(aiMessage instanceof AIMessage);
       expect(aiMessage.content).toBe('');
       expect(aiMessage.tool_calls).toEqual(toolCalls);
     });
@@ -343,9 +343,9 @@ describe('ConversationService', () => {
 
       expect(result.messages).toHaveLength(2);
       expect(result.messages[0]).toBeInstanceOf(AIMessage);
-      expect(result.messages[1]).toBeInstanceOf(ToolMessage);
 
-      const toolMessage = result.messages[1] as ToolMessage;
+      const toolMessage = result.messages[1];
+      assert(toolMessage instanceof ToolMessage);
       expect(toolMessage.tool_call_id).toBe('call-123');
       expect(toolMessage.content).toBe('Search result');
     });
@@ -390,11 +390,11 @@ describe('ConversationService', () => {
 
       expect(result.messages).toHaveLength(3);
       expect(result.messages[0]).toBeInstanceOf(AIMessage);
-      expect(result.messages[1]).toBeInstanceOf(ToolMessage);
-      expect(result.messages[2]).toBeInstanceOf(ToolMessage);
 
-      const toolMessage1 = result.messages[1] as ToolMessage;
-      const toolMessage2 = result.messages[2] as ToolMessage;
+      const toolMessage1 = result.messages[1];
+      assert(toolMessage1 instanceof ToolMessage);
+      const toolMessage2 = result.messages[2];
+      assert(toolMessage2 instanceof ToolMessage);
       expect(toolMessage1.tool_call_id).toBe('call-123');
       expect(toolMessage2.tool_call_id).toBe('call-456');
     });
@@ -433,7 +433,8 @@ describe('ConversationService', () => {
       const result = await service.getConversation(1, 1, botContext);
 
       expect(result.messages).toHaveLength(1);
-      const aiMessage = result.messages[0] as AIMessage;
+      const aiMessage = result.messages[0];
+      assert(aiMessage instanceof AIMessage);
       expect(aiMessage.tool_calls).toEqual([
         { id: 'call-123', name: 'search_tool', args: { query: 'test' } },
       ]);
@@ -506,8 +507,8 @@ describe('ConversationService', () => {
       const result = await service.getConversation(1, 1, botContext);
 
       expect(result.messages).toHaveLength(1);
-      expect(result.messages[0]).toBeInstanceOf(AIMessage);
-      const aiMessage = result.messages[0] as AIMessage;
+      const aiMessage = result.messages[0];
+      assert(aiMessage instanceof AIMessage);
       expect(aiMessage.tool_calls).toEqual(toolCalls);
     });
 
@@ -543,8 +544,8 @@ describe('ConversationService', () => {
       const result = await service.getConversation(1, 1, botContext);
 
       expect(result.messages).toHaveLength(1);
-      expect(result.messages[0]).toBeInstanceOf(AIMessage);
-      const aiMessage = result.messages[0] as AIMessage;
+      const aiMessage = result.messages[0];
+      assert(aiMessage instanceof AIMessage);
       expect(aiMessage.tool_calls).toEqual(toolCalls);
     });
 
@@ -579,13 +580,10 @@ describe('ConversationService', () => {
       const result = await service.getConversation(1, 1, botContext);
 
       expect(result.messages).toHaveLength(1);
-      expect(result.messages[0]).toBeInstanceOf(HumanMessage);
-      const humanMessage = result.messages[0] as HumanMessage;
-      expect(Array.isArray(humanMessage.content)).toBe(true);
-      const content = humanMessage.content as {
-        type: string;
-        [key: string]: unknown;
-      }[];
+      const humanMessage = result.messages[0];
+      assert(humanMessage instanceof HumanMessage);
+      const content = humanMessage.content;
+      assert(Array.isArray(content));
       expect(content).toHaveLength(2);
       expect(content[0]?.type).toBe('image_url');
       expect(content[1]?.type).toBe('text');

@@ -111,12 +111,6 @@
           }
         ]
       }
-    },
-    {
-      "files": ["**/*.test.ts", "src/Fakes/**"],
-      "rules": {
-        "@typescript-eslint/no-unsafe-type-assertion": "off"
-      }
     }
   ]
 }

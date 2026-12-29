@@ -39,7 +39,7 @@ describe('WebBrowserToolFactory', () => {
   });
 
   test('should have cheerio installed and importable (required dependency for WebBrowser tool)', async () => {
-    let cheerioModule: unknown;
+    let cheerioModule: typeof import('cheerio');
     try {
       cheerioModule = await import('cheerio');
     } catch {
@@ -53,9 +53,9 @@ describe('WebBrowserToolFactory', () => {
     expect(typeof cheerioModule).toBe('object');
     expect(cheerioModule).not.toBeNull();
 
-    const module = cheerioModule as Record<string, unknown>;
-    const hasDefaultExport = 'default' in module && typeof module.default === 'function';
-    const hasLoadExport = 'load' in module && typeof module.load === 'function';
+    const hasDefaultExport =
+      'default' in cheerioModule && typeof cheerioModule.default === 'function';
+    const hasLoadExport = 'load' in cheerioModule && typeof cheerioModule.load === 'function';
 
     expect(hasDefaultExport || hasLoadExport).toBe(true);
   });

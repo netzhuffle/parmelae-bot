@@ -4,36 +4,28 @@ import type * as Typegram from '@telegraf/types';
 
 import { normalizeUsername } from './BotIdentityContext.js';
 import type { BotConfig } from './ConfigInterfaces.js';
-import { UserModel } from './generated/prisma/models/User.js';
-import { MessageStorageService } from './MessageStorageService.js';
 import { UnstoredMessageWithRelations } from './Repositories/Types.js';
 import { TelegramMessageService } from './TelegramMessageService.js';
 
-interface TelegramMessageServiceWithPrivates {
-  getUser: (user: Typegram.User) => UserModel;
-}
-
 describe('TelegramMessageService', () => {
   let service: TelegramMessageService;
-  let mockMessageStorage: MessageStorageService;
-  let storeCalls: unknown[];
-  let mockConfig: BotConfig;
+  let storeCalls: UnstoredMessageWithRelations[];
 
   beforeEach(() => {
     storeCalls = [];
-    mockMessageStorage = {
+    const mockMessageStorage = {
       store: (message: UnstoredMessageWithRelations) => {
         storeCalls.push(message);
-        return Promise.resolve(message as never);
+        return Promise.resolve({ ...message, id: 1, replyToMessage: null });
       },
-    } as unknown as MessageStorageService;
+    };
     const primaryBot = {
       username: 'config_bot',
       telegramToken: 'fake-token',
       defaultIdentity: null,
     };
     const bots = [primaryBot] as const;
-    mockConfig = {
+    const mockConfig: BotConfig = {
       primaryBot,
       bots,
       getBotByUsername: (username) => {
@@ -44,8 +36,12 @@ describe('TelegramMessageService', () => {
     service = new TelegramMessageService(mockMessageStorage, mockConfig);
   });
 
-  describe('getUser', () => {
-    it('should accept config bot when Telegram API correctly marks it as bot', () => {
+  describe('stored sender', () => {
+    function storeSender(from: Typegram.User) {
+      return service.store(createTelegramMessage({ from, text: 'Hello' }));
+    }
+
+    it('should accept config bot when Telegram API correctly marks it as bot', async () => {
       const configBot: Typegram.User = {
         id: 123,
         is_bot: true,
@@ -53,7 +49,7 @@ describe('TelegramMessageService', () => {
         username: 'config_bot',
       };
 
-      const result = (service as unknown as TelegramMessageServiceWithPrivates).getUser(configBot);
+      const { from: result } = await storeSender(configBot);
 
       expect(result.isBot).toBe(true);
       expect(result.username).toBe('config_bot');
@@ -69,12 +65,12 @@ describe('TelegramMessageService', () => {
         username: 'config_bot',
       };
 
-      expect(() =>
-        (service as unknown as TelegramMessageServiceWithPrivates).getUser(configBotWithWrongFlag),
-      ).toThrow('Configured bot config_bot must have isBot=true in Telegram API');
+      expect(() => storeSender(configBotWithWrongFlag)).toThrow(
+        'Configured bot config_bot must have isBot=true in Telegram API',
+      );
     });
 
-    it('should keep isBot=true for regular bots', () => {
+    it('should keep isBot=true for regular bots', async () => {
       const regularBot: Typegram.User = {
         id: 456,
         is_bot: true,
@@ -82,14 +78,14 @@ describe('TelegramMessageService', () => {
         username: 'regular_bot',
       };
 
-      const result = (service as unknown as TelegramMessageServiceWithPrivates).getUser(regularBot);
+      const { from: result } = await storeSender(regularBot);
 
       expect(result.isBot).toBe(true);
       expect(result.username).toBe('regular_bot');
       expect(result.id).toBe(BigInt(456));
     });
 
-    it('should keep isBot=false for human users', () => {
+    it('should keep isBot=false for human users', async () => {
       const humanUser: Typegram.User = {
         id: 789,
         is_bot: false,
@@ -97,7 +93,7 @@ describe('TelegramMessageService', () => {
         username: 'john_doe',
       };
 
-      const result = (service as unknown as TelegramMessageServiceWithPrivates).getUser(humanUser);
+      const { from: result } = await storeSender(humanUser);
 
       expect(result.isBot).toBe(false);
       expect(result.username).toBe('john_doe');
@@ -112,9 +108,9 @@ describe('TelegramMessageService', () => {
         username: undefined,
       };
 
-      expect(() =>
-        (service as unknown as TelegramMessageServiceWithPrivates).getUser(botWithoutUsername),
-      ).toThrow('Bot user 999 must have a username in Telegram API');
+      expect(() => storeSender(botWithoutUsername)).toThrow(
+        'Bot user 999 must have a username in Telegram API',
+      );
     });
 
     it('should assert when bot has empty username', () => {
@@ -125,21 +121,19 @@ describe('TelegramMessageService', () => {
         username: '',
       };
 
-      expect(() =>
-        (service as unknown as TelegramMessageServiceWithPrivates).getUser(botWithEmptyUsername),
-      ).toThrow('Bot user 888 must have a username in Telegram API');
+      expect(() => storeSender(botWithEmptyUsername)).toThrow(
+        'Bot user 888 must have a username in Telegram API',
+      );
     });
 
-    it('should handle optional fields correctly', () => {
+    it('should handle optional fields correctly', async () => {
       const userWithOptionalFields: Typegram.User = {
         id: 111,
         is_bot: false,
         first_name: 'MinimalUser',
       };
 
-      const result = (service as unknown as TelegramMessageServiceWithPrivates).getUser(
-        userWithOptionalFields,
-      );
+      const { from: result } = await storeSender(userWithOptionalFields);
 
       expect(result.isBot).toBe(false);
       expect(result.firstName).toBe('MinimalUser');
@@ -172,7 +166,7 @@ describe('TelegramMessageService', () => {
       );
 
       expect(storeCalls).toHaveLength(1);
-      expect((storeCalls[0] as { text: string }).text).toBe('Original *Markdown* source');
+      expect(storeCalls[0].text).toBe('Original *Markdown* source');
     });
 
     it('should reconstruct incoming markdown source from Telegram entities', async () => {
@@ -201,11 +195,11 @@ describe('TelegramMessageService', () => {
       });
 
       expect(storeCalls).toHaveLength(1);
-      expect((storeCalls[0] as { text: string }).text).toBe('*Leider* \\*nein\\*');
+      expect(storeCalls[0].text).toBe('*Leider* \\*nein\\*');
     });
 
     it('should summarize newer Telegram attachment fields for the agent', async () => {
-      const attachmentCases: { message: Partial<Typegram.Message>; expectedText: string }[] = [
+      const attachmentCases: { message: Partial<TelegramInput>; expectedText: string }[] = [
         {
           message: {
             checklist: {
@@ -215,7 +209,7 @@ describe('TelegramMessageService', () => {
                 { text: 'Brot', is_checked: false },
               ],
             },
-          } as Partial<Typegram.Message>,
+          },
           expectedText: '[☑️ Checkliste: Einkauf]\n[x] Milch\n[ ] Brot',
         },
         {
@@ -225,7 +219,7 @@ describe('TelegramMessageService', () => {
               paid_media: [{ type: 'photo' }, { type: 'video' }],
             },
             caption: 'Premium',
-          } as Partial<Typegram.Message>,
+          },
           expectedText: '[Bezahlmedien: 42 Sterne, photo, video]: Premium',
         },
         {
@@ -236,7 +230,7 @@ describe('TelegramMessageService', () => {
               currency: 'CHF',
               total_amount: 1200,
             },
-          } as Partial<Typegram.Message>,
+          },
           expectedText: '[Rechnung: Käse, 1200 CHF: Sehr gut]',
         },
         {
@@ -245,7 +239,7 @@ describe('TelegramMessageService', () => {
               currency: 'CHF',
               total_amount: 1200,
             },
-          } as Partial<Typegram.Message>,
+          },
           expectedText: '[Zahlung erfolgreich: 1200 CHF]',
         },
         {
@@ -254,7 +248,7 @@ describe('TelegramMessageService', () => {
               currency: 'CHF',
               total_amount: 1200,
             },
-          } as Partial<Typegram.Message>,
+          },
           expectedText: '[Zahlung zurückerstattet: 1200 CHF]',
         },
         {
@@ -268,8 +262,8 @@ describe('TelegramMessageService', () => {
         },
         {
           message: {
-            story: {},
-          } as Partial<Typegram.Message>,
+            story: { id: 1, chat: { id: 123, type: 'private', first_name: 'Test' } },
+          },
           expectedText: '[Story]',
         },
         {
@@ -278,7 +272,7 @@ describe('TelegramMessageService', () => {
               duration: 2,
             },
             caption: 'Moment',
-          } as Partial<Typegram.Message>,
+          },
           expectedText: '[Live-Foto (2s)]: Moment',
         },
         {
@@ -287,7 +281,7 @@ describe('TelegramMessageService', () => {
               winner_count: 3,
               prize_description: 'Preis',
             },
-          } as Partial<Typegram.Message>,
+          },
           expectedText: '[Giveaway-Gewinner: 3: Preis]',
         },
         {
@@ -299,7 +293,7 @@ describe('TelegramMessageService', () => {
                 },
               },
             },
-          } as Partial<Typegram.Message>,
+          },
           expectedText: '[Geschenk: 🎁]',
         },
       ];
@@ -308,7 +302,7 @@ describe('TelegramMessageService', () => {
         await service.store(createTelegramMessage(attachmentCase.message, index + 100));
       }
 
-      expect(storeCalls.map((call) => (call as { text: string }).text)).toEqual(
+      expect(storeCalls.map((call) => call.text)).toEqual(
         attachmentCases.map((attachmentCase) => attachmentCase.expectedText),
       );
     });
@@ -357,8 +351,8 @@ describe('TelegramMessageService', () => {
 
       expect(
         storeCalls.map((call) => ({
-          imageFileId: (call as { imageFileId: string | null }).imageFileId,
-          text: (call as { text: string }).text,
+          imageFileId: call.imageFileId,
+          text: call.text,
         })),
       ).toEqual([
         {
@@ -374,7 +368,8 @@ describe('TelegramMessageService', () => {
   });
 });
 
-function createTelegramMessage(fields: Partial<Typegram.Message>, messageId = 1): Typegram.Message {
+type TelegramInput = Parameters<TelegramMessageService['store']>[0];
+function createTelegramMessage(fields: Partial<TelegramInput>, messageId = 1): TelegramInput {
   return {
     message_id: messageId,
     date: 1234567890,
@@ -390,5 +385,5 @@ function createTelegramMessage(fields: Partial<Typegram.Message>, messageId = 1)
       username: 'user',
     },
     ...fields,
-  } as Typegram.Message;
+  };
 }

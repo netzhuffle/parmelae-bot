@@ -54,21 +54,18 @@ test('injected updates settle independently through Telegram delivery', async ()
           supports_inline_queries: false,
         } as const;
         bot.botInfo = me;
-        bot.telegram.callApi = (async (method, payload) => {
-          if (
-            method !== 'sendMessage' ||
-            !('reply_parameters' in payload) ||
-            !payload.reply_parameters
-          ) {
-            throw new Error('Unexpected Telegram request: ' + method);
-          }
-          const target = payload.reply_parameters.message_id;
+        bot.telegram.callApi = async (method) => {
+          throw new Error('Unexpected Telegram request: ' + method);
+        };
+        bot.telegram.sendMessage = async (_chatId, _text, options) => {
+          if (!options?.reply_parameters) throw new Error('Expected Telegram reply');
+          const target = options.reply_parameters.message_id;
           replies.push(target);
           if (target === 2) throw rejection;
           firstSend.resolve();
           await release.promise;
           return { ...command(1).message, message_id: 3, from: me, text: 'Reply' };
-        }) as typeof bot.telegram.callApi;
+        };
       },
     });
     try {

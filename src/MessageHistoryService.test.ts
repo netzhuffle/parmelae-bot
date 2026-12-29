@@ -2,8 +2,6 @@ import { describe, beforeEach, it, expect } from 'bun:test';
 
 import { MessageRepositoryFake } from './Fakes/MessageRepositoryFake.js';
 import { MessageHistoryService } from './MessageHistoryService.js';
-import type { MessageRepository } from './Repositories/MessageRepository.js';
-import { MessageWithUserAndToolMessages } from './Repositories/Types.js';
 
 describe('MessageHistoryService', () => {
   let service: MessageHistoryService;
@@ -11,7 +9,7 @@ describe('MessageHistoryService', () => {
 
   beforeEach(() => {
     repository = new MessageRepositoryFake();
-    service = new MessageHistoryService(repository as unknown as MessageRepository);
+    service = new MessageHistoryService(repository);
   });
 
   describe('getHistory', () => {
@@ -25,7 +23,7 @@ describe('MessageHistoryService', () => {
       const result = await service.getHistory(1, 1);
 
       expect(result).toHaveLength(1);
-      expect(result[0]).toEqual(message as MessageWithUserAndToolMessages);
+      expect(result[0]).toEqual(message);
       expect(repository.getCallArgs).toEqual([1]);
     });
 
@@ -139,7 +137,7 @@ describe('MessageHistoryService', () => {
       const result = await service.getHistory(1, 5);
 
       expect(result).toHaveLength(1);
-      expect(result[0]).toEqual(singleMessage as MessageWithUserAndToolMessages);
+      expect(result[0]).toEqual(singleMessage);
     });
 
     it('should handle complex reply chain with tool messages', async () => {

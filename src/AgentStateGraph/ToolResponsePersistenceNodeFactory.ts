@@ -1,12 +1,17 @@
 import { ToolMessage } from '@langchain/core/messages';
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
 
 import { MessageRepository } from '../Repositories/MessageRepository.js';
 import { StateAnnotation } from './StateAnnotation.js';
 
 @injectable()
 export class ToolResponsePersistenceNodeFactory {
-  constructor(private readonly messageRepository: MessageRepository) {}
+  constructor(
+    @inject(MessageRepository) private readonly messageRepository: Pick<
+      MessageRepository,
+      'updateToolCalls'
+    >,
+  ) {}
 
   create() {
     return async ({ messages, toolExecution }: typeof StateAnnotation.State) => {

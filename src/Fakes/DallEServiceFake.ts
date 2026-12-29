@@ -7,7 +7,7 @@ export class DallEServiceFake extends DallEService {
   result?: { url: string | null };
 
   constructor() {
-    super(undefined as unknown as DallEAPIWrapper);
+    super(new DallEAPIWrapper({ apiKey: 'fake-key' }));
   }
 
   async generateImage(prompt: string): Promise<string | null> {
