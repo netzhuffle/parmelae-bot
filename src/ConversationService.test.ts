@@ -60,6 +60,10 @@ describe('ConversationService', () => {
 
     const invalidHistory: Pick<MessageWithUserAndToolMessages, 'toolCalls' | 'toolMessages'>[] = [
       { toolCalls: null, toolMessages: [] },
+      {
+        toolCalls: null,
+        toolMessages: [{ id: 1, messageId: 1, toolCallId: 'one', text: 'Search result' }],
+      },
       { toolCalls: '[null]', toolMessages: [] },
       { toolCalls: '[{"name":"search_tool","args":false}]', toolMessages: [] },
       {
