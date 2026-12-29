@@ -125,18 +125,16 @@ export class ConversationService {
   private processAssistantMessage(
     message: MessageWithUserAndToolMessages,
   ): (AIMessage | ToolMessage)[] {
-    const messages: (AIMessage | ToolMessage)[] = [];
-
     const calls = message.toolCalls ? this.parseToolCalls(message.toolCalls) : null;
-    const content = calls?.length
-      ? this.extractAIMessageContent(message.text, calls)
-      : message.text;
-    messages.push(new AIMessage({ content, tool_calls: calls ?? undefined }));
+    if (!calls?.length) {
+      return [new AIMessage({ content: message.text })];
+    }
 
-    const toolMessages = this.createToolMessages(message.toolMessages);
-    messages.push(...toolMessages);
-
-    return messages;
+    const content = this.extractAIMessageContent(message.text, calls);
+    return [
+      new AIMessage({ content, tool_calls: calls }),
+      ...this.createToolMessages(message.toolMessages),
+    ];
   }
 
   private processUserMessage(
