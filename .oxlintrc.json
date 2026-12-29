@@ -14,6 +14,7 @@
     "perf": "error"
   },
   "rules": {
+    "eqeqeq": ["error", "smart"],
     "no-case-declarations": "error",
     "no-empty": "error",
     "no-fallthrough": "error",
@@ -42,6 +43,12 @@
     "prefer-const": "error",
     "prefer-rest-params": "error",
     "prefer-spread": "error",
+    "@typescript-eslint/no-misused-promises": "error",
+    "@typescript-eslint/only-throw-error": "error",
+    "@typescript-eslint/switch-exhaustiveness-check": [
+      "error",
+      { "considerDefaultExhaustiveForUnions": true }
+    ],
     "@typescript-eslint/no-unsafe-type-assertion": "off",
     "unicorn/consistent-function-scoping": "off",
     "no-restricted-imports": [
@@ -67,6 +74,14 @@
   },
   "overrides": [
     {
+      "files": ["src/**/*.ts"],
+      "rules": {
+        "@typescript-eslint/no-unsafe-call": "error",
+        "@typescript-eslint/no-unsafe-return": "error",
+        "@typescript-eslint/no-unsafe-member-access": "error"
+      }
+    },
+    {
       "files": ["src/inversify.config.ts"],
       "rules": {
         "import/no-unassigned-import": "off"
@@ -75,7 +90,12 @@
     {
       "files": ["**/*.test.ts"],
       "rules": {
-        "no-await-in-loop": "off"
+        "no-await-in-loop": "off",
+        "bun:test/no-focused-tests": "error",
+        "bun:test/no-disabled-tests": "error",
+        "bun:test/no-identical-title": "error",
+        "bun:test/valid-expect": "error",
+        "bun:test/valid-expect-in-promise": "error"
       }
     },
     {
