@@ -58,9 +58,25 @@ describe('ConversationService', () => {
       expect(result.messages[0].content).toBe('Hello world');
     });
 
-    it.each([null, '[null]', '[{"name":"search_tool","args":false}]'])(
-      'keeps the bot text without usable tool calls (%s)',
-      async (toolCalls) => {
+    const invalidHistory: Pick<MessageWithUserAndToolMessages, 'toolCalls' | 'toolMessages'>[] = [
+      { toolCalls: null, toolMessages: [] },
+      { toolCalls: '[null]', toolMessages: [] },
+      { toolCalls: '[{"name":"search_tool","args":false}]', toolMessages: [] },
+      {
+        toolCalls: [
+          { id: 'one', name: 'search', args: { query: 'q' } },
+          { id: 'two', name: 'search', args: false },
+        ],
+        toolMessages: [
+          { id: 1, messageId: 1, toolCallId: 'one', text: 'Search result' },
+          { id: 2, messageId: 1, toolCallId: 'two', text: 'Invalid arguments' },
+        ],
+      },
+    ];
+
+    it.each(invalidHistory)(
+      'keeps only the bot text without usable tool calls (case %#)',
+      async ({ toolCalls, toolMessages }) => {
         const messages: MessageWithUserAndToolMessages[] = [
           {
             id: 1,
@@ -83,7 +99,7 @@ describe('ConversationService', () => {
               username: 'testbot',
               languageCode: null,
             },
-            toolMessages: [],
+            toolMessages,
           },
         ];
         messageHistory.setMessages(messages);
