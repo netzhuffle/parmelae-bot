@@ -30,7 +30,7 @@ Run `bun run checks:fast` while editing for incremental type checking and type-a
 | `bun run format`       | Format the project and Prisma schema.                                                        |
 | `bun run format:check` | Report formatting differences.                                                               |
 | `bun run typecheck`    | Check the full TypeScript project.                                                           |
-| `bun run lint:check`   | Run Bun's type-aware linter on `src` and `scripts`.                                          |
+| `bun run lint:check`   | Run Bun's type-aware linter on `src`, `scripts`, and `prisma.config.ts`.                     |
 | `bun run test`         | Run module-isolated tests and both offline bot checks.                                       |
 | `bun run smoke:native` | Compile for this machine and test migrations, backups, and startup in a temporary directory. |
 
