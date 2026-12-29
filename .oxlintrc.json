@@ -45,6 +45,9 @@
     "prefer-spread": "error",
     "@typescript-eslint/no-misused-promises": "error",
     "@typescript-eslint/only-throw-error": "error",
+    "@typescript-eslint/prefer-promise-reject-errors": "error",
+    "@typescript-eslint/return-await": ["error", "error-handling-correctness-only"],
+    "promise/no-return-in-finally": "error",
     "@typescript-eslint/switch-exhaustiveness-check": [
       "error",
       { "considerDefaultExhaustiveForUnions": true }
@@ -94,6 +97,7 @@
         "bun:test/no-focused-tests": "error",
         "bun:test/no-disabled-tests": "error",
         "bun:test/no-identical-title": "error",
+        "bun:test/valid-describe-callback": "error",
         "bun:test/valid-expect": "error",
         "bun:test/valid-expect-in-promise": "error"
       }
