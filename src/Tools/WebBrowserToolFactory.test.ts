@@ -1,6 +1,7 @@
 import { describe, test, expect, expectTypeOf, beforeEach } from 'bun:test';
 
 import packageJson from '../../package.json' with { type: 'json' };
+import { ConfigFake } from '../Fakes/ConfigFake.js';
 import { createContainer } from '../inversify.config.js';
 import { WebBrowserToolFactory } from './WebBrowserToolFactory.js';
 
@@ -8,14 +9,7 @@ describe('WebBrowserToolFactory', () => {
   let factory: WebBrowserToolFactory;
 
   beforeEach(() => {
-    Bun.env.USERNAME = 'test-bot';
-    Bun.env.TELEGRAM_TOKEN = 'test-token';
-    Bun.env.OPENAI_API_KEY = 'test-openai-key';
-    Bun.env.HELICONE_API_KEY = 'test-helicone-key';
-    Bun.env.SERPAPI_API_KEY = 'test-serpapi-key';
-    Bun.env.CHAT_ALLOWLIST = '123456789';
-
-    factory = createContainer().get(WebBrowserToolFactory);
+    factory = createContainer(undefined, new ConfigFake()).get(WebBrowserToolFactory);
   });
 
   test('should resolve WebBrowserToolFactory from container', () => {

@@ -7,7 +7,7 @@ import { getAiMessageTextContent, getLastAiMessageTextContent } from './AiMessag
 import { ChatGptAgentService } from './ChatGptAgentService.js';
 import { Conversation } from './Conversation.js';
 import { ErrorService } from './ErrorService.js';
-import { createTestConfig } from './Fakes/createTestConfig.js';
+import { ConfigFake } from './Fakes/ConfigFake.js';
 import { GptModelsProvider } from './GptModelsProvider.js';
 import { createContainer } from './inversify.config.js';
 import { ChatGptRoles } from './MessageGenerators/ChatGptMessage.js';
@@ -79,7 +79,7 @@ describe('ChatGptAgentService.generate', () => {
     ['after a draft', ['Checking']],
   ] as const) {
     it(`reports a failure ${stage} once without replaying the graph`, async () => {
-      const container = createContainer(undefined, createTestConfig());
+      const container = createContainer(undefined, new ConfigFake());
       const service = container.get(ChatGptAgentService);
       const factory = container.get(AgentStateGraphFactory);
       const graph = factory.create({

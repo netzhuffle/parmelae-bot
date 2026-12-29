@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'bun:test';
 
 import { CommandService } from '../CommandService.js';
-import { createTestConfig } from '../Fakes/createTestConfig.js';
+import { ConfigFake } from '../Fakes/ConfigFake.js';
 import { MessageRepositoryFake } from '../Fakes/MessageRepositoryFake.js';
 import { TelegramServiceFake } from '../Fakes/TelegramServiceFake.js';
 import type { TelegramMessageWithRelations } from '../Repositories/Types.js';
@@ -18,10 +18,12 @@ describe('CommandReplyStrategy', () => {
   ])(
     'replies to %s in an allowlisted chat and declines it in a denied chat',
     async (text, reply) => {
+      const config = new ConfigFake();
+      const [chatId] = config.chatAllowlist;
       const message: TelegramMessageWithRelations = {
-        ...new MessageRepositoryFake().addMessage({ text, chatId: -1n }),
+        ...new MessageRepositoryFake().addMessage({ text, chatId }),
         chat: {
-          id: -1n,
+          id: chatId,
           type: 'group',
           title: 'Test',
           firstName: null,
@@ -35,7 +37,7 @@ describe('CommandReplyStrategy', () => {
       const replyBotText = mock<TelegramService['replyBotText']>(async () => 1);
       const telegram = new TelegramServiceFake();
       telegram.replyBotText = replyBotText;
-      const strategy = new CommandReplyStrategy(new CommandService(), createTestConfig(), telegram);
+      const strategy = new CommandReplyStrategy(new CommandService(), config, telegram);
 
       expect(strategy.willHandle({ ...message, chatId: -2n })).toBe(false);
       expect(strategy.willHandle(message)).toBe(true);

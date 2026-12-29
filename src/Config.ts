@@ -37,7 +37,7 @@ export class Config implements BotConfig {
   public readonly chatAllowlist: readonly bigint[];
 
   constructor() {
-    const bots = this.parseBotConfigurations();
+    const bots = Config.parseBotConfigurations();
     assert(bots.length > 0, 'At least one bot must be configured');
     this.bots = bots;
     this.primaryBot = bots[0];
@@ -64,7 +64,7 @@ export class Config implements BotConfig {
     });
   }
 
-  private parseBotConfigurations(): BotConfiguration[] {
+  private static parseBotConfigurations(): BotConfiguration[] {
     const bots: BotConfiguration[] = [];
     const seenUsernames = new Set<string>();
 
