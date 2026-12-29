@@ -18,6 +18,7 @@
     "no-case-declarations": "error",
     "no-empty": "error",
     "no-fallthrough": "error",
+    "import/no-cycle": "error",
     "no-prototype-builtins": "error",
     "no-regex-spaces": "error",
     "@typescript-eslint/ban-ts-comment": "error",
