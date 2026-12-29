@@ -33,6 +33,24 @@ describe('getLastAiMessageTextContent', () => {
     ).toBe('Streamed answer');
   });
 
+  it('reads text from fallback blocks and skips malformed blocks', () => {
+    expect(
+      getLastAiMessageTextContent([
+        {
+          type: 'ai',
+          content: null,
+          contentBlocks: [
+            { type: 'text', text: 'First' },
+            null,
+            { type: 'image', text: 'Ignored' },
+            { type: 'text', text: 42 },
+            { type: 'text', text: 'Last' },
+          ],
+        },
+      ]),
+    ).toBe('First\nLast');
+  });
+
   it('finds the last assistant message even when state ends with a non-ai message', () => {
     expect(
       getLastAiMessageTextContent([

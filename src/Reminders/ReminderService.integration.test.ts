@@ -106,7 +106,9 @@ test('concurrent and replayed duplicates keep the same deadline, queue row, and 
     reminders.schedule(input),
     reminders.schedule({ ...input, text: `  ${input.text}\n` }),
   ]);
-  expect(first).toEqual({ id: expect.any(Number), created: true, sendAt: new Date(epoch + 1000) });
+  const { id, ...scheduled } = first;
+  expect(id).toBeNumber();
+  expect(scheduled).toEqual({ created: true, sendAt: new Date(epoch + 1000) });
   expect(duplicate).toEqual({ ...first, created: false });
   expect(clock.timers).toHaveLength(1);
   expect(await prisma.scheduledMessage.count()).toBe(1);
@@ -218,8 +220,9 @@ test('delivery starts the seven-day expiry and replay is accepted at the boundar
   expect(await prisma.reminderReceipt.count()).toBe(0);
   expect(await reminders.claimAnnouncement(receipt.id)).toBe(false);
   const replacement = await reminders.schedule(input);
-  expect(replacement).toEqual({
-    id: expect.any(Number),
+  const { id, ...scheduled } = replacement;
+  expect(id).toBeNumber();
+  expect(scheduled).toEqual({
     created: true,
     sendAt: new Date(epoch + 2 * week + 1000),
   });

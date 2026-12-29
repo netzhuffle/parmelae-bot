@@ -13,7 +13,7 @@ describe('IntermediateAnswerTool', () => {
   });
 
   it('sends intermediate answers through the markdown-aware bot text path', async () => {
-    const result = await tool.invoke('`Zwischenstand`');
+    const result: unknown = await tool.invoke('`Zwischenstand`');
 
     expect(result).toBe('Successfully sent the text to the telegram chat');
     expect(telegram.sendBotTextCallArgs).toEqual([
@@ -28,7 +28,7 @@ describe('IntermediateAnswerTool', () => {
     telegram.sendShouldThrow = true;
     telegram.sendError = new Error('send failed');
 
-    const result = await tool.invoke('Status');
+    const result: unknown = await tool.invoke('Status');
 
     expect(result).toBe('Error: Could not send text to telegram');
   });

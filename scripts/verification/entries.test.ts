@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { match } from './match.js';
 import { withSession } from './session.js';
 import type { Input } from './telegram-input.js';
 
@@ -20,7 +21,7 @@ journey(
       const { messages, turns } = await session.inspect();
       expect(messages.filter((m) => m.from.is_bot)).toMatchObject([
         {
-          text: expect.stringContaining('in einer Antwort auf einen Text'),
+          text: match.stringContaining('in einer Antwort auf einen Text'),
           reply_to_message: { message_id: 1 },
         },
         { text: 'A lake', reply_to_message: { message_id: 3 } },
@@ -104,7 +105,7 @@ journey(
       expect(events.map((e) => e.method)).toEqual(['sendMessage']);
       expect(messages.at(-1)).toMatchObject({
         chat: { id: 2 },
-        text: expect.stringContaining('Minecraft'),
+        text: match.stringContaining('Minecraft'),
         reply_to_message: { message_id: 1 },
       });
     });
@@ -233,7 +234,7 @@ journey('a bare mention of a bot with underscores still asks for a target', asyn
     const { messages, turns } = await session.inspect();
     expect(messages.slice(1)).toMatchObject([
       {
-        text: expect.stringContaining('in einer Antwort auf einen Text'),
+        text: match.stringContaining('in einer Antwort auf einen Text'),
         reply_to_message: { message_id: 1 },
       },
     ]);

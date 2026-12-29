@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { snapshotSchema } from './protocol.js';
 import { withSession } from './session.js';
 
 const parseError = {
@@ -87,7 +88,9 @@ journey(
       await session.plan([{ chunks: ['Done!'] }]);
       await expect(session.send({ text: '@TestBot ready?' })).rejects.toThrow('403: Forbidden');
     });
-    const state = await Bun.file(join(session.evidenceDir, 'state.json')).json();
+    const state = snapshotSchema.parse(
+      await Bun.file(join(session.evidenceDir, 'state.json')).json(),
+    );
     expect(state.events).toMatchObject([
       { method: 'sendChatAction' },
       { method: 'sendMessage', payload: { text: 'Done!' }, error: { error_code: 400 } },

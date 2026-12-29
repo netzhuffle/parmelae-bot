@@ -1,7 +1,20 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { z } from 'zod';
+
 import type { Action, Receipt } from './protocol.js';
+
+const installationSchema = z.object({
+  scratch: z.string(),
+  secondaryBot: z.boolean(),
+  username: z.string(),
+  defaults: z.unknown(),
+});
+
+export async function readInstallation(directory: string) {
+  return installationSchema.parse(await Bun.file(join(directory, 'installation.json')).json());
+}
 
 export class Evidence {
   private step = 0;

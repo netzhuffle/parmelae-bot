@@ -199,9 +199,10 @@ for (const [kind, draw] of [
     const replies = messages.filter((m) => m.from.is_bot);
     expect(replies.map((m) => m.reply_to_message?.message_id)).toEqual([1, 1]);
     if (kind === 'text') {
-      expect(replies.map((m) => m.text)).toEqual(
-        expect.arrayContaining(['Ich grüsse Sie, Bob', 'Ich grüsse Sie, Clara']),
-      );
+      expect(replies.map((m) => m.text)).toContainValues([
+        'Ich grüsse Sie, Bob',
+        'Ich grüsse Sie, Clara',
+      ]);
     } else {
       expect(replies.map((m) => m.sticker?.file_id)).toEqual([firstSticker, firstSticker]);
     }

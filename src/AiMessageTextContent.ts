@@ -1,47 +1,31 @@
 import { AIMessage } from '@langchain/core/messages';
 
-type AiMessageContentCarrier = Pick<AIMessage, 'content'> & {
-  contentBlocks?: {
-    type: string;
-    text?: string;
-  }[];
-};
+interface AiMessageContentCarrier {
+  content: unknown;
+  contentBlocks?: unknown;
+}
+
+function isTextBlock(block: unknown): block is { type: 'text'; text: string } {
+  return (
+    typeof block === 'object' &&
+    block !== null &&
+    'type' in block &&
+    block.type === 'text' &&
+    'text' in block &&
+    typeof block.text === 'string'
+  );
+}
 
 /** Extracts plain text from AI message content-like values. */
 export function getAiMessageTextChunkContent(message: AiMessageContentCarrier): string {
-  if (typeof message.content === 'string') {
-    return message.content;
-  }
+  if (typeof message.content === 'string') return message.content;
 
-  if (Array.isArray(message.content)) {
-    return message.content
-      .filter(
-        (
-          contentBlock,
-        ): contentBlock is {
-          type: string;
-          text: string;
-        } => {
-          return (
-            typeof contentBlock === 'object' &&
-            contentBlock !== null &&
-            'type' in contentBlock &&
-            contentBlock.type === 'text' &&
-            'text' in contentBlock &&
-            typeof contentBlock.text === 'string'
-          );
-        },
-      )
-      .map((contentBlock) => contentBlock.text)
-      .join('\n');
-  }
-
-  return (
-    message.contentBlocks
-      ?.filter((contentBlock) => contentBlock.type === 'text' && contentBlock.text !== undefined)
-      .map((contentBlock) => contentBlock.text)
-      .join('\n') ?? ''
-  );
+  const blocks = Array.isArray(message.content) ? message.content : message.contentBlocks;
+  if (!Array.isArray(blocks)) return '';
+  return blocks
+    .filter(isTextBlock)
+    .map((block) => block.text)
+    .join('\n');
 }
 
 /** Extracts plain text from an AI message across both Completions and Responses API shapes. */
@@ -55,7 +39,7 @@ export function getLastAiMessageTextContent(messages: unknown[]): string | null 
     const message = messages[index];
 
     if (message instanceof AIMessage) {
-      return getAiMessageTextContent(message);
+      return getAiMessageTextChunkContent(message);
     }
 
     if (
@@ -65,7 +49,7 @@ export function getLastAiMessageTextContent(messages: unknown[]): string | null 
       message.type === 'ai' &&
       'content' in message
     ) {
-      return getAiMessageTextChunkContent(message as AiMessageContentCarrier);
+      return getAiMessageTextChunkContent(message);
     }
   }
 

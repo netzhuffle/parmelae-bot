@@ -1,4 +1,5 @@
 import { describe, it, expect, mock, spyOn } from 'bun:test';
+import assert from 'node:assert/strict';
 
 import { AIMessage, ToolMessage } from '@langchain/core/messages';
 import type { ChatOpenAI } from '@langchain/openai';
@@ -91,13 +92,20 @@ describe('ScheduleMessageTool', () => {
 
     const output = await graph.invoke({ messages: [], toolCallMessageIds: [] }, config);
     const results = output.messages.filter((message) => ToolMessage.isInstance(message));
-    expect(results.map((message) => [message.tool_call_id, message.content])).toEqual([
-      ['failed', expect.stringContaining('Failed scheduling the message.')],
-      ['first', success],
-      ['time', expect.stringContaining('Switzerland')],
-      ['duplicate', success],
-      ['invalid', expect.stringContaining('Error: Invalid input.')],
+    expect(results.map((message) => message.tool_call_id)).toEqual([
+      'failed',
+      'first',
+      'time',
+      'duplicate',
+      'invalid',
     ]);
+    expect(results[0].content).toMatch(/Failed scheduling the message\./);
+    expect(results[1].content).toBe(success);
+    const time = results[2].content;
+    assert(typeof time === 'string');
+    expect(time).toContain('Switzerland');
+    expect(results[3].content).toBe(success);
+    expect(results[4].content).toMatch(/Error: Invalid input\./);
     expect(announcements).toEqual([`[schedule-message: {input: ${input}}]\n[date-time]`]);
     expect(output.toolCallMessageIds).toEqual([1]);
     expect(updateToolCalls.mock.calls).toEqual([
@@ -106,7 +114,7 @@ describe('ScheduleMessageTool', () => {
         [call('first'), { id: 'time', name: 'date-time', args: {} }],
         [
           { toolCallId: 'first', text: success },
-          { toolCallId: 'time', text: expect.stringContaining('Switzerland') },
+          { toolCallId: 'time', text: time },
         ],
       ],
     ]);

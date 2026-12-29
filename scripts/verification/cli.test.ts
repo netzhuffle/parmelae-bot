@@ -1,18 +1,28 @@
 import { expect, test } from 'bun:test';
+import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { readInstallation } from './evidence.js';
+import { cliResultSchema, type Progress } from './protocol.js';
 
 const cli = [process.execPath, '--no-env-file', join(import.meta.dir, 'cli.ts')];
 
 function invoke(...args: string[]) {
   const { exitCode, stdout, stderr } = Bun.spawnSync([...cli, ...args], { timeout: 20000 });
   if (exitCode !== 0) throw new Error(stderr.toString());
-  return JSON.parse(stdout.toString());
+  return cliResultSchema.parse(JSON.parse(stdout.toString()));
+}
+
+function inspect(mailbox: string, id: string) {
+  const { receipt } = invoke('inspect', mailbox, id);
+  assert.equal(receipt.type, 'snapshot');
+  return receipt.state;
 }
 
 async function checkCleanup(evidenceDir: string, result: string) {
-  const { scratch } = await Bun.file(join(evidenceDir, 'installation.json')).json();
+  const { scratch } = await readInstallation(evidenceDir);
   expect(existsSync(scratch)).toBe(false);
   expect(await Bun.file(join(evidenceDir, 'events.jsonl')).text()).toContain(result);
 }
@@ -28,7 +38,7 @@ async function explore(run: (mailbox: string, id: string) => Promise<void>, expe
       if (done) throw new Error('Controller exited before readiness');
       line += new TextDecoder().decode(value);
     }
-    const { id, receipt } = JSON.parse(line);
+    const { id, receipt } = cliResultSchema.parse(JSON.parse(line));
     expect(receipt).toMatchObject({ type: 'ready', id });
     await run(mailbox, id);
     expect(await controller.exited).toBe(expectedExit);
@@ -45,16 +55,16 @@ test('separate commands share one installation until reset invalidates its addre
     expect(receipt).toMatchObject({ type: 'ready', id });
     const send = JSON.stringify({ type: 'send', input: { text: '/info@TestBot' } });
     expect(invoke('act', mailbox, id, send).receipt.type).toBe('settled');
-    const { messages, history } = invoke('inspect', mailbox, id).receipt.state;
+    const { messages, history } = inspect(mailbox, id);
     expect(messages).toHaveLength(2);
-    expect(messages[1].reply_to_message.message_id).toBe(messages[0].message_id);
+    expect(messages[1].reply_to_message?.message_id).toBe(messages[0].message_id);
     expect(history[0].text).toBe('/info@TestBot');
 
     const fresh = invoke('reset', mailbox, id);
     expect(fresh.id).not.toBe(id);
     await checkCleanup(evidenceDir, '"type":"closed"');
     expect(() => invoke('act', mailbox, id, send)).toThrow('Session ID mismatch');
-    expect(invoke('inspect', mailbox, fresh.id).receipt.state).toMatchObject({
+    expect(inspect(mailbox, fresh.id)).toMatchObject({
       messages: [],
       history: [],
     });
@@ -77,9 +87,9 @@ test('an agent inspects the request and replies with a tool, chunks or an error 
     function act(action: unknown) {
       return invoke('act', mailbox, id, JSON.stringify(action)).receipt;
     }
-    const waiting = { type: 'waiting', model: [1], clock: [] };
+    const waiting: Progress = { type: 'waiting', model: [1], clock: [] };
     expect(act({ type: 'send', input: { text: '@TestBot time?' } })).toEqual(waiting);
-    const { turns } = invoke('inspect', mailbox, id).receipt.state;
+    const { turns } = inspect(mailbox, id);
     expect(turns[0].request.input.at(-1)).toMatchObject({
       role: 'user',
       content: '@TestBot time?',
@@ -90,27 +100,27 @@ test('an agent inspects the request and replies with a tool, chunks or an error 
     expect(act({ type: 'answer', id: 2, response: { chunks: ['It is ', 'nine'] } })).toEqual({
       type: 'settled',
     });
-    const before = invoke('inspect', mailbox, id).receipt.state;
+    const before = inspect(mailbox, id);
     expect(before.messages.at(-1)).toMatchObject({
       text: 'It is nine',
       reply_to_message: { message_id: 1 },
     });
     expect(invoke('restart', mailbox, id).receipt.type).toBe('settled');
-    expect(invoke('inspect', mailbox, id).receipt.state).toEqual(before);
+    expect(inspect(mailbox, id)).toEqual(before);
     expect(act({ type: 'send', input: { text: '@TestBot again' } })).toEqual({
       ...waiting,
       model: [3],
     });
-    const { now } = invoke('doctor', mailbox, id).receipt;
+    const { receipt } = invoke('doctor', mailbox, id);
+    assert.equal(receipt.type, 'ready');
+    const { now } = receipt;
     expect(act({ type: 'answer', id: 3, response: { error: 'Temporarily unavailable' } })).toEqual({
       type: 'waiting',
       model: [],
       clock: [now + 30],
     });
     expect(act({ type: 'advance', milliseconds: 30 })).toEqual({ type: 'settled' });
-    expect(invoke('inspect', mailbox, id).receipt.state.messages.at(-1).text).toBe(
-      'Fehler: 400 Temporarily unavailable',
-    );
+    expect(inspect(mailbox, id).messages.at(-1)?.text).toBe('Fehler: 400 Temporarily unavailable');
     invoke('close', mailbox, id);
   }, 0);
 }, 30000);

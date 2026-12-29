@@ -43,7 +43,7 @@ const progress = z.discriminatedUnion('type', [
   z.object({ type: z.literal('waiting'), model: z.array(z.int()), clock: z.array(z.int()) }),
 ]);
 export type Progress = z.infer<typeof progress>;
-const snapshot = z.object({
+export const snapshotSchema = z.object({
   progress,
   messages: z.array(messageSchema),
   events: z.array(requestSchema),
@@ -63,8 +63,14 @@ export const receiptSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('telegram'), event: requestSchema }),
   z.object({ type: z.literal('model'), turn: turnSchema }),
   ...progress.options,
-  z.object({ type: z.literal('snapshot'), state: snapshot }),
+  z.object({ type: z.literal('snapshot'), state: snapshotSchema }),
   z.object({ type: z.literal('closed') }),
-  z.object({ type: z.literal('failed'), detail: z.string(), state: snapshot.optional() }),
+  z.object({ type: z.literal('failed'), detail: z.string(), state: snapshotSchema.optional() }),
 ]);
 export type Receipt = z.infer<typeof receiptSchema>;
+
+export const cliResultSchema = z.object({
+  id: z.string(),
+  evidenceDir: z.string(),
+  receipt: receiptSchema,
+});
