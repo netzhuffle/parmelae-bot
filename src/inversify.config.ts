@@ -6,7 +6,7 @@ import { Container } from 'inversify';
 import { BackgroundTasks } from './BackgroundTasks.js';
 import { Config } from './Config.js';
 import { PrismaClient } from './generated/prisma/client.js';
-import { GptModels, GptModelsProvider, GptModelsSettings } from './GptModelsProvider.js';
+import { gptModelIds, GptModelsProvider, GptModelsSettings } from './GptModelsProvider.js';
 import { ReminderService } from './Reminders/ReminderService.js';
 import { getDatabaseUrl } from './RuntimePaths.js';
 import { TelegramService } from './TelegramService.js';
@@ -31,29 +31,26 @@ export function createContainer(
     );
   });
   container.bind<RunCommand>(RUN_COMMAND).toConstantValue(execute);
-  container.bind(GptModelsProvider).toDynamicValue(
-    () =>
-      new GptModelsProvider({
-        cheap: new ChatOpenAI({
-          ...GptModelsSettings[GptModels.Cheap],
+  container.bind(GptModelsProvider).toDynamicValue(() => {
+    const models = new Map(
+      gptModelIds.map((model) => [
+        model,
+        new ChatOpenAI({
+          ...GptModelsSettings,
+          model: `${model}/openai`,
           apiKey: config.heliconeApiKey,
-          configuration: {
-            baseURL: 'https://ai-gateway.helicone.ai/v1',
-          },
+          configuration: { baseURL: 'https://ai-gateway.helicone.ai/v1' },
         }),
-        advanced: new ChatOpenAI({
-          ...GptModelsSettings[GptModels.Advanced],
-          apiKey: config.heliconeApiKey,
-          configuration: {
-            baseURL: 'https://ai-gateway.helicone.ai/v1',
-          },
-        }),
-        embeddings: new OpenAIEmbeddings({
-          model: 'text-embedding-3-small',
-          apiKey: config.openAiKey,
-        }),
+      ]),
+    );
+    return new GptModelsProvider(
+      models,
+      new OpenAIEmbeddings({
+        model: 'text-embedding-3-small',
+        apiKey: config.openAiKey,
       }),
-  );
+    );
+  });
   container.bind(DallEAPIWrapper).toDynamicValue(
     () =>
       new DallEAPIWrapper({

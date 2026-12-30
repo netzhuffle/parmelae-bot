@@ -8,7 +8,7 @@ import { ChatGptAgentService } from './ChatGptAgentService.js';
 import { Conversation } from './Conversation.js';
 import { ErrorService } from './ErrorService.js';
 import { ConfigFake } from './Fakes/ConfigFake.js';
-import { GptModelsProvider } from './GptModelsProvider.js';
+import { GptModels, GptModelsProvider } from './GptModelsProvider.js';
 import { createContainer } from './inversify.config.js';
 import { ChatGptRoles } from './MessageGenerators/ChatGptMessage.js';
 import type { Identity } from './MessageGenerators/Identities/Identity.js';
@@ -84,7 +84,7 @@ describe('ChatGptAgentService.generate', () => {
       const factory = container.get(AgentStateGraphFactory);
       const graph = factory.create({
         tools: [],
-        llm: container.get(GptModelsProvider).cheap,
+        llm: container.get(GptModelsProvider).getModel(GptModels.Sol),
         announceToolCall: async () => 1,
       });
       spyOn(factory, 'create').mockReturnValue(graph);

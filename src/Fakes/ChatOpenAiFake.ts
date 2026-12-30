@@ -12,7 +12,7 @@ export class ChatOpenAiFake extends BaseChatModel {
     super({});
   }
 
-  asProvider(expectedModel: GptModel = GptModels.Cheap) {
+  asProvider(expectedModel: GptModel = GptModels.Sol) {
     return {
       getModel: (model: GptModel) => {
         if (model !== expectedModel) throw new Error(`Unexpected model: ${model}`);

@@ -23,7 +23,7 @@ describe('ChatGptService', () => {
       AIMessagePromptTemplate.fromTemplate('Assistant Message'),
       HumanMessagePromptTemplate.fromTemplate('{text}'),
     ]);
-    const response = await sut.generate(prompt, GptModels.Cheap, {
+    const response = await sut.generate(prompt, GptModels.Sol, {
       text: 'User Message',
     });
 
@@ -56,7 +56,7 @@ describe('ChatGptService', () => {
 
     const response = await sut.generate(
       prompt,
-      GptModels.Cheap,
+      GptModels.Sol,
       {
         text: 'User Message',
       },

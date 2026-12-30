@@ -52,7 +52,7 @@ journey(
     await withSession(session, async () => {
       const changes: Call[] = [
         { name: 'identity-query', args: {}, result: 'Schi Parmelä' },
-        { name: 'gpt-model-query', args: { input: '' }, result: 'gpt-6-luna' },
+        { name: 'gpt-model-query', args: { input: '' }, result: 'gpt-6.2-sol' },
         {
           name: 'gpt-model-set',
           args: { input: 'gpt-6.1-terra' },
@@ -74,7 +74,8 @@ journey(
         {
           name: 'gpt-model-set',
           args: { input: 'unknown' },
-          result: 'Error: Unknown model name. Use "gpt-6-luna" or "gpt-6.1-terra".',
+          result:
+            'Error: Unknown model name. Available models: gpt-6-luna, gpt-6.1-terra, gpt-6.2-sol, gpt-6.3-astra.',
         },
       ];
       const queries: Call[] = [
@@ -95,7 +96,8 @@ journey(
         return itemAt(state.turns, -calls.length - 1).request;
       };
       const initial = await ask('@TestBot switch to Emulator and Terra', changes, 'Switched');
-      expect(initial.model).toBe('gpt-6-luna/openai');
+      expect(initial.model).toBe('gpt-6.2-sol/openai');
+      expect(initial.reasoning).toEqual({ effort: 'low' });
       expect(initial.input[0]).toMatchObject({
         role: 'system',
         content: match.stringContaining('Bundesrat Schi Parmelä'),
@@ -118,6 +120,7 @@ journey(
       );
       for (const request of [changed, unchanged]) {
         expect(request.model).toBe('gpt-6.1-terra/openai');
+        expect(request.reasoning).toEqual({ effort: 'low' });
         expect(request.input[0]).toMatchObject({
           role: 'system',
           content: match.stringContaining('Spiele-Emulator'),

@@ -9,8 +9,7 @@ import { Identity } from './MessageGenerators/Identities/Identity.js';
 
 @injectable()
 export class Config implements BotConfig {
-  /** Which GPT language model to use for LangChain agent and tools. Defaults to the cheap model. */
-  public gptModel: GptModel = GptModels.Cheap;
+  public gptModel: GptModel = GptModels.Sol;
 
   /** The identity to use to reply to messages for each chat. */
   public identityByChatId = new Map<bigint, Identity>();

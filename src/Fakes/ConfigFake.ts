@@ -1,11 +1,11 @@
 import { normalizeUsername } from '../BotIdentityContext.js';
 import type { Config } from '../Config.js';
 import type { BotConfiguration } from '../ConfigInterfaces.js';
-import { GptModels } from '../GptModelsProvider.js';
+import { type GptModel, GptModels } from '../GptModelsProvider.js';
 import type { Identity } from '../MessageGenerators/Identities/Identity.js';
 
 export class ConfigFake implements Config {
-  public gptModel = GptModels.Cheap;
+  public gptModel: GptModel = GptModels.Sol;
   public identityByChatId = new Map<bigint, Identity>();
   public readonly primaryBot: BotConfiguration = {
     username: 'testbot',

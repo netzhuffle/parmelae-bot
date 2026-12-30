@@ -1,27 +1,32 @@
 import { describe, expect, it } from 'bun:test';
 
-import { GptModels, GptModelsSettings } from './GptModelsProvider.js';
+import { ConfigFake } from './Fakes/ConfigFake.js';
+import { GptModelsProvider } from './GptModelsProvider.js';
+import { createContainer } from './inversify.config.js';
+import { GptModelQueryTool } from './Tools/GptModelQueryTool.js';
+import { GptModelSetterTool } from './Tools/GptModelSetterTool.js';
 
-describe('GptModelsSettings', () => {
-  it('uses the Responses API for the cheap model', () => {
-    expect(GptModelsSettings[GptModels.Cheap].useResponsesApi).toBe(true);
-  });
+describe('GPT model selection', () => {
+  for (const id of ['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6.3-astra'] as const) {
+    it(`offers and selects ${id} with low reasoning effort`, async () => {
+      const config = new ConfigFake();
+      const container = createContainer(undefined, config);
+      const setter = container.get(GptModelSetterTool);
+      const query = container.get(GptModelQueryTool);
 
-  it('uses the Responses API for the advanced model', () => {
-    expect(GptModelsSettings[GptModels.Advanced].useResponsesApi).toBe(true);
-  });
-
-  it('streams tokens for the cheap model', () => {
-    expect(GptModelsSettings[GptModels.Cheap].streaming).toBe(true);
-  });
-
-  it('streams tokens for the advanced model', () => {
-    expect(GptModelsSettings[GptModels.Advanced].streaming).toBe(true);
-  });
-
-  for (const model of Object.values(GptModels)) {
-    it(`limits each ${model} request to two retries`, () => {
-      expect(GptModelsSettings[model].maxRetries).toBe(2);
+      expect(setter.description).toContain(id);
+      expect(query.description).toContain(id);
+      expect(await setter.invoke(` ${id} `)).toBe(`Success: ${id} will be used from now on.`);
+      expect(await query.invoke('')).toBe(id);
+      const client = container.get(GptModelsProvider).getModel(config.gptModel);
+      expect(client).toMatchObject({
+        model: `${id}/openai`,
+        useResponsesApi: true,
+        streaming: true,
+        caller: { maxRetries: 2 },
+        modelKwargs: { reasoning: { effort: 'low' } },
+        verbosity: 'low',
+      });
     });
   }
 });

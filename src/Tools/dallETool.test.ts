@@ -7,6 +7,7 @@ import { ChatOpenAiFake } from '../Fakes/ChatOpenAiFake.js';
 import { createTestToolConfig } from '../Fakes/createTestToolConfig.js';
 import { DallEServiceFake } from '../Fakes/DallEServiceFake.js';
 import { TelegramServiceFake } from '../Fakes/TelegramServiceFake.js';
+import { GptModels } from '../GptModelsProvider.js';
 import { DallEPromptGenerator } from '../MessageGenerators/DallEPromptGenerator.js';
 import type { ToolContext } from '../ToolContext.js';
 import { dallETool } from './dallETool.js';
@@ -24,7 +25,7 @@ describe('dallETool', () => {
       new AIMessage('A professional photo of a hamster, ultra HD quality'),
     );
     const dallEPromptGenerator = new DallEPromptGenerator(
-      new ChatGptService(chatOpenAiFake.asProvider()),
+      new ChatGptService(chatOpenAiFake.asProvider(GptModels.Luna)),
     );
     config = createTestToolConfig({
       chatId: BigInt(TEST_CHAT_ID),
