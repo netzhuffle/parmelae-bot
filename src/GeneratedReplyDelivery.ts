@@ -1,10 +1,10 @@
 import { injectable } from 'inversify';
 
-import { normalizeUsername } from './BotIdentityContext.js';
+import { isBotSender } from './BotIdentityContext.js';
 import { Config } from './Config.js';
 import type { SpendKind } from './generated/prisma/enums.js';
 import { type GeneratedReplyRequest, ReplyGenerator } from './MessageGenerators/ReplyGenerator.js';
-import { MessageUsage } from './MessageUsage.js';
+import { MessageUsageService } from './MessageUsageService.js';
 import { MessageRepository } from './Repositories/MessageRepository.js';
 import { TelegramService } from './TelegramService.js';
 
@@ -12,17 +12,14 @@ import { TelegramService } from './TelegramService.js';
 export class GeneratedReplyDelivery {
   constructor(
     private readonly config: Config,
-    private readonly usage: MessageUsage,
+    private readonly usage: MessageUsageService,
     private readonly telegram: TelegramService,
     private readonly replyGenerator: ReplyGenerator,
     private readonly messageRepository: MessageRepository,
   ) {}
 
   async deliver(request: GeneratedReplyRequest, kind: SpendKind): Promise<void> {
-    if (
-      normalizeUsername(request.trigger.from.username ?? '') ===
-      normalizeUsername(this.config.primaryBot.username)
-    ) {
+    if (isBotSender(request.trigger.from, this.config.primaryBot)) {
       return;
     }
     const { chatId, telegramMessageId } = request.trigger;

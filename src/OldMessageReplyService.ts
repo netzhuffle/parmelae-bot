@@ -1,11 +1,11 @@
 import { injectable } from 'inversify';
 
-import { normalizeUsername } from './BotIdentityContext.js';
+import { isBotSender } from './BotIdentityContext.js';
 import { ChatGptService } from './ChatGptService.js';
 import { Config } from './Config.js';
 import { MessageModel } from './generated/prisma/models/Message.js';
 import { OldMessageReplyGenerator } from './MessageGenerators/OldMessageReplyGenerator.js';
-import { MessageUsage } from './MessageUsage.js';
+import { MessageUsageService } from './MessageUsageService.js';
 import { randomElement } from './randomElement.js';
 import { MessageWithUser, TelegramMessage } from './Repositories/Types.js';
 import { TelegramService } from './TelegramService.js';
@@ -18,7 +18,7 @@ const OLD_MESSAGE_REPLY_PROBABILITY = 0.15;
 export class OldMessageReplyService {
   constructor(
     private readonly config: Config,
-    private readonly usage: MessageUsage,
+    private readonly usage: MessageUsageService,
     private readonly oldMessageReplyGenerator: OldMessageReplyGenerator,
     private readonly telegramService: TelegramService,
   ) {}
@@ -78,10 +78,7 @@ export class OldMessageReplyService {
       return false;
     }
 
-    if (
-      normalizeUsername(message.from.username ?? '') ===
-      normalizeUsername(this.config.primaryBot.username)
-    ) {
+    if (isBotSender(message.from, this.config.primaryBot)) {
       return false;
     }
 

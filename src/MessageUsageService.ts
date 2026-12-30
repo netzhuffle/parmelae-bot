@@ -1,13 +1,14 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
+import type { ClientOptions } from 'openai';
 import { Stream } from 'openai/streaming';
 import { z } from 'zod';
 
 import { ErrorService } from './ErrorService.js';
-import { PrismaClient } from './generated/prisma/client.js';
 import type { SpendKind } from './generated/prisma/enums.js';
 import { type Price, priceResponse } from './OpenAiPricing.js';
+import { MessageUsageRepository } from './Repositories/MessageUsageRepository.js';
 
 interface Generation {
   messageId: number;
@@ -22,10 +23,32 @@ const terminalEvent = z.object({
 });
 const providerId = z.object({ id: z.string().min(1) });
 
+function observeBody(body: ReadableStream<Uint8Array>) {
+  let observer: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const copy = new ReadableStream<Uint8Array>({
+    start(controller) {
+      observer = controller;
+    },
+    cancel() {
+      observer = undefined;
+    },
+  });
+  const forward = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      controller.enqueue(chunk);
+      observer?.enqueue(chunk);
+    },
+    flush() {
+      observer?.close();
+    },
+  });
+  void body.pipeTo(forward.writable).catch((cause: unknown) => observer?.error(cause));
+  return { copy, body: forward.readable };
+}
+
 async function readResponse(response: Response): Promise<unknown> {
-  const copy = response.clone();
-  if (!copy.headers.get('content-type')?.includes('text/event-stream')) return copy.json();
-  for await (const event of Stream.fromSSEResponse<unknown>(copy, new AbortController())) {
+  if (!response.headers.get('content-type')?.includes('text/event-stream')) return response.json();
+  for await (const event of Stream.fromSSEResponse<unknown>(response, new AbortController())) {
     if (!event || typeof event !== 'object' || !('response' in event)) continue;
     const terminal = terminalEvent.safeParse(event);
     if (terminal.success) return terminal.data.response;
@@ -34,11 +57,16 @@ async function readResponse(response: Response): Promise<unknown> {
 }
 
 @injectable()
-export class MessageUsage {
+export class MessageUsageService {
   private readonly generation = new AsyncLocalStorage<Generation>();
   private readonly seen = new Set<string>();
 
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    @inject(MessageUsageRepository) private readonly repository: Pick<
+      MessageUsageRepository,
+      'increment'
+    >,
+  ) {}
 
   async track<T>(messageId: number, kind: SpendKind, generate: () => Promise<T>): Promise<T> {
     const observations: Promise<void>[] = [];
@@ -49,26 +77,33 @@ export class MessageUsage {
     }
   }
 
-  fetchFor(price: Price) {
+  fetchFor(price: Price, send: NonNullable<ClientOptions['fetch']> = fetch) {
     return async (input: Request | URL | string, init?: RequestInit) => {
       const generation = this.generation.getStore();
-      const response = await fetch(input, init);
-      if (!generation) {
-        ErrorService.log(new Error('OpenAI request outside a generated reply'));
-      } else {
-        generation.observations.push(
-          this.record(generation, response, price).catch((cause: unknown) =>
-            ErrorService.log(new Error('Failed to record OpenAI usage', { cause })),
+      const response = await send(input, init);
+      if (!response.ok) return response;
+      if (!generation || !response.body) {
+        ErrorService.log(
+          new Error(
+            !generation
+              ? 'OpenAI request outside a generated reply'
+              : 'Missing OpenAI response body',
           ),
         );
+        return response;
       }
-      return response;
+      const { copy, body } = observeBody(response.body);
+      generation.observations.push(
+        this.record(generation, new Response(copy, response), price).catch((cause: unknown) =>
+          ErrorService.log(new Error('Failed to record OpenAI usage', { cause })),
+        ),
+      );
+      return new Response(body, response);
     };
   }
 
   private async record({ messageId, kind }: Generation, response: Response, price: Price) {
     const payload = await readResponse(response);
-    if (!response.ok && !(payload && typeof payload === 'object' && 'usage' in payload)) return;
     const id = providerId.safeParse(payload).data?.id ?? response.headers.get('x-request-id');
     if (id && this.seen.has(id)) return;
     const delta = priceResponse(payload, price);
@@ -79,22 +114,6 @@ export class MessageUsage {
         if (!oldest.done) this.seen.delete(oldest.value);
       }
     }
-    await this.prisma.$executeRaw`
-      INSERT INTO "MessageUsage" (
-        "messageId", "kind", "inputTokens", "cachedInputTokens", "cacheWrite30mTokens",
-        "cacheWrite12hTokens", "outputTokens", "embeddingTokens", "costNanodollars"
-      ) VALUES (
-        ${messageId}, ${kind}, ${delta.inputTokens}, ${delta.cachedInputTokens}, ${delta.cacheWrite30mTokens},
-        ${delta.cacheWrite12hTokens}, ${delta.outputTokens}, ${delta.embeddingTokens}, ${delta.costNanodollars}
-      )
-      ON CONFLICT ("messageId", "kind") DO UPDATE SET
-        "inputTokens" = "inputTokens" + excluded."inputTokens",
-        "cachedInputTokens" = "cachedInputTokens" + excluded."cachedInputTokens",
-        "cacheWrite30mTokens" = "cacheWrite30mTokens" + excluded."cacheWrite30mTokens",
-        "cacheWrite12hTokens" = "cacheWrite12hTokens" + excluded."cacheWrite12hTokens",
-        "outputTokens" = "outputTokens" + excluded."outputTokens",
-        "embeddingTokens" = "embeddingTokens" + excluded."embeddingTokens",
-        "costNanodollars" = "costNanodollars" + excluded."costNanodollars"
-    `;
+    await this.repository.increment({ messageId, kind, ...delta });
   }
 }
