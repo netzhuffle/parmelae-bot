@@ -20,7 +20,7 @@ describe('GPT model selection', () => {
       expect(await query.invoke('')).toBe(id);
       const client = container.get(GptModelsProvider).getModel(config.gptModel);
       expect(client).toMatchObject({
-        model: `${id}/openai`,
+        model: id,
         useResponsesApi: true,
         streaming: true,
         caller: { maxRetries: 2 },

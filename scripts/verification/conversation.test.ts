@@ -96,7 +96,7 @@ journey(
         return itemAt(state.turns, -calls.length - 1).request;
       };
       const initial = await ask('@TestBot switch to Emulator and Terra', changes, 'Switched');
-      expect(initial.model).toBe('gpt-6.2-sol/openai');
+      expect(initial.model).toBe('gpt-6.2-sol');
       expect(initial.reasoning).toEqual({ effort: 'low' });
       expect(initial.input[0]).toMatchObject({
         role: 'system',
@@ -119,7 +119,7 @@ journey(
         'Emulator and Terra',
       );
       for (const request of [changed, unchanged]) {
-        expect(request.model).toBe('gpt-6.1-terra/openai');
+        expect(request.model).toBe('gpt-6.1-terra');
         expect(request.reasoning).toEqual({ effort: 'low' });
         expect(request.input[0]).toMatchObject({
           role: 'system',

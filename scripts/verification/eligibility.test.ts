@@ -91,8 +91,8 @@ journey(
 
       const { turns } = await session.inspect();
       expect(turns.slice(3).map(({ request }) => request.model)).toEqual([
-        'gpt-6.1-terra/openai',
-        'gpt-6.1-terra/openai',
+        'gpt-6.1-terra',
+        'gpt-6.1-terra',
       ]);
       const emulator = itemAt(turns, 3).request;
       const otherChat = itemAt(turns, 4).request;

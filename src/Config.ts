@@ -22,8 +22,6 @@ export class Config implements BotConfig {
 
   public readonly openAiKey: string;
 
-  public readonly heliconeApiKey: string;
-
   public readonly sentryDsn: string | null;
 
   public readonly serpApiApiKey: string;
@@ -44,9 +42,6 @@ export class Config implements BotConfig {
 
     assert(Bun.env.OPENAI_API_KEY, 'You must define OPENAI_API_KEY in .env');
     this.openAiKey = Bun.env.OPENAI_API_KEY;
-
-    assert(Bun.env.HELICONE_API_KEY, 'You must define HELICONE_API_KEY in .env');
-    this.heliconeApiKey = Bun.env.HELICONE_API_KEY;
 
     this.sentryDsn = Bun.env.SENTRY_DSN ?? null;
 

@@ -26,7 +26,6 @@ test('injected updates settle independently through Telegram delivery', async ()
     USERNAME: 'TestBot',
     TELEGRAM_TOKEN: '1:offline',
     OPENAI_API_KEY: 'test-openai-key',
-    HELICONE_API_KEY: 'test-helicone-key',
     SERPAPI_API_KEY: 'test-serpapi-key',
     CHAT_ALLOWLIST: '-42',
     DATABASE_URL: 'file:' + join(directory, 'chat.db'),

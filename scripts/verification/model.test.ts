@@ -41,7 +41,7 @@ journey(
       ]);
       expect(turns).toHaveLength(1);
       const { model, input, tools } = itemAt(turns, 0).request;
-      expect(model).toBe('gpt-6.2-sol/openai');
+      expect(model).toBe('gpt-6.2-sol');
       expect(input).toMatchObject([
         { role: 'system', content: match.stringContaining('Schweizer Bundesrat Schi Parmelä') },
         { role: 'user', content: 'Meeting in Bern' },
