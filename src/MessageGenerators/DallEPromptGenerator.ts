@@ -34,7 +34,7 @@ export class DallEPromptGenerator {
    * @return The prompt.
    */
   async generate(description: string): Promise<string> {
-    const message = await this.chatGpt.generate(PROMPT, GptModels.Cheap, {
+    const message = await this.chatGpt.generate(PROMPT, GptModels.Luna, {
       description,
     });
     return message.content;
