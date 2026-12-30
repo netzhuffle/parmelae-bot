@@ -33,7 +33,7 @@ journey(
 );
 
 journey(
-  'cleanup skips denied chats, mentions, bot replies and texts of 2,000 characters',
+  'the daily reply check skips denied chats, mentions, bot replies and texts of 2,000 characters',
   async (launch) => {
     const session = await launch();
     await withSession(session, async () => {
@@ -60,7 +60,10 @@ journey(
       await session.random(0);
       await session.advance((7 * 24 + 3) * 60 * 60 * 1000);
       const after = await session.inspect();
-      expect(after.history.map((row) => row.text)).toEqual(['Any news?']);
+      expect(after.history.map((row) => row.text)).toEqual([
+        ...before.history.map((row) => row.text),
+        'Any news?',
+      ]);
       expect(itemAt(after.turns, 1).request.input.at(-1)).toMatchObject({
         role: 'user',
         content: eligible,
