@@ -769,24 +769,22 @@ function renderEntityNodes(nodes: Node[]): {
       return;
     }
 
-    if (node.kind === 'blockquote') {
-      const offset = text.length;
-      node.lines.forEach((line, lineIndex) => {
-        line.forEach(appendNode);
-        if (lineIndex !== node.lines.length - 1) {
-          text += '\n';
-        }
-      });
-      const length = text.length - offset;
-      if (length === 0) {
-        return;
+    const offset = text.length;
+    node.lines.forEach((line, lineIndex) => {
+      line.forEach(appendNode);
+      if (lineIndex !== node.lines.length - 1) {
+        text += '\n';
       }
-      entities.push({
-        type: node.expandable ? 'expandable_blockquote' : 'blockquote',
-        offset,
-        length,
-      });
+    });
+    const length = text.length - offset;
+    if (length === 0) {
+      return;
     }
+    entities.push({
+      type: node.expandable ? 'expandable_blockquote' : 'blockquote',
+      offset,
+      length,
+    });
   };
 
   nodes.forEach(appendNode);

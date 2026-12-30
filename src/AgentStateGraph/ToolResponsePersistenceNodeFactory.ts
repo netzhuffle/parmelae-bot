@@ -15,7 +15,7 @@ export class ToolResponsePersistenceNodeFactory {
 
   create() {
     return async ({ messages, toolExecution }: typeof StateAnnotation.State) => {
-      const { announcementMessageId, originalAIMessage, currentToolCallIds } = toolExecution || {};
+      const { announcementMessageId, originalAIMessage, currentToolCallIds } = toolExecution ?? {};
 
       if (!announcementMessageId || !originalAIMessage || !currentToolCallIds?.length) {
         return {};

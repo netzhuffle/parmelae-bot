@@ -19,8 +19,7 @@ describe('WebBrowserToolFactory', () => {
 
   test('should have cheerio declared in package.json (required dependency for WebBrowser tool)', () => {
     // The WebBrowser tool from @langchain/classic requires cheerio as a peer dependency
-    const dependencies = packageJson.dependencies ?? {};
-    const hasCheerio = 'cheerio' in dependencies;
+    const hasCheerio = 'cheerio' in packageJson.dependencies;
 
     if (!hasCheerio) {
       throw new Error(

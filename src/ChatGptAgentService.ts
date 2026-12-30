@@ -197,9 +197,7 @@ export class ChatGptAgentService {
         }
         continue;
       }
-      if (mode === 'values') {
-        latestState = payload;
-      }
+      latestState = payload;
     }
 
     assert(latestState, 'Agent stream must produce a final values payload.');

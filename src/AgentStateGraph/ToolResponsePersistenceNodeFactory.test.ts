@@ -161,19 +161,22 @@ describe('ToolResponsePersistenceNodeFactory', () => {
       );
     });
 
-    it('should skip persistence when no tool execution context', async () => {
-      const state: typeof StateAnnotation.State = {
-        messages: [new HumanMessage('Hello'), new AIMessage('Hi there')],
-        toolExecution: {},
-        toolCallMessageIds: [],
-      };
+    it.each([undefined, {}])(
+      'skips persistence with tool execution state %j',
+      async (toolExecution) => {
+        const state: typeof StateAnnotation.State = {
+          messages: [new HumanMessage('Hello'), new AIMessage('Hi there')],
+          toolExecution,
+          toolCallMessageIds: [],
+        };
 
-      const result = await node(state);
+        const result = await node(state);
 
-      expect(mockUpdateToolCalls).not.toHaveBeenCalled();
+        expect(mockUpdateToolCalls).not.toHaveBeenCalled();
 
-      expect(result).toEqual({});
-    });
+        expect(result).toEqual({});
+      },
+    );
 
     it('should skip persistence when missing announcement message ID', async () => {
       const originalAIMessage = new AIMessage({

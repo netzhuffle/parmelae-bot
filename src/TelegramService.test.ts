@@ -135,6 +135,17 @@ describe('TelegramService model-authored text', () => {
     ]);
   });
 
+  it('cancels a pending draft reset when the final message is sent', async () => {
+    const session = service.createModelTextSession(BigInt(123));
+
+    const reset = session.reset();
+    await session.sendFinalText('Hallo Welt!');
+    await reset;
+
+    expect(telegrafStub.callApiCalls).toEqual([]);
+    expect(telegrafStub.sendMessageCalls).toHaveLength(1);
+  });
+
   it('sends and stores fallback text for empty final model text', async () => {
     spyOn(console, 'warn').mockImplementation(() => undefined);
     const session = service.createModelTextSession(BigInt(123), 777);

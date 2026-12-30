@@ -140,11 +140,7 @@ function renderBlockquote(text: string, node: EntityNode, expandable: boolean): 
     .join('\n');
 }
 
-function renderDateTimeEntity(entityText: string, entity: SupportedEntity): string {
-  if (entity.type !== 'date_time') {
-    return entityText;
-  }
-
+function renderDateTimeEntity(entityText: string, entity: DateTimeEntity): string {
   const formatSuffix =
     entity.date_time_format && entity.date_time_format.length > 0
       ? `&format=${entity.date_time_format}`
@@ -205,11 +201,7 @@ function renderNode(text: string, node: EntityNode): string {
     return `[${childContent || escapeMarkdownSourceText(entityText)}](tg://user?id=${node.entity.user.id})`;
   }
 
-  if (node.entity.type === 'date_time') {
-    return renderDateTimeEntity(entityText, node.entity);
-  }
-
-  return childContent;
+  return renderDateTimeEntity(entityText, node.entity);
 }
 
 export function renderTelegramMarkdownSource(

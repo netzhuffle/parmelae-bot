@@ -67,20 +67,18 @@ export class MessageRepository {
 
   /** Stores a telegram message and its author. */
   async store(message: UnstoredMessageWithRelations): Promise<TelegramMessageWithRelations> {
-    if (message.telegramMessageId !== null) {
-      const databaseMessage = await this.prisma.message.findUnique({
-        where: {
-          telegramMessageId_chatId: {
-            telegramMessageId: message.telegramMessageId,
-            chatId: message.chat.id,
-          },
+    const existingMessage = await this.prisma.message.findUnique({
+      where: {
+        telegramMessageId_chatId: {
+          telegramMessageId: message.telegramMessageId,
+          chatId: message.chat.id,
         },
-        ...TELEGRAM_MESSAGE_INCLUDE,
-      });
-      if (databaseMessage) {
-        this.assertIsTelegramMessageWithRelations(databaseMessage);
-        return databaseMessage;
-      }
+      },
+      ...TELEGRAM_MESSAGE_INCLUDE,
+    });
+    if (existingMessage) {
+      this.assertIsTelegramMessageWithRelations(existingMessage);
+      return existingMessage;
     }
 
     const replyToMessage =
@@ -198,7 +196,7 @@ export class MessageRepository {
   private connectNewChatMembers(
     message: UnstoredMessageWithRelations,
   ): Prisma.ChatEntryMessagesUsersCreateNestedManyWithoutMessageInput | undefined {
-    if (!message.newChatMembers?.length) {
+    if (message.newChatMembers.length === 0) {
       return undefined;
     }
 

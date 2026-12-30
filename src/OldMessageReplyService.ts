@@ -61,10 +61,6 @@ export class OldMessageReplyService {
       return false;
     }
 
-    if (message.text === null) {
-      return false;
-    }
-
     if (!this.config.chatAllowlist.includes(message.chatId)) {
       return false;
     }
