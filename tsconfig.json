@@ -18,7 +18,7 @@
     "strict": true,
     "skipLibCheck": true,
     "noFallthroughCasesInSwitch": true,
-    //"noUncheckedIndexedAccess": true,
+    "noUncheckedIndexedAccess": true,
     //"noImplicitOverride": true,
 
     // Project specific
