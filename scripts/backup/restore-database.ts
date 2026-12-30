@@ -5,48 +5,11 @@ import { createInterface } from 'readline';
 
 import { $ } from 'bun';
 
+import { getBackupFiles, type BackupFile } from '../../src/Deploy/DatabaseBackup.js';
 import { getBackupDir, getDatabasePath } from '../../src/RuntimePaths.js';
 
 const BACKUP_DIR = getBackupDir();
 const DB_PATH = getDatabasePath();
-const BACKUP_PREFIX = 'sqlite-backup';
-
-interface BackupFile {
-  name: string;
-  path: string;
-  created: Date;
-  size: number;
-}
-
-async function getAvailableBackups(): Promise<BackupFile[]> {
-  try {
-    const result = await $`find ${BACKUP_DIR} -name "${BACKUP_PREFIX}*.db" -type f`.text();
-    const files = result.trim().split('\n').filter(Boolean);
-
-    const fileStats = await Promise.all(
-      files.map(async (filePath) => {
-        const file = Bun.file(filePath);
-        const stats = await file.stat();
-        const fileName = filePath.split('/').pop();
-        if (!fileName) {
-          throw new Error(`Invalid file path: ${filePath}`);
-        }
-        return {
-          name: fileName,
-          path: filePath,
-          created: stats.birthtime || stats.mtime,
-          size: stats.size,
-        };
-      }),
-    );
-
-    return fileStats.toSorted((a, b) => b.created.getTime() - a.created.getTime());
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    console.error('❌ Error reading backup directory:', errorMessage);
-    throw error;
-  }
-}
 
 function verifyBackup(backupPath: string): boolean {
   try {
@@ -125,7 +88,7 @@ async function restoreDatabase(backupPath: string): Promise<boolean> {
 }
 
 async function selectBackup(): Promise<BackupFile | null> {
-  const backups = await getAvailableBackups();
+  const backups = await getBackupFiles(BACKUP_DIR);
 
   if (backups.length === 0) {
     console.log(`❌ No backup files found in ${BACKUP_DIR}`);

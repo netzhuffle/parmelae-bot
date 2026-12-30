@@ -6,7 +6,7 @@ The production paths below assume the default [deployment layout](deployment.md)
 
 [Activation](../deploy/activate-release.sh) runs `parmelae-bot deploy backup` before migrations. [DatabaseBackup.ts](../src/Deploy/DatabaseBackup.ts) uses the `sqlite3` CLI `.backup` command, requires `PRAGMA integrity_check` to return `ok`, and removes a failed backup attempt. Files are named `sqlite-backup-YYYY-MM-DD-HH-mm-ss.db` in UTC.
 
-After successful activation, `deploy cleanup-backups` retains the five newest matching backup files by filesystem creation time (falling back to modification time). Cleanup is best-effort: deployment may succeed while old backups remain. Pre-restore files named below are outside this cleanup pattern.
+After successful activation, `deploy cleanup-backups` retains the five newest matching backup files. Cleanup and the interactive restore helper sort by the UTC timestamp in the filename. If the name lacks a valid timestamp, they use the filesystem creation time, then the modification time. Only filesystem times after the Unix epoch count. If a backup has no usable timestamp, both commands stop before they delete or restore any files. Deployment can still succeed if cleanup fails. Pre-restore files named below are outside this cleanup pattern.
 
 ## Restore a database
 
