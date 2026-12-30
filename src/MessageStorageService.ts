@@ -1,7 +1,7 @@
 import { inject, injectable } from 'inversify';
 
 import { BackgroundTasks } from './BackgroundTasks.js';
-import { OldMessageReplyService } from './OldMessageReplyService.js';
+import type { OldMessageReplyService } from './OldMessageReplyService.js';
 import { MessageRepository } from './Repositories/MessageRepository.js';
 import {
   TelegramMessageWithRelations,
