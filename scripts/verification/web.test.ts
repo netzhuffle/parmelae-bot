@@ -2,7 +2,7 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
-import { match } from './match.js';
+import { itemAt, match } from './match.js';
 import { withSession } from './session.js';
 
 const searchUrl =
@@ -65,23 +65,23 @@ journey(
         },
       ]);
       expect(turns).toHaveLength(4);
-      expect(turns[0].request.tools.map((tool) => tool.name)).toContainValues([
+      expect(itemAt(turns, 0).request.tools.map((tool) => tool.name)).toContainValues([
         'search',
         'web-browser',
       ]);
       const result = 'A race\n[Details](https://aare.example/event)';
-      expect(turns[1].request.input.at(-1)).toMatchObject({
+      expect(itemAt(turns, 1).request.input.at(-1)).toMatchObject({
         type: 'function_call_output',
         call_id: 'call_1',
         output: result,
       });
-      expect(turns[2].request).toMatchObject({
+      expect(itemAt(turns, 2).request).toMatchObject({
         tools: [],
         input: [
           { role: 'user', content: match.stringContaining(parsed + '\n\nI need start time') },
         ],
       });
-      expect(turns[3].request.input.at(-1)).toMatchObject({
+      expect(itemAt(turns, 3).request.input.at(-1)).toMatchObject({
         type: 'function_call_output',
         call_id: 'call_2',
         output: 'It starts at noon.',
@@ -95,27 +95,27 @@ journey(
           text: 'Race at noon',
           chat: { id: -42 },
           from: { is_bot: true },
-          reply_to_message: { message_id: messages[0].message_id },
+          reply_to_message: { message_id: itemAt(messages, 0).message_id },
         },
       ]);
       expect(history).toMatchObject([
-        { telegramMessageId: messages[0].message_id },
+        { telegramMessageId: itemAt(messages, 0).message_id },
         {
-          telegramMessageId: messages[1].message_id,
+          telegramMessageId: itemAt(messages, 1).message_id,
           toolCalls: [{ id: 'call_1', name: 'search' }],
           toolMessages: [{ toolCallId: 'call_1', text: result }],
-          messageAfterToolCallsId: history[3].id,
+          messageAfterToolCallsId: itemAt(history, 3).id,
         },
         {
-          telegramMessageId: messages[2].message_id,
+          telegramMessageId: itemAt(messages, 2).message_id,
           toolCalls: [{ id: 'call_2', name: 'web-browser' }],
           toolMessages: [{ toolCallId: 'call_2', text: 'It starts at noon.' }],
-          messageAfterToolCallsId: history[3].id,
+          messageAfterToolCallsId: itemAt(history, 3).id,
         },
         {
-          telegramMessageId: messages[3].message_id,
+          telegramMessageId: itemAt(messages, 3).message_id,
           text: 'Race at noon',
-          replyToMessageId: history[0].id,
+          replyToMessageId: itemAt(history, 0).id,
         },
       ]);
     });
@@ -134,8 +134,10 @@ journey('search keeps numeric answers and links alongside partial results', asyn
     await session.plan([search, search, { chunks: ['Found it'] }]);
     await session.send({ text: '@TestBot Search twice' });
     const { turns } = await session.inspect();
-    expect(turns[1].request.input.at(-1)).toMatchObject({ output: `42\n[Details](${page})` });
-    expect(turns[2].request.input.at(-1)).toMatchObject({ output: `[Details](${page})` });
+    expect(itemAt(turns, 1).request.input.at(-1)).toMatchObject({
+      output: `42\n[Details](${page})`,
+    });
+    expect(itemAt(turns, 2).request.input.at(-1)).toMatchObject({ output: `[Details](${page})` });
   });
 });
 
@@ -158,7 +160,7 @@ journey(
       expect(turns.slice(1).map((t) => t.request.input.at(-1)?.output)).toEqual(results);
       expect(messages.at(-1)).toMatchObject({
         text: 'No start time available',
-        reply_to_message: { message_id: messages[0].message_id },
+        reply_to_message: { message_id: itemAt(messages, 0).message_id },
       });
     });
   },
@@ -208,17 +210,17 @@ journey(
       const { external, turns, history, messages } = await session.inspect();
       expect(external).toHaveLength(1);
       expect(turns).toHaveLength(3);
-      expect(turns[1].request.input).toMatchObject([
+      expect(itemAt(turns, 1).request.input).toMatchObject([
         { role: 'user', content: match.stringContaining('Text:Race day\n\nI need a summary') },
       ]);
-      expect(turns[2].request.input.at(-1)).toMatchObject({
+      expect(itemAt(turns, 2).request.input.at(-1)).toMatchObject({
         type: 'function_call_output',
         output: 'Today is race day',
       });
-      expect(history[1].toolMessages).toMatchObject([{ text: 'Today is race day' }]);
+      expect(itemAt(history, 1).toolMessages).toMatchObject([{ text: 'Today is race day' }]);
       expect(messages.at(-1)).toMatchObject({
         text: 'The race is today',
-        reply_to_message: { message_id: messages[0].message_id },
+        reply_to_message: { message_id: itemAt(messages, 0).message_id },
       });
     });
   },

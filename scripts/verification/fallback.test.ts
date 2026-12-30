@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { itemAt } from './match.js';
 import { withSession } from './session.js';
 
 journey('a blank model answer delivers and stores the fallback once', async (launch) => {
@@ -14,7 +15,9 @@ journey('a blank model answer delivers and stores the fallback once', async (lau
     expect(messages.slice(1)).toMatchObject([
       { text: fallback, reply_to_message: { message_id: 1 } },
     ]);
-    expect(history.slice(1)).toMatchObject([{ text: fallback, replyToMessageId: history[0].id }]);
+    expect(history.slice(1)).toMatchObject([
+      { text: fallback, replyToMessageId: itemAt(history, 0).id },
+    ]);
   });
 });
 

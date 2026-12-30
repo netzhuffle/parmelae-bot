@@ -165,13 +165,15 @@ describe('ConversationService Integration', () => {
       expect(conversation.messages).toHaveLength(6);
 
       expect(conversation.messages[0]).toBeInstanceOf(HumanMessage);
-      expect(conversation.messages[0].content).toBe(
-        'What is the weather in London and what time is it?',
-      );
+      expect(conversation.messages[0]).toMatchObject({
+        content: 'What is the weather in London and what time is it?',
+      });
 
       expect(conversation.messages[1]).toBeInstanceOf(AIMessage);
-      expect(conversation.messages[1]).toMatchObject({ tool_calls: [{ id: 'call-weather-123' }] });
-      expect(conversation.messages[1].content).toBe('Calling weather tool for London...');
+      expect(conversation.messages[1]).toMatchObject({
+        tool_calls: [{ id: 'call-weather-123' }],
+        content: 'Calling weather tool for London...',
+      });
 
       const toolMessage1 = conversation.messages[2];
       assert(toolMessage1 instanceof ToolMessage);
@@ -179,8 +181,10 @@ describe('ConversationService Integration', () => {
       expect(toolMessage1.content).toBe('Weather in London: Sunny, 22°C');
 
       expect(conversation.messages[3]).toBeInstanceOf(AIMessage);
-      expect(conversation.messages[3]).toMatchObject({ tool_calls: [{ id: 'call-time-456' }] });
-      expect(conversation.messages[3].content).toBe('Calling time tool for current time...');
+      expect(conversation.messages[3]).toMatchObject({
+        tool_calls: [{ id: 'call-time-456' }],
+        content: 'Calling time tool for current time...',
+      });
 
       const toolMessage2 = conversation.messages[4];
       assert(toolMessage2 instanceof ToolMessage);
@@ -266,11 +270,15 @@ describe('ConversationService Integration', () => {
       expect(conversation.messages).toHaveLength(4);
 
       expect(conversation.messages[0]).toBeInstanceOf(HumanMessage);
-      expect(conversation.messages[0].content).toBe('Search for information about TypeScript');
+      expect(conversation.messages[0]).toMatchObject({
+        content: 'Search for information about TypeScript',
+      });
 
       expect(conversation.messages[1]).toBeInstanceOf(AIMessage);
-      expect(conversation.messages[1]).toMatchObject({ tool_calls: [{ id: 'call-search-789' }] });
-      expect(conversation.messages[1].content).toBe('Searching for TypeScript information...');
+      expect(conversation.messages[1]).toMatchObject({
+        tool_calls: [{ id: 'call-search-789' }],
+        content: 'Searching for TypeScript information...',
+      });
 
       const toolMessage = conversation.messages[2];
       assert(toolMessage instanceof ToolMessage);
@@ -331,12 +339,12 @@ describe('ConversationService Integration', () => {
       expect(conversation.messages).toHaveLength(2);
 
       expect(conversation.messages[0]).toBeInstanceOf(HumanMessage);
-      expect(conversation.messages[0].content).toBe('Hello, how are you?');
+      expect(conversation.messages[0]).toMatchObject({ content: 'Hello, how are you?' });
 
       expect(conversation.messages[1]).toBeInstanceOf(AIMessage);
-      expect(conversation.messages[1].content).toBe(
-        'Hello! I am doing well, thank you for asking.',
-      );
+      expect(conversation.messages[1]).toMatchObject({
+        content: 'Hello! I am doing well, thank you for asking.',
+      });
     });
   });
 });

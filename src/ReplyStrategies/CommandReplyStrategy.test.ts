@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from 'bun:test';
+import assert from 'node:assert/strict';
 
 import { CommandService } from '../CommandService.js';
 import { ConfigFake } from '../Fakes/ConfigFake.js';
@@ -19,7 +20,8 @@ describe('CommandReplyStrategy', () => {
     'replies to %s in an allowlisted chat and declines it in a denied chat',
     async (text, reply) => {
       const config = new ConfigFake();
-      const [chatId] = config.chatAllowlist;
+      const chatId = config.chatAllowlist.at(0);
+      assert(chatId !== undefined);
       const message: TelegramMessageWithRelations = {
         ...new MessageRepositoryFake().addMessage({ text, chatId }),
         chat: {
@@ -45,7 +47,9 @@ describe('CommandReplyStrategy', () => {
 
       expect(replyBotText).toHaveBeenCalledTimes(1);
       expect(replyBotText).toHaveBeenCalledWith(reply, message);
-      expect(replyBotText.mock.calls[0][1]).toBe(message);
+      const call = replyBotText.mock.calls.at(0);
+      assert(call);
+      expect(call[1]).toBe(message);
     },
   );
 });

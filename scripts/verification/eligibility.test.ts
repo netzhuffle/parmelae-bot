@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { itemAt } from './match.js';
 import { withSession } from './session.js';
 
 journey(
@@ -23,7 +24,7 @@ journey(
         question,
         'A lot of letters',
       ]);
-      expect(turns[0].request.input.slice(1)).toMatchObject([
+      expect(itemAt(turns, 0).request.input.slice(1)).toMatchObject([
         { role: 'user', content: included },
         { role: 'user', content: question },
       ]);
@@ -60,7 +61,7 @@ journey(
       await session.advance((7 * 24 + 3) * 60 * 60 * 1000);
       const after = await session.inspect();
       expect(after.history.map((row) => row.text)).toEqual(['Any news?']);
-      expect(after.turns[1].request.input.at(-1)).toMatchObject({
+      expect(itemAt(after.turns, 1).request.input.at(-1)).toMatchObject({
         role: 'user',
         content: eligible,
       });
@@ -93,8 +94,10 @@ journey(
         'gpt-6.1-terra/openai',
         'gpt-6.1-terra/openai',
       ]);
-      expect(turns[3].request.input[0].content).toContain('Spiele-Emulator');
-      expect(turns[4].request.input[0].content).toContain('Bundesrat Schi Parmelä');
+      const emulator = itemAt(turns, 3).request;
+      const otherChat = itemAt(turns, 4).request;
+      expect(itemAt(emulator.input, 0).content).toContain('Spiele-Emulator');
+      expect(itemAt(otherChat.input, 0).content).toContain('Bundesrat Schi Parmelä');
     });
   },
 );

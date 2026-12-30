@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { itemAt } from './match.js';
 import { snapshotSchema } from './protocol.js';
 import { withSession } from './session.js';
 
@@ -33,7 +34,7 @@ journey(
       ]);
       expect(turns).toHaveLength(1);
       const url = 'https://api.telegram.org/file/bot1:offline/files/';
-      const media = turns[0].request.input.filter((entry) => Array.isArray(entry.content));
+      const media = itemAt(turns, 0).request.input.filter((entry) => Array.isArray(entry.content));
       expect(media).toMatchObject([
         {
           role: 'user',
@@ -119,8 +120,8 @@ journey(
         { text: '@TestBot say hello' },
         {
           text: '😀Hi *Bob* and Alice',
-          replyToMessageId: history[0].id,
-          telegramMessageId: messages[1].message_id,
+          replyToMessageId: itemAt(history, 0).id,
+          telegramMessageId: itemAt(messages, 1).message_id,
         },
       ]);
     });

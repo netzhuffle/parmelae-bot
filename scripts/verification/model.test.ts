@@ -2,7 +2,7 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
-import { match } from './match.js';
+import { itemAt, match } from './match.js';
 import { snapshotSchema, receiptSchema } from './protocol.js';
 import { withSession } from './session.js';
 
@@ -26,16 +26,21 @@ journey(
       expect(messages[3]).toMatchObject({
         from: { is_bot: true },
         chat: { id: -42 },
-        reply_to_message: { message_id: messages[2].message_id },
+        reply_to_message: { message_id: itemAt(messages, 2).message_id },
       });
       expect(history).toMatchObject([
         { chatId: '-43', text: 'Unrelated conversation' },
         { chatId: '-42', fromId: '3', text: 'Meeting in Bern' },
         { chatId: '-42', fromId: '2', text: '@TestBot where?' },
-        { chatId: '-42', fromId: '1', text: 'See you in Bern', replyToMessageId: history[2].id },
+        {
+          chatId: '-42',
+          fromId: '1',
+          text: 'See you in Bern',
+          replyToMessageId: itemAt(history, 2).id,
+        },
       ]);
       expect(turns).toHaveLength(1);
-      const { model, input, tools } = turns[0].request;
+      const { model, input, tools } = itemAt(turns, 0).request;
       expect(model).toBe('gpt-6-luna/openai');
       expect(input).toMatchObject([
         { role: 'system', content: match.stringContaining('Schweizer Bundesrat Schi Parmelä') },
@@ -70,7 +75,7 @@ journey(
         {
           text: 'It is nine',
           from: { is_bot: true },
-          reply_to_message: { message_id: messages[0].message_id },
+          reply_to_message: { message_id: itemAt(messages, 0).message_id },
         },
       ]);
       const transcript = await Bun.file(join(session.evidenceDir, 'events.jsonl')).text();
@@ -87,25 +92,27 @@ journey(
         { type: 'telegram', event: { method: 'sendMessage' } },
       ]);
       expect(history).toHaveLength(3);
-      const [question, announcement, reply] = history;
+      const question = itemAt(history, 0);
+      const announcement = itemAt(history, 1);
+      const reply = itemAt(history, 2);
       expect(announcement).toMatchObject({
-        telegramMessageId: messages[1].message_id,
+        telegramMessageId: itemAt(messages, 1).message_id,
         toolCalls: [{ id: 'call_1', name: 'date-time', args: {} }],
         toolMessages: [{ messageId: announcement.id, toolCallId: 'call_1', text: time }],
         messageAfterToolCallsId: reply.id,
       });
       expect(reply).toMatchObject({
-        telegramMessageId: messages[2].message_id,
+        telegramMessageId: itemAt(messages, 2).message_id,
         text: 'It is nine',
         replyToMessageId: question.id,
       });
       expect(turns).toHaveLength(2);
-      expect(turns[0].request.input.at(-1)).toMatchObject({
+      expect(itemAt(turns, 0).request.input.at(-1)).toMatchObject({
         role: 'user',
         content: '@TestBot time?',
       });
-      expect(turns[1].request.input).toMatchObject([
-        ...turns[0].request.input,
+      expect(itemAt(turns, 1).request.input).toMatchObject([
+        ...itemAt(turns, 0).request.input,
         { type: 'function_call', name: 'date-time', call_id: 'call_1', arguments: '{}' },
         { type: 'function_call_output', call_id: 'call_1', output: time },
       ]);

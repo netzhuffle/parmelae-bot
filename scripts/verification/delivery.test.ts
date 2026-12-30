@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { itemAt } from './match.js';
 import { snapshotSchema } from './protocol.js';
 import { withSession } from './session.js';
 
@@ -36,7 +37,7 @@ journey(
       ]);
       expect(history).toMatchObject([
         { telegramMessageId: 1, text: '@TestBot ready?' },
-        { telegramMessageId: 2, text: 'Done!', replyToMessageId: history[0].id },
+        { telegramMessageId: 2, text: 'Done!', replyToMessageId: itemAt(history, 0).id },
       ]);
     });
   },

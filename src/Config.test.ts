@@ -84,10 +84,7 @@ describe('Config', () => {
 
       const config = new Config();
 
-      expect(config.bots).toHaveLength(3);
-      expect(config.bots[0].username).toBe('primarybot');
-      expect(config.bots[1].username).toBe('bot2');
-      expect(config.bots[2].username).toBe('bot3');
+      expect(config.bots.map(({ username }) => username)).toEqual(['primarybot', 'bot2', 'bot3']);
     });
 
     it('should parse additional bots with DEFAULT_IDENTITY', () => {
@@ -97,7 +94,7 @@ describe('Config', () => {
 
       const config = new Config();
 
-      expect(config.bots[1].defaultIdentity).toBe('Emulator');
+      expect(config.bots[1]).toMatchObject({ defaultIdentity: 'Emulator' });
     });
 
     it('should throw error if USERNAME_2 is set but TELEGRAM_TOKEN_2 is missing', () => {
@@ -125,7 +122,7 @@ describe('Config', () => {
       const config = new Config();
 
       expect(config.bots).toHaveLength(9);
-      expect(config.bots[8].username).toBe('bot9');
+      expect(config.bots[8]).toMatchObject({ username: 'bot9' });
     });
   });
 

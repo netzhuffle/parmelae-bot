@@ -1,7 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
-import { match } from './match.js';
+import { itemAt, match } from './match.js';
 import { withSession } from './session.js';
 
 journey(
@@ -18,12 +18,12 @@ journey(
       expect(await session.send({ text: question })).toMatchObject({ type: 'waiting', model: [2] });
       const before = await session.inspect();
       expect(before.messages.map((m) => m.text)).toEqual([question, '[date-time]']);
-      const announcement = before.history[1];
+      const announcement = itemAt(before.history, 1);
       const time = 'It is 1/1/2026, 9:00:00 AM local time in Switzerland.';
       expect(announcement.toolMessages).toMatchObject([
         { messageId: announcement.id, toolCallId: 'call_1', text: time },
       ]);
-      expect(before.turns[1].request.input.slice(-2)).toMatchObject([
+      expect(itemAt(before.turns, 1).request.input.slice(-2)).toMatchObject([
         { type: 'function_call', name: 'date-time', call_id: 'call_1' },
         { type: 'function_call_output', call_id: 'call_1', output: time },
       ]);
@@ -36,10 +36,10 @@ journey(
         {
           chat: { id: -44 },
           text: 'Hello Bob',
-          reply_to_message: { message_id: concurrent.messages[2].message_id },
+          reply_to_message: { message_id: itemAt(concurrent.messages, 2).message_id },
         },
       ]);
-      expect(concurrent.turns[2].request.input.slice(1)).toMatchObject([
+      expect(itemAt(concurrent.turns, 2).request.input.slice(1)).toMatchObject([
         { role: 'user', content: '@TestBot hello' },
       ]);
 
@@ -70,7 +70,7 @@ journey(
         {
           chat: { id: -42 },
           text: 'Fehler: Stream interrupted',
-          reply_to_message: { message_id: before.messages[0].message_id },
+          reply_to_message: { message_id: itemAt(before.messages, 0).message_id },
         },
       ]);
       expect(history).toMatchObject([
@@ -78,7 +78,7 @@ journey(
         {
           chatId: '-42',
           text: 'Fehler: Stream interrupted',
-          replyToMessageId: before.history[0].id,
+          replyToMessageId: itemAt(before.history, 0).id,
         },
       ]);
     });
@@ -100,13 +100,14 @@ journey(
       expect(reminders).toEqual([]);
       expect(messages.map((m) => m.text)).toEqual(['@TestBot remind me', 'Please specify a delay']);
       expect(history).toHaveLength(2);
-      const [question, reply] = history;
+      const question = itemAt(history, 0);
+      const reply = itemAt(history, 1);
       expect(reply).toMatchObject({
         text: 'Please specify a delay',
         replyToMessageId: question.id,
       });
       expect(turns).toHaveLength(2);
-      expect(turns[1].request.input.slice(-2)).toMatchObject([
+      expect(itemAt(turns, 1).request.input.slice(-2)).toMatchObject([
         {
           type: 'function_call',
           name: 'schedule-message',
@@ -134,7 +135,7 @@ journey('an unrepresentable deadline gives the model a recoverable error', async
     const { reminders, messages, turns } = await session.inspect();
     expect(reminders).toEqual([]);
     expect(messages.slice(1)).toMatchObject([{ text: 'Please choose a shorter delay' }]);
-    expect(turns[1].request.input.at(-1)).toMatchObject({
+    expect(itemAt(turns, 1).request.input.at(-1)).toMatchObject({
       type: 'function_call_output',
       output: match.stringContaining('delay is too long'),
     });
@@ -156,11 +157,11 @@ journey('a rejected request gives the sender one error', async (launch) => {
     ]);
     expect(messages).toMatchObject([
       { text: question },
-      { text: error, reply_to_message: { message_id: messages[0].message_id } },
+      { text: error, reply_to_message: { message_id: itemAt(messages, 0).message_id } },
     ]);
     expect(history).toMatchObject([
       { text: question },
-      { text: error, replyToMessageId: history[0].id },
+      { text: error, replyToMessageId: itemAt(history, 0).id },
     ]);
   });
 });
@@ -176,7 +177,7 @@ journey('drafts after a tool contain only assistant text', async (launch) => {
     await session.advance(30);
     const { events, history } = await session.inspect();
     const time = 'It is 1/1/2026, 9:00:00 AM local time in Switzerland.';
-    expect(history[1].toolMessages).toMatchObject([{ toolCallId: 'call_1', text: time }]);
+    expect(itemAt(history, 1).toolMessages).toMatchObject([{ toolCallId: 'call_1', text: time }]);
     expect(await session.advance(20)).toEqual({ type: 'settled' });
     const final = await session.inspect();
     expect(final.messages.map((m) => m.text)).toEqual([

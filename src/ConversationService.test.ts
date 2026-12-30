@@ -55,7 +55,7 @@ describe('ConversationService', () => {
 
       expect(result.messages).toHaveLength(1);
       expect(result.messages[0]).toBeInstanceOf(HumanMessage);
-      expect(result.messages[0].content).toBe('Hello world');
+      expect(result.messages[0]).toMatchObject({ content: 'Hello world' });
     });
 
     const invalidHistory: Pick<MessageWithUserAndToolMessages, 'toolCalls' | 'toolMessages'>[] = [
@@ -112,8 +112,7 @@ describe('ConversationService', () => {
 
         expect(result.messages).toHaveLength(1);
         expect(result.messages[0]).toBeInstanceOf(AIMessage);
-        expect(result.messages[0].content).toBe('Bot response');
-        expect(result.messages[0]).toMatchObject({ tool_calls: [] });
+        expect(result.messages[0]).toMatchObject({ content: 'Bot response', tool_calls: [] });
       },
     );
 
@@ -149,7 +148,7 @@ describe('ConversationService', () => {
 
       expect(result.messages).toHaveLength(1);
       expect(result.messages[0]).toBeInstanceOf(AIMessage);
-      expect(result.messages[0].content).toBe('Gerne. *Markdown* mit `Code`.');
+      expect(result.messages[0]).toMatchObject({ content: 'Gerne. *Markdown* mit `Code`.' });
     });
 
     it('should convert bot message with tool calls to AIMessage with tool_calls', async () => {
@@ -750,9 +749,10 @@ describe('ConversationService', () => {
 
       const conversation = await service.getConversation(2, 2, caseInsensitiveBotContext);
 
-      expect(conversation.messages).toHaveLength(2);
-      expect(conversation.messages[0].constructor.name).toBe('HumanMessage');
-      expect(conversation.messages[1].constructor.name).toBe('AIMessage');
+      expect(conversation.messages.map((message) => message.constructor.name)).toEqual([
+        'HumanMessage',
+        'AIMessage',
+      ]);
     });
   });
 });

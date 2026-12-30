@@ -44,8 +44,7 @@ describe('MessageHistoryService', () => {
 
       const result = await service.getHistory(1, 1);
 
-      expect(result).toHaveLength(1);
-      expect(result[0].toolCalls).toEqual([{ id: 'call-123', name: 'test_tool' }]);
+      expect(result.map((row) => row.toolCalls)).toEqual([[{ id: 'call-123', name: 'test_tool' }]]);
     });
 
     it('should follow reply chain when message is a reply', async () => {
@@ -67,9 +66,7 @@ describe('MessageHistoryService', () => {
 
       const result = await service.getHistory(2, 2);
 
-      expect(result).toHaveLength(2);
-      expect(result[0].text).toBe('Original message');
-      expect(result[1].text).toBe('Reply message');
+      expect(result.map((row) => row.text)).toEqual(['Original message', 'Reply message']);
       expect(repository.getCallArgs).toEqual([2, 1]);
     });
 
@@ -90,9 +87,7 @@ describe('MessageHistoryService', () => {
 
       const result = await service.getHistory(2, 2);
 
-      expect(result).toHaveLength(2);
-      expect(result[0].text).toBe('First message');
-      expect(result[1].text).toBe('Second message');
+      expect(result.map((row) => row.text)).toEqual(['First message', 'Second message']);
       expect(repository.getCallArgs).toEqual([2]);
       expect(repository.getPreviousChatMessageCallArgs).toEqual([{ chatId, beforeMessageId: 2 }]);
     });
@@ -120,9 +115,7 @@ describe('MessageHistoryService', () => {
 
       const result = await service.getHistory(3, 2);
 
-      expect(result).toHaveLength(2);
-      expect(result[0].text).toBe('Message 2');
-      expect(result[1].text).toBe('Message 3');
+      expect(result.map((row) => row.text)).toEqual(['Message 2', 'Message 3']);
     });
 
     it('should stop when no more messages available', async () => {
@@ -186,12 +179,12 @@ describe('MessageHistoryService', () => {
 
       const result = await service.getHistory(3, 3);
 
-      expect(result).toHaveLength(3);
-      expect(result[0].text).toBe('Original with tools');
-      expect(result[0].toolMessages).toHaveLength(1);
-      expect(result[1].text).toBe('Reply to original');
-      expect(result[2].text).toBe('Reply with tools');
-      expect(result[2].toolMessages).toHaveLength(1);
+      expect(result.map((row) => row.text)).toEqual([
+        'Original with tools',
+        'Reply to original',
+        'Reply with tools',
+      ]);
+      expect(result.map((row) => row.toolMessages.length)).toEqual([1, 0, 1]);
     });
 
     it('should include multiple tool call messages', async () => {
@@ -246,15 +239,12 @@ describe('MessageHistoryService', () => {
 
       const result = await service.getHistory(12, 4);
 
-      expect(result).toHaveLength(4);
-      expect(result[0].id).toBe(9);
-      expect(result[0].text).toBe('User question');
-      expect(result[1].id).toBe(10);
-      expect(result[1].text).toBe('Calling search tool...');
-      expect(result[2].id).toBe(11);
-      expect(result[2].text).toBe('Calling calculation tool...');
-      expect(result[3].id).toBe(12);
-      expect(result[3].text).toBe('Based on the search and calculation, here is the answer.');
+      expect(result).toMatchObject([
+        { id: 9, text: 'User question' },
+        { id: 10, text: 'Calling search tool...' },
+        { id: 11, text: 'Calling calculation tool...' },
+        { id: 12, text: 'Based on the search and calculation, here is the answer.' },
+      ]);
     });
 
     it('should include multiple tool call messages in reply chain', async () => {
@@ -318,15 +308,12 @@ describe('MessageHistoryService', () => {
 
       const result = await service.getHistory(13, 2);
 
-      expect(result).toHaveLength(4);
-      expect(result[0].id).toBe(10);
-      expect(result[0].text).toBe('Calling search tool...');
-      expect(result[1].id).toBe(11);
-      expect(result[1].text).toBe('Calling calculation tool...');
-      expect(result[2].id).toBe(12);
-      expect(result[2].text).toBe('Based on the search and calculation, here is the answer.');
-      expect(result[3].id).toBe(13);
-      expect(result[3].text).toBe('Thanks');
+      expect(result).toMatchObject([
+        { id: 10, text: 'Calling search tool...' },
+        { id: 11, text: 'Calling calculation tool...' },
+        { id: 12, text: 'Based on the search and calculation, here is the answer.' },
+        { id: 13, text: 'Thanks' },
+      ]);
     });
 
     it('should include multiple tool call messages in history chain', async () => {
@@ -388,15 +375,12 @@ describe('MessageHistoryService', () => {
 
       const result = await service.getHistory(13, 2);
 
-      expect(result).toHaveLength(4);
-      expect(result[0].id).toBe(10);
-      expect(result[0].text).toBe('Calling search tool...');
-      expect(result[1].id).toBe(11);
-      expect(result[1].text).toBe('Calling calculation tool...');
-      expect(result[2].id).toBe(12);
-      expect(result[2].text).toBe('Based on the search and calculation, here is the answer.');
-      expect(result[3].id).toBe(13);
-      expect(result[3].text).toBe('Thanks');
+      expect(result).toMatchObject([
+        { id: 10, text: 'Calling search tool...' },
+        { id: 11, text: 'Calling calculation tool...' },
+        { id: 12, text: 'Based on the search and calculation, here is the answer.' },
+        { id: 13, text: 'Thanks' },
+      ]);
     });
   });
 });

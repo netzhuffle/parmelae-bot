@@ -15,9 +15,13 @@ test('Bun enforces release age, scopes exceptions to one version, and replays fr
   const pin = (await Bun.file(join(repository, '.bun-version')).text()).trim();
   expect(Bun.version).toBe(pin);
   const name = 'release-age-fixture';
-  const versions = ['1.0.0', '1.0.1', '1.0.2'];
   const now = Date.now();
-  const published = [now - 4 * 86400_000, now - 2 * 86400_000, now - 3600_000];
+  const published = {
+    '1.0.0': new Date(now - 4 * 86400_000).toISOString(),
+    '1.0.1': new Date(now - 2 * 86400_000).toISOString(),
+    '1.0.2': new Date(now - 3600_000).toISOString(),
+  };
+  const versions = Object.keys(published);
   const archives = new Map<string, Uint8Array>();
   const home = join(root, 'home');
   await mkdir(home);
@@ -39,9 +43,7 @@ test('Bun enforces release age, scopes exceptions to one version, and replays fr
         return Response.json({
           name,
           'dist-tags': { latest: '1.0.2' },
-          time: Object.fromEntries(
-            versions.map((version, i) => [version, new Date(published[i]).toISOString()]),
-          ),
+          time: published,
           versions: Object.fromEntries(
             versions.map((version) => [
               version,
@@ -93,12 +95,10 @@ test('Bun enforces release age, scopes exceptions to one version, and replays fr
       .object({ dependencies: z.record(z.string(), z.string()) })
       .parse(await Bun.file(join(directory, 'package.json')).json());
     const config = await Bun.file(join(directory, 'bunfig.toml')).text();
-    const [row] = await dependencyVersions(dependencies, [], config, now, async (pkg) =>
+    const rows = await dependencyVersions(dependencies, [], config, now, async (pkg) =>
       (await fetch(new URL(pkg, server.url))).json(),
     );
-    expect(row.Latest).toBe('1.0.2');
-    expect(row.Eligible).toBe(eligible);
-    expect(row['In range']).toBe(eligible);
+    expect(rows).toMatchObject([{ Latest: '1.0.2', Eligible: eligible, 'In range': eligible }]);
     expect(version).toBe(installed);
   }
   try {

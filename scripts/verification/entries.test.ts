@@ -1,7 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
-import { match } from './match.js';
+import { itemAt, match } from './match.js';
 import { withSession } from './session.js';
 import type { Input } from './telegram-input.js';
 
@@ -27,7 +27,7 @@ journey(
         { text: 'A lake', reply_to_message: { message_id: 3 } },
       ]);
       expect(turns).toHaveLength(1);
-      expect(turns[0].request.input.at(-1)).toMatchObject({
+      expect(itemAt(turns, 0).request.input.at(-1)).toMatchObject({
         role: 'user',
         content: [
           {
@@ -74,19 +74,25 @@ for (const { text, endpoint, random } of [
           reply_to_message: { message_id: 2 },
         },
       ]);
-      expect(messages[2].reply_to_message).toBeUndefined();
+      expect(itemAt(messages, 2).reply_to_message).toBeUndefined();
       expect(turns).toHaveLength(2);
-      expect(turns[0].request.input.at(-1)).toMatchObject({ role: 'user', content: endpoint });
+      expect(itemAt(turns, 0).request.input.at(-1)).toMatchObject({
+        role: 'user',
+        content: endpoint,
+      });
       const output = 'It is 1/1/2026, 9:00:00 AM local time in Switzerland.';
-      expect(turns[1].request.input.at(-1)).toMatchObject({ type: 'function_call_output', output });
+      expect(itemAt(turns, 1).request.input.at(-1)).toMatchObject({
+        type: 'function_call_output',
+        output,
+      });
       expect(history.slice(2)).toMatchObject([
         {
           telegramMessageId: 3,
-          messageAfterToolCallsId: history[3].id,
+          messageAfterToolCallsId: itemAt(history, 3).id,
           toolCalls: [{ name: 'date-time', id: 'call_1' }],
           toolMessages: [{ toolCallId: 'call_1', text: output }],
         },
-        { telegramMessageId: 4, text: '*Nine* o’clock', replyToMessageId: history[1].id },
+        { telegramMessageId: 4, text: '*Nine* o’clock', replyToMessageId: itemAt(history, 1).id },
       ]);
     });
   });
@@ -124,12 +130,12 @@ journey(
       await session.plan([{ chunks: ['OK'] }]);
       await session.send({ text: '@TestBot what did you read?' });
       const { turns, history } = await session.inspect();
-      expect(history[2].text).toHaveLength(2000);
-      expect(turns[0].request.input.slice(1).map((entry) => entry.content)).toEqual([
-        '*Bold* here',
-        short,
-        '@TestBot what did you read?',
-      ]);
+      expect(itemAt(history, 2).text).toHaveLength(2000);
+      expect(
+        itemAt(turns, 0)
+          .request.input.slice(1)
+          .map((entry) => entry.content),
+      ).toEqual(['*Bold* here', short, '@TestBot what did you read?']);
     });
   },
 );
