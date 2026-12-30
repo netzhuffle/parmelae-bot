@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { readInstallation } from './evidence.js';
+import { itemAt } from './match.js';
 import { cliResultSchema, type Progress } from './protocol.js';
 
 const cli = [process.execPath, '--no-env-file', join(import.meta.dir, 'cli.ts')];
@@ -57,8 +58,8 @@ test('separate commands share one installation until reset invalidates its addre
     expect(invoke('act', mailbox, id, send).receipt.type).toBe('settled');
     const { messages, history } = inspect(mailbox, id);
     expect(messages).toHaveLength(2);
-    expect(messages[1].reply_to_message?.message_id).toBe(messages[0].message_id);
-    expect(history[0].text).toBe('/info@TestBot');
+    expect(itemAt(messages, 1).reply_to_message?.message_id).toBe(itemAt(messages, 0).message_id);
+    expect(itemAt(history, 0).text).toBe('/info@TestBot');
 
     const fresh = invoke('reset', mailbox, id);
     expect(fresh.id).not.toBe(id);
@@ -90,7 +91,7 @@ test('an agent inspects the request and replies with a tool, chunks or an error 
     const waiting: Progress = { type: 'waiting', model: [1], clock: [] };
     expect(act({ type: 'send', input: { text: '@TestBot time?' } })).toEqual(waiting);
     const { turns } = inspect(mailbox, id);
-    expect(turns[0].request.input.at(-1)).toMatchObject({
+    expect(itemAt(turns, 0).request.input.at(-1)).toMatchObject({
       role: 'user',
       content: '@TestBot time?',
     });

@@ -165,8 +165,7 @@ describe('TelegramMessageService', () => {
         { textOverride: 'Original *Markdown* source' },
       );
 
-      expect(storeCalls).toHaveLength(1);
-      expect(storeCalls[0].text).toBe('Original *Markdown* source');
+      expect(storeCalls.map((call) => call.text)).toEqual(['Original *Markdown* source']);
     });
 
     it('should reconstruct incoming markdown source from Telegram entities', async () => {
@@ -194,8 +193,7 @@ describe('TelegramMessageService', () => {
         ],
       });
 
-      expect(storeCalls).toHaveLength(1);
-      expect(storeCalls[0].text).toBe('*Leider* \\*nein\\*');
+      expect(storeCalls.map((call) => call.text)).toEqual(['*Leider* \\*nein\\*']);
     });
 
     it('should summarize newer Telegram attachment fields for the agent', async () => {

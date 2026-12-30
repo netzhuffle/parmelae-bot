@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { itemAt } from './match.js';
 import { withSession } from './session.js';
 
 const hour = 60 * 60 * 1000;
@@ -60,13 +61,13 @@ journey(
         {
           chat: { id: -42 },
           from: { is_bot: true },
-          reply_to_message: { message_id: before.messages[0].message_id },
+          reply_to_message: { message_id: itemAt(before.messages, 0).message_id },
           text: 'How did the meeting go?',
         },
         {
           chat: { id: -44 },
           from: { is_bot: true },
-          reply_to_message: { message_id: before.messages[3].message_id },
+          reply_to_message: { message_id: itemAt(before.messages, 3).message_id },
           text: 'Did you book the retreat?',
         },
       ]);

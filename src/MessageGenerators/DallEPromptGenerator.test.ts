@@ -14,5 +14,5 @@ test('generate', async () => {
 
   expect(response).toBe('DALL-E description');
   expect(chatOpenAiFake.request).toHaveLength(6);
-  expect(chatOpenAiFake.request?.[5].text).toBe('image description');
+  expect(chatOpenAiFake.request?.[5]).toMatchObject({ text: 'image description' });
 });

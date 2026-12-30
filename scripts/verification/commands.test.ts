@@ -4,10 +4,11 @@ import { join } from 'node:path';
 
 import { readInstallation } from './evidence.js';
 import { journey } from './journey.js';
+import { itemAt } from './match.js';
 import { withSession } from './session.js';
 import type { Session } from './session.js';
 
-const commands = [
+const commands: [string, string][] = [
   [
     '/info@TestBot',
     'Sie können mich nach dem aktuellen Status von Minecraft fragen oder mich bitten, Skycreate zu starten, zu stoppen oder zu backuppen.',
@@ -55,7 +56,9 @@ journey(
         expect(events.map((event) => event.method)).toEqual(
           Array<string>(index + 1).fill('sendMessage'),
         );
-        const [source, response, denied] = messages.slice(-3);
+        const source = itemAt(messages, -3);
+        const response = itemAt(messages, -2);
+        const denied = itemAt(messages, -1);
         expect(source).toMatchObject({ chat: { id: -42 }, from: { id: 2 }, text });
         expect(response).toMatchObject({
           chat: { id: -42 },
@@ -64,21 +67,21 @@ journey(
           reply_to_message: { message_id: source.message_id },
         });
         expect(denied).toMatchObject({ chat: { id: -43 }, from: { id: 2 }, text });
-        const [original, storedReply, storedDenied] = history.slice(-3);
+        const original = itemAt(history, -3);
         expect(original).toMatchObject({
           text,
           telegramMessageId: source.message_id,
           chatId: '-42',
           fromId: '2',
         });
-        expect(storedReply).toMatchObject({
+        expect(history.at(-2)).toMatchObject({
           text: reply,
           telegramMessageId: response.message_id,
           chatId: '-42',
           fromId: '1',
           replyToMessageId: original.id,
         });
-        expect(storedDenied).toMatchObject({
+        expect(history.at(-1)).toMatchObject({
           text,
           telegramMessageId: denied.message_id,
           chatId: '-43',

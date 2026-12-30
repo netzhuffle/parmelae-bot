@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { itemAt } from './match.js';
 import { withSession } from './session.js';
 import type { Session } from './session.js';
 
@@ -110,7 +111,7 @@ scenario(
     await session.send({ chatId: -43, text: 'Midnight' });
     const { messages, turns } = await session.inspect();
     expect(turns).toHaveLength(1);
-    expect(JSON.stringify(turns[0].request.input.at(-1))).toContain('Afternoon');
+    expect(JSON.stringify(itemAt(turns, 0).request.input.at(-1))).toContain('Afternoon');
     expect(messages.filter((m) => m.from.is_bot)).toMatchObject([
       { chat: { id: -42 }, text: 'Random answer', reply_to_message: { message_id: 2 } },
       {

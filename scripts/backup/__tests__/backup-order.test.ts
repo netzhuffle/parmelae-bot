@@ -19,8 +19,10 @@ it('lists and retains the newest backup even if the older backup was copied last
     await Bun.write(join(backupDir, 'pre-restore-other.db'), 'other');
 
     const backups = await getBackupFiles(backupDir);
-    expect(backups.map(({ name }) => name)).toEqual([newest, oldest]);
-    expect(backups[0].created.toISOString()).toBe('2024-02-29T03:00:00.000Z');
+    expect(backups.map(({ name, created }) => [name, created.toISOString()])).toEqual([
+      [newest, '2024-02-29T03:00:00.000Z'],
+      [oldest, '2024-02-28T04:00:00.000Z'],
+    ]);
 
     expect(await cleanupDatabaseBackups({ backupDir, maxBackups: 1 })).toBe(1);
     expect(readdirSync(backupDir).toSorted()).toEqual(['pre-restore-other.db', newest]);

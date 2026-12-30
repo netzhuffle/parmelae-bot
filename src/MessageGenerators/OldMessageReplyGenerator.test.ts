@@ -18,5 +18,5 @@ test('generate', async () => {
 
   expect(response).toBe('Reply');
   expect(chatOpenAiFake.request).toHaveLength(16);
-  expect(chatOpenAiFake.request?.[15].text).toBe('old message');
+  expect(chatOpenAiFake.request?.[15]).toMatchObject({ text: 'old message' });
 });

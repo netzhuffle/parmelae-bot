@@ -1,7 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
-import { match } from './match.js';
+import { itemAt, match } from './match.js';
 import { withSession } from './session.js';
 import type { Session } from './session.js';
 
@@ -14,18 +14,19 @@ type Snapshot = Awaited<ReturnType<Session['inspect']>>;
 
 function expectCalls({ turns, history }: Snapshot, calls: Call[]) {
   const stored = history.filter((row) => row.toolMessages.length);
-  const answer = history.at(-1)!;
+  const answer = itemAt(history, -1);
   const requests = turns.slice(-calls.length - 1);
   const rows = stored.slice(-calls.length);
   for (const [index, { name, args, result }] of calls.entries()) {
-    const id = 'call_' + requests[index].id;
-    expect(requests[index + 1].request.input.slice(-2)).toMatchObject([
+    const id = 'call_' + itemAt(requests, index).id;
+    const row = itemAt(rows, index);
+    expect(itemAt(requests, index + 1).request.input.slice(-2)).toMatchObject([
       { type: 'function_call', name, arguments: JSON.stringify(args), call_id: id },
       { type: 'function_call_output', call_id: id, output: result },
     ]);
-    expect(rows[index]).toMatchObject({
+    expect(row).toMatchObject({
       toolCalls: [{ id, name, args }],
-      toolMessages: [{ messageId: rows[index].id, toolCallId: id, text: result }],
+      toolMessages: [{ messageId: row.id, toolCallId: id, text: result }],
       messageAfterToolCallsId: answer.id,
     });
   }
@@ -88,10 +89,10 @@ journey(
         await session.send({ text });
         const state = await session.inspect();
         expectCalls(state, calls);
-        const question = state.messages.at(-calls.length - 2)!;
+        const question = itemAt(state.messages, -calls.length - 2);
         expect(question.text).toBe(text);
         expect(state.messages.at(-1)?.reply_to_message?.message_id).toBe(question.message_id);
-        return state.turns.at(-calls.length - 1)!.request;
+        return itemAt(state.turns, -calls.length - 1).request;
       };
       const initial = await ask('@TestBot switch to Emulator and Terra', changes, 'Switched');
       expect(initial.model).toBe('gpt-6-luna/openai');
@@ -172,7 +173,7 @@ journey(
       const state = await session.inspect();
       const { turns, history, messages } = state;
       expect(turns).toHaveLength(4);
-      expect(turns[1].request.input.slice(-2)).toMatchObject([
+      expect(itemAt(turns, 1).request.input.slice(-2)).toMatchObject([
         {
           type: 'function_call',
           call_id: 'call_1',
@@ -194,17 +195,17 @@ journey(
         { emoji: '🎲', value: 4 },
         'Nine oh one, rolled four',
       ]);
-      expect(messages[1].reply_to_message).toBeUndefined();
-      expect(messages[5].reply_to_message?.message_id).toBe(messages[0].message_id);
+      expect(itemAt(messages, 1).reply_to_message).toBeUndefined();
+      expect(itemAt(messages, 5).reply_to_message?.message_id).toBe(itemAt(messages, 0).message_id);
       expect(history[1]).toMatchObject({
-        telegramMessageId: messages[1].message_id,
+        telegramMessageId: itemAt(messages, 1).message_id,
         text: 'Rolling',
         replyToMessageId: null,
         toolCalls: null,
       });
       expect(history.at(-1)).toMatchObject({
-        telegramMessageId: messages[5].message_id,
-        replyToMessageId: history[0].id,
+        telegramMessageId: itemAt(messages, 5).message_id,
+        replyToMessageId: itemAt(history, 0).id,
         text: 'Nine oh one, rolled four',
       });
     });
@@ -217,7 +218,7 @@ journey(
   async (launch) => {
     const session = await launch();
     await withSession(session, async () => {
-      const games = [
+      const games: [string, string][] = [
         ['🎯', 'Game 🎯: You scored 3 out of max. 5 points.'],
         ['🎰', 'Game 🎰: you lost (reels did not stop at 777)'],
         ['🎳', 'Game 🎳: You knocked down 4 of the 6 pins.'],

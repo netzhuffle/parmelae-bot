@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { itemAt } from './match.js';
 import { withSession } from './session.js';
 
 async function overlap(launch: typeof import('./session.js').launch) {
@@ -18,8 +19,10 @@ async function overlap(launch: typeof import('./session.js').launch) {
     });
     const { turns, history } = await session.inspect();
     expect(turns).toHaveLength(2);
-    expect(turns[0].request.input.slice(1)).toMatchObject([{ role: 'user', content: alice }]);
-    expect(turns[1].request.input.slice(1)).toMatchObject([
+    expect(itemAt(turns, 0).request.input.slice(1)).toMatchObject([
+      { role: 'user', content: alice },
+    ]);
+    expect(itemAt(turns, 1).request.input.slice(1)).toMatchObject([
       { role: 'user', content: alice },
       { role: 'user', content: bob },
     ]);
@@ -33,27 +36,30 @@ async function overlap(launch: typeof import('./session.js').launch) {
     expect(partial.messages).toHaveLength(3);
     expect(partial.messages[2]).toMatchObject({
       text: 'For Bob',
-      reply_to_message: { message_id: partial.messages[1].message_id },
+      reply_to_message: { message_id: itemAt(partial.messages, 1).message_id },
     });
-    expect(partial.history[2]).toMatchObject({ text: 'For Bob', replyToMessageId: history[1].id });
+    expect(partial.history[2]).toMatchObject({
+      text: 'For Bob',
+      replyToMessageId: itemAt(history, 1).id,
+    });
     expect(await session.answer(1, { chunks: ['For Alice'] })).toEqual({ type: 'settled' });
     const state = await session.inspect();
     expect(state.messages.slice(0, 3)).toEqual(partial.messages);
     expect(state.messages).toHaveLength(4);
     expect(state.messages[3]).toMatchObject({
       text: 'For Alice',
-      reply_to_message: { message_id: partial.messages[0].message_id },
+      reply_to_message: { message_id: itemAt(partial.messages, 0).message_id },
     });
     expect(state.history.slice(2)).toMatchObject([
       {
         text: 'For Bob',
-        replyToMessageId: history[1].id,
-        telegramMessageId: state.messages[2].message_id,
+        replyToMessageId: itemAt(history, 1).id,
+        telegramMessageId: itemAt(state.messages, 2).message_id,
       },
       {
         text: 'For Alice',
-        replyToMessageId: history[0].id,
-        telegramMessageId: state.messages[3].message_id,
+        replyToMessageId: itemAt(history, 0).id,
+        telegramMessageId: itemAt(state.messages, 3).message_id,
       },
     ]);
     return state;

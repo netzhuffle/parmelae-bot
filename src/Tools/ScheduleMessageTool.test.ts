@@ -100,13 +100,13 @@ describe('ScheduleMessageTool', () => {
       'duplicate',
       'invalid',
     ]);
-    expect(results[0].content).toMatch(/Failed scheduling the message\./);
-    expect(results[1].content).toBe(success);
-    const time = results[2].content;
+    const [failed, first, time, duplicate, invalid] = results.map((message) => message.content);
+    expect(failed).toMatch(/Failed scheduling the message\./);
+    expect(first).toBe(success);
     assert(typeof time === 'string');
     expect(time).toContain('Switzerland');
-    expect(results[3].content).toBe(success);
-    expect(results[4].content).toMatch(/Error: Invalid input\./);
+    expect(duplicate).toBe(success);
+    expect(invalid).toMatch(/Error: Invalid input\./);
     expect(announcements).toEqual([`[schedule-message: {input: ${input}}]\n[date-time]`]);
     expect(output.toolCallMessageIds).toEqual([1]);
     expect(updateToolCalls.mock.calls).toEqual([

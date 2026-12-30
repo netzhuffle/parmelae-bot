@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { Telegraf, TelegramError } from 'telegraf';
 
-import { match } from './match.js';
+import { itemAt, match } from './match.js';
 import { Telegram } from './telegram.js';
 
 function setup() {
@@ -29,7 +29,7 @@ test('Telegraf commands and replies share chat-local IDs across both API clients
     text: 'Info',
   });
   expect(followup.message.reply_to_message).toMatchObject({ reply_to_message: undefined });
-  expect(chat.messages[2].reply_to_message).toMatchObject({
+  expect(itemAt(chat.messages, 2).reply_to_message).toMatchObject({
     message_id: 1,
     chat: { id: -42 },
     text: '/info@TestBot',

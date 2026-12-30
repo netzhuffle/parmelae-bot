@@ -1,7 +1,8 @@
 import { expect } from 'bun:test';
+import assert from 'node:assert/strict';
 
 import { journey } from './journey.js';
-import { match } from './match.js';
+import { itemAt, match } from './match.js';
 import { withSession } from './session.js';
 
 const request = { chatId: -44, text: '@TestBot Zeichne einen Fuchs' };
@@ -21,8 +22,11 @@ journey(
       await session.send(request);
       const { external, history, messages, events, turns } = await session.inspect();
       expect(turns).toHaveLength(3);
-      expect(turns[0].request.tools.map((tool) => tool.name)).toContain('dall-e');
-      expect(turns[1].request.input.at(-1)).toMatchObject({ role: 'user', content: prompt });
+      expect(itemAt(turns, 0).request.tools.map((tool) => tool.name)).toContain('dall-e');
+      expect(itemAt(turns, 1).request.input.at(-1)).toMatchObject({
+        role: 'user',
+        content: prompt,
+      });
       expect(external).toMatchObject([
         {
           ...provider,
@@ -52,39 +56,47 @@ journey(
           photo: [{ file_id: match.any(String) }],
           caption,
         },
-        { text: 'Here is your fox', reply_to_message: { message_id: messages[0].message_id } },
+        {
+          text: 'Here is your fox',
+          reply_to_message: { message_id: itemAt(messages, 0).message_id },
+        },
       ]);
       const result = 'Successfully sent the image to the Telegram chat: ' + caption;
-      expect(turns[2].request.input.at(-1)).toMatchObject({
+      expect(itemAt(turns, 2).request.input.at(-1)).toMatchObject({
         type: 'function_call_output',
         call_id: 'call_1',
         output: result,
       });
-      const fileId = messages[2].photo?.[0].file_id;
+      const image = itemAt(messages, 2);
+      assert(image.photo);
+      const fileId = itemAt(image.photo, 0).file_id;
       expect(history).toMatchObject([
-        { telegramMessageId: messages[0].message_id },
+        { telegramMessageId: itemAt(messages, 0).message_id },
         {
-          telegramMessageId: messages[1].message_id,
+          telegramMessageId: itemAt(messages, 1).message_id,
           toolCalls: [{ name: 'dall-e', id: 'call_1', args: { prompt } }],
           toolMessages: [{ toolCallId: 'call_1', text: result }],
-          messageAfterToolCallsId: history[3].id,
+          messageAfterToolCallsId: itemAt(history, 3).id,
         },
         {
-          telegramMessageId: messages[2].message_id,
+          telegramMessageId: image.message_id,
           chatId: '-44',
           imageFileId: fileId,
           text: caption,
         },
-        { telegramMessageId: messages[3].message_id, replyToMessageId: history[0].id },
+        {
+          telegramMessageId: itemAt(messages, 3).message_id,
+          replyToMessageId: itemAt(history, 0).id,
+        },
       ]);
       await session.plan([{ chunks: ['It is sleeping'] }]);
       await session.send({
         chatId: request.chatId,
-        replyTo: messages[2].message_id,
+        replyTo: image.message_id,
         text: 'What is it doing?',
       });
       const followUp = await session.inspect();
-      expect(followUp.turns[3].request.input.slice(-2)).toMatchObject([
+      expect(itemAt(followUp.turns, 3).request.input.slice(-2)).toMatchObject([
         {
           role: 'user',
           content: [
@@ -120,10 +132,13 @@ journey(
       expect(messages).toMatchObject([
         { text: request.text },
         { text: '[dall-e: {prompt: Zeichnung eines Fuchses}]' },
-        { text: 'Image unavailable', reply_to_message: { message_id: messages[0].message_id } },
+        {
+          text: 'Image unavailable',
+          reply_to_message: { message_id: itemAt(messages, 0).message_id },
+        },
       ]);
       const error = match.stringContaining('400 Invalid image prompt');
-      expect(turns[2].request.input.at(-1)).toMatchObject({
+      expect(itemAt(turns, 2).request.input.at(-1)).toMatchObject({
         type: 'function_call_output',
         call_id: 'call_1',
         output: error,
