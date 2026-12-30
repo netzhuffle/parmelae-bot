@@ -12,7 +12,8 @@ import { MessageRepository } from '../Repositories/MessageRepository.js';
 import { InvalidReminder, ReminderService } from './ReminderService.js';
 
 const epoch = Date.UTC(2026, 11, 27, 8);
-const week = 7 * 24 * 60 * 60 * 1000;
+const day = 24 * 60 * 60 * 1000;
+const week = 7 * day;
 const input = { chatId: -42n, fromId: 31n, telegramMessageId: 3, seconds: 1, text: 'Meet Clara' };
 
 class Clock {
@@ -310,13 +311,17 @@ test('rolling back a queue write cannot undo concurrent announcement and old mes
   });
   await started.promise;
   const messages = new MessageRepository(prisma);
-  const batch = messages.claimOldMessagesForReply(epoch);
+  const bounds = {
+    initialStart: new Date(epoch - week - day),
+    cutoff: new Date(epoch - week),
+  };
+  const batch = messages.claimOldMessagesForReply(bounds);
   const claim = reminders.claimAnnouncement(receipt.id);
   await new Promise<void>((resolve) => setImmediate(resolve));
   rollback.resolve();
   await expect(write).rejects.toThrow('forced rollback');
   expect(await batch).toMatchObject([{ id: oldMessage.id }]);
-  expect(await messages.claimOldMessagesForReply(epoch)).toEqual([]);
+  expect(await messages.claimOldMessagesForReply(bounds)).toEqual([]);
   expect(await prisma.message.count()).toBe(1);
   expect(await claim).toBe(true);
   expect(await reminders.claimAnnouncement(receipt.id)).toBe(false);

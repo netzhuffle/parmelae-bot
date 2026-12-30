@@ -14,6 +14,10 @@ const MAIN_CHAT_TIME_ENDING_HOUR = 23;
 
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 
+const DAY_IN_MILLISECONDS = 24 * HOUR_IN_MILLISECONDS;
+
+const SEVEN_DAYS_IN_MILLISECONDS = 7 * DAY_IN_MILLISECONDS;
+
 @injectable()
 export class MessageStorageService {
   constructor(
@@ -56,9 +60,11 @@ export class MessageStorageService {
   }
 
   private replyAndScheduleNext(oldMessageReplyService: Pick<OldMessageReplyService, 'reply'>) {
+    const cutoff = new Date(Date.now() - SEVEN_DAYS_IN_MILLISECONDS);
+    const initialStart = new Date(cutoff.getTime() - DAY_IN_MILLISECONDS);
     this.background.run(
       this.messageRepository
-        .claimOldMessagesForReply()
+        .claimOldMessagesForReply({ initialStart, cutoff })
         .then((claimedMessages) => oldMessageReplyService.reply(claimedMessages)),
       (e) => console.error('failed to process old message replies', e),
     );

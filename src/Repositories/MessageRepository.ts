@@ -15,10 +15,6 @@ import {
   UnstoredMessageWithRelations,
 } from './Types.js';
 
-const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
-
-const SEVEN_DAYS_IN_MILLISECONDS = 7 * DAY_IN_MILLISECONDS;
-
 const TELEGRAM_MESSAGE_INCLUDE = {
   include: {
     chat: true,
@@ -123,12 +119,17 @@ export class MessageRepository {
     });
   }
 
-  claimOldMessagesForReply(now = Date.now()): Promise<MessageWithUser[]> {
+  claimOldMessagesForReply({
+    initialStart,
+    cutoff,
+  }: {
+    initialStart: Date;
+    cutoff: Date;
+  }): Promise<MessageWithUser[]> {
     const setting = 'oldMessageReplyCutoff';
-    const cutoff = new Date(now - SEVEN_DAYS_IN_MILLISECONDS);
     return this.prisma.$transaction(async (tx) => {
       const previous = await tx.dateTimeSetting.findUnique({ where: { setting } });
-      const start = previous?.dateTime ?? new Date(cutoff.getTime() - DAY_IN_MILLISECONDS);
+      const start = previous?.dateTime ?? initialStart;
       if (start >= cutoff) return [];
 
       await tx.dateTimeSetting.upsert({
