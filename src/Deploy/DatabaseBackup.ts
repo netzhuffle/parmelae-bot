@@ -7,7 +7,7 @@ import { getBackupDir, getDatabasePath } from '../RuntimePaths.js';
 const BACKUP_PREFIX = 'sqlite-backup';
 const DEFAULT_MAX_BACKUPS = 5;
 
-interface BackupFile {
+export interface BackupFile {
   name: string;
   path: string;
   created: Date;
@@ -79,7 +79,21 @@ export async function cleanupDatabaseBackups({
   return filesToDelete.length;
 }
 
-async function getBackupFiles(backupDir: string): Promise<BackupFile[]> {
+export function getBackupTimestamp(name: string, stats: { birthtime: Date; mtime: Date }): Date {
+  const match = /^sqlite-backup-(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})-(\d{2})\.db$/.exec(name);
+  if (match) {
+    const timestamp = new Date(`${match[1]}T${match[2]}:${match[3]}:${match[4]}Z`);
+    if (Number.isFinite(timestamp.getTime()) && createBackupFilename(timestamp) === name) {
+      return timestamp;
+    }
+  }
+
+  if (stats.birthtime.getTime() > 0) return stats.birthtime;
+  if (stats.mtime.getTime() > 0) return stats.mtime;
+  throw new Error(`No usable timestamp for backup ${name}`);
+}
+
+export async function getBackupFiles(backupDir: string): Promise<BackupFile[]> {
   const result = await $`find ${backupDir} -name "${BACKUP_PREFIX}*.db" -type f`.text();
   const filePaths = result.trim().split('\n').filter(Boolean);
 
@@ -102,7 +116,7 @@ async function getBackupFiles(backupDir: string): Promise<BackupFile[]> {
       return {
         name: fileName,
         path: filePath,
-        created: stats.birthtime || stats.mtime,
+        created: getBackupTimestamp(fileName, stats),
         size: stats.size,
       };
     }),
