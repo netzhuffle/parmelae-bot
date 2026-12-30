@@ -27,12 +27,12 @@ describe('MessageStorageService', () => {
     oldMessageReplyService.reset();
   });
 
-  describe('startDailyDeletion', () => {
-    it('should immediately delete and schedule next when called during main chat time', async () => {
+  describe('startDailyOldMessageReplies', () => {
+    it('should immediately check for old messages and schedule the next check when called during main chat time', async () => {
       const testTime = new Date('2024-01-15T15:00:00Z');
       jest.setSystemTime(testTime);
 
-      const deletedMessages: MessageWithUser[] = [
+      const claimedMessages: MessageWithUser[] = [
         {
           id: 1,
           telegramMessageId: 123,
@@ -57,36 +57,36 @@ describe('MessageStorageService', () => {
         },
       ];
 
-      messageRepository.deleteOldReturnData = deletedMessages;
+      messageRepository.claimOldMessagesForReplyReturnData = claimedMessages;
 
-      messageStorageService.startDailyDeletion(oldMessageReplyService);
+      messageStorageService.startDailyOldMessageReplies(oldMessageReplyService);
 
       await background.drain();
 
-      expect(messageRepository.deleteOldCallArgs.length).toBeGreaterThan(0);
+      expect(messageRepository.claimOldMessagesForReplyCallArgs.length).toBeGreaterThan(0);
       expect(oldMessageReplyService.replyCallArgs.length).toBeGreaterThan(0);
-      expect(oldMessageReplyService.replyCallArgs[0]).toEqual(deletedMessages);
+      expect(oldMessageReplyService.replyCallArgs[0]).toEqual(claimedMessages);
     });
 
     it('should schedule for next main chat window when called outside main chat time', () => {
       const testTime = new Date('2024-01-15T05:00:00Z');
       jest.setSystemTime(testTime);
 
-      messageStorageService.startDailyDeletion(oldMessageReplyService);
+      messageStorageService.startDailyOldMessageReplies(oldMessageReplyService);
 
-      expect(messageRepository.deleteOldCallArgs.length).toBe(0);
+      expect(messageRepository.claimOldMessagesForReplyCallArgs.length).toBe(0);
 
       const timerCount = jest.getTimerCount();
       expect(timerCount).toBeGreaterThan(0);
     });
   });
 
-  describe('scheduleNextDeletion', () => {
+  describe('scheduleNextReplyCheck', () => {
     it('should schedule a timer when called outside main chat time', () => {
       const testTime = new Date('2024-01-15T00:00:00Z');
       jest.setSystemTime(testTime);
 
-      messageStorageService.startDailyDeletion(oldMessageReplyService);
+      messageStorageService.startDailyOldMessageReplies(oldMessageReplyService);
 
       const timerCount = jest.getTimerCount();
       expect(timerCount).toBeGreaterThan(0);

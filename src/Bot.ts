@@ -60,7 +60,7 @@ export class Bot {
     if (ingress === 'updates') this.background.captureFailures();
     await this.reminders.recover();
     if (ingress === 'poll') this.startPolling();
-    this.messageStorage.startDailyDeletion(this.oldMessageReplyService);
+    this.messageStorage.startDailyOldMessageReplies(this.oldMessageReplyService);
     if (ingress === 'updates') await this.drain();
   }
 

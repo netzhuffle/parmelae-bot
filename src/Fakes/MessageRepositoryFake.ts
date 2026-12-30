@@ -102,12 +102,12 @@ export class MessageRepositoryFake {
     return Promise.reject(new Error('store not implemented in fake'));
   }
 
-  public deleteOldCallArgs: unknown[] = [];
-  public deleteOldReturnData: MessageWithUser[] = [];
+  public claimOldMessagesForReplyCallArgs: unknown[] = [];
+  public claimOldMessagesForReplyReturnData: MessageWithUser[] = [];
 
-  async deleteOld(): Promise<MessageWithUser[]> {
-    this.deleteOldCallArgs.push(null);
-    return Promise.resolve([...this.deleteOldReturnData]);
+  async claimOldMessagesForReply(): Promise<MessageWithUser[]> {
+    this.claimOldMessagesForReplyCallArgs.push(null);
+    return Promise.resolve([...this.claimOldMessagesForReplyReturnData]);
   }
 
   reset(): void {
@@ -115,8 +115,8 @@ export class MessageRepositoryFake {
     this.getCallArgs = [];
     this.getPreviousChatMessageCallArgs = [];
     this.updateToolCallsCallArgs = [];
-    this.deleteOldCallArgs = [];
-    this.deleteOldReturnData = [];
+    this.claimOldMessagesForReplyCallArgs = [];
+    this.claimOldMessagesForReplyReturnData = [];
     this.nextId = 1;
   }
 }

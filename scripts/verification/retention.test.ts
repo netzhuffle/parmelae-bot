@@ -8,7 +8,7 @@ const hour = 60 * 60 * 1000;
 const day = 24 * hour;
 
 journey(
-  'daily cleanup forgets expired messages and replies at most once per chat',
+  'daily replies preserve history and consider each message once',
   async (launch) => {
     const session = await launch();
     await withSession(session, async () => {
@@ -47,8 +47,7 @@ journey(
       await session.advance(1);
       const after = await session.inspect();
       expect(after.history.map((row) => row.text)).toEqual([
-        boundary,
-        'Recent',
+        ...before.history.map((row) => row.text),
         'How did the meeting go?',
         'Did you book the retreat?',
       ]);
@@ -72,16 +71,23 @@ journey(
         },
       ]);
 
-      await session.random(0.75);
+      await session.plan([{ chunks: ['What did the group decide?'] }]);
       await session.advance(day);
       const next = await session.inspect();
       expect(next.history.map((row) => row.text)).toEqual([
-        'Recent',
-        'How did the meeting go?',
-        'Did you book the retreat?',
+        ...after.history.map((row) => row.text),
+        'What did the group decide?',
       ]);
-      expect(next.messages).toEqual(after.messages);
-      expect(next.turns).toEqual(after.turns);
+      expect(next.messages.slice(after.messages.length)).toMatchObject([
+        {
+          chat: { id: -44 },
+          reply_to_message: { message_id: itemAt(before.messages, 4).message_id },
+          text: 'What did the group decide?',
+        },
+      ]);
+      expect(
+        next.turns.slice(after.turns.length).map((turn) => turn.request.input.at(-1)),
+      ).toMatchObject([{ role: 'user', content: boundary }]);
     });
   },
   30000,

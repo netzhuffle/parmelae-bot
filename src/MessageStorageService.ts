@@ -19,7 +19,7 @@ export class MessageStorageService {
   constructor(
     @inject(MessageRepository) private readonly messageRepository: Pick<
       MessageRepository,
-      'store' | 'deleteOld'
+      'store' | 'claimOldMessagesForReply'
     >,
     private readonly background: BackgroundTasks,
   ) {}
@@ -29,13 +29,8 @@ export class MessageStorageService {
     return this.messageRepository.store(message);
   }
 
-  /**
-   * Starts daily message deletion.
-   *
-   * Waits until random time between main chat time to execute the deletion. Instantly deletes if currently in between
-   * main chat time. Schedules daily deletion.
-   */
-  startDailyDeletion(oldMessageReplyService: Pick<OldMessageReplyService, 'reply'>): void {
+  /** Check immediately during main chat hours and at a random time each following day. */
+  startDailyOldMessageReplies(oldMessageReplyService: Pick<OldMessageReplyService, 'reply'>): void {
     const nowInMilliseconds = Date.now();
     const now = new Date();
     const todaysMainChatStartTimeInMilliseconds = now.setHours(
@@ -54,23 +49,23 @@ export class MessageStorageService {
       nowInMilliseconds >= todaysMainChatStartTimeInMilliseconds &&
       nowInMilliseconds <= todaysMainChatEndTimeInMilliseconds
     ) {
-      this.deleteAndScheduleNext(oldMessageReplyService);
+      this.replyAndScheduleNext(oldMessageReplyService);
     } else {
-      this.scheduleNextDeletion(oldMessageReplyService);
+      this.scheduleNextReplyCheck(oldMessageReplyService);
     }
   }
 
-  private deleteAndScheduleNext(oldMessageReplyService: Pick<OldMessageReplyService, 'reply'>) {
+  private replyAndScheduleNext(oldMessageReplyService: Pick<OldMessageReplyService, 'reply'>) {
     this.background.run(
       this.messageRepository
-        .deleteOld()
-        .then((deletedMessages) => oldMessageReplyService.reply(deletedMessages)),
-      (e) => console.error('old messages could not be deleted or replied to', e),
+        .claimOldMessagesForReply()
+        .then((claimedMessages) => oldMessageReplyService.reply(claimedMessages)),
+      (e) => console.error('failed to process old message replies', e),
     );
-    this.scheduleNextDeletion(oldMessageReplyService);
+    this.scheduleNextReplyCheck(oldMessageReplyService);
   }
 
-  private scheduleNextDeletion(oldMessageReplyService: Pick<OldMessageReplyService, 'reply'>) {
+  private scheduleNextReplyCheck(oldMessageReplyService: Pick<OldMessageReplyService, 'reply'>) {
     const mainChatLengthInHours = MAIN_CHAT_TIME_ENDING_HOUR - MAIN_CHAT_TIME_STARTING_HOUR + 1;
     const mainChatLengthInMilliseconds = mainChatLengthInHours * HOUR_IN_MILLISECONDS;
     const randomMillisecondInMainChatTime = Math.floor(
@@ -87,7 +82,7 @@ export class MessageStorageService {
     const waitingTimeInMilliseconds =
       tomorrowMainChatStartTimeInMilliseconds + randomMillisecondInMainChatTime - Date.now();
     this.background.schedule(
-      this.deleteAndScheduleNext.bind(this, oldMessageReplyService),
+      this.replyAndScheduleNext.bind(this, oldMessageReplyService),
       waitingTimeInMilliseconds,
     );
   }
