@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import assert from 'node:assert/strict';
 
 import { journey } from './journey.js';
 import { itemAt, match } from './match.js';
@@ -176,7 +177,9 @@ journey(
       const state = await session.inspect();
       const { turns, history, messages } = state;
       expect(turns).toHaveLength(4);
-      expect(itemAt(turns, 1).request.input.slice(-2)).toMatchObject([
+      const [, timeTurn] = turns;
+      assert(timeTurn);
+      expect(timeTurn.request.input.slice(-2)).toMatchObject([
         {
           type: 'function_call',
           call_id: 'call_1',
@@ -198,16 +201,19 @@ journey(
         { emoji: '🎲', value: 4 },
         'Nine oh one, rolled four',
       ]);
-      expect(itemAt(messages, 1).reply_to_message).toBeUndefined();
-      expect(itemAt(messages, 5).reply_to_message?.message_id).toBe(itemAt(messages, 0).message_id);
+      const intermediate = itemAt(messages, 1);
+      expect(intermediate.reply_to_message).toBeUndefined();
+      const question = itemAt(messages, 0);
+      const reply = itemAt(messages, 5);
+      expect(reply).toMatchObject({ reply_to_message: { message_id: question.message_id } });
       expect(history[1]).toMatchObject({
-        telegramMessageId: itemAt(messages, 1).message_id,
+        telegramMessageId: intermediate.message_id,
         text: 'Rolling',
         replyToMessageId: null,
         toolCalls: null,
       });
       expect(history.at(-1)).toMatchObject({
-        telegramMessageId: itemAt(messages, 5).message_id,
+        telegramMessageId: reply.message_id,
         replyToMessageId: itemAt(history, 0).id,
         text: 'Nine oh one, rolled four',
       });

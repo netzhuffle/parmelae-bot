@@ -22,8 +22,10 @@ journey(
       await session.send(request);
       const { external, history, messages, events, turns } = await session.inspect();
       expect(turns).toHaveLength(3);
-      expect(itemAt(turns, 0).request.tools.map((tool) => tool.name)).toContain('dall-e');
-      expect(itemAt(turns, 1).request.input.at(-1)).toMatchObject({
+      const [initial, expansion, replyTurn] = turns;
+      assert(initial && expansion && replyTurn);
+      expect(initial.request.tools.map((tool) => tool.name)).toContain('dall-e');
+      expect(expansion.request.input.at(-1)).toMatchObject({
         role: 'user',
         content: prompt,
       });
@@ -47,6 +49,8 @@ journey(
           payload: { chat_id: '-44', photo, caption },
         },
       ]);
+      const [question, announcement, image, reply] = messages;
+      assert(question && announcement && image && reply);
       expect(messages).toMatchObject([
         { text: request.text },
         { text: '[dall-e: {prompt: Zeichnung eines Fuchses}]' },
@@ -58,25 +62,27 @@ journey(
         },
         {
           text: 'Here is your fox',
-          reply_to_message: { message_id: itemAt(messages, 0).message_id },
+          reply_to_message: { message_id: question.message_id },
         },
       ]);
       const result = 'Successfully sent the image to the Telegram chat: ' + caption;
-      expect(itemAt(turns, 2).request.input.at(-1)).toMatchObject({
+      expect(replyTurn.request.input.at(-1)).toMatchObject({
         type: 'function_call_output',
         call_id: 'call_1',
         output: result,
       });
-      const image = itemAt(messages, 2);
+      const storedQuestion = history[0];
+      const storedReply = history[3];
+      assert(storedQuestion && storedReply);
       assert(image.photo);
       const fileId = itemAt(image.photo, 0).file_id;
       expect(history).toMatchObject([
-        { telegramMessageId: itemAt(messages, 0).message_id },
+        { telegramMessageId: question.message_id },
         {
-          telegramMessageId: itemAt(messages, 1).message_id,
+          telegramMessageId: announcement.message_id,
           toolCalls: [{ name: 'dall-e', id: 'call_1', args: { prompt } }],
           toolMessages: [{ toolCallId: 'call_1', text: result }],
-          messageAfterToolCallsId: itemAt(history, 3).id,
+          messageAfterToolCallsId: storedReply.id,
         },
         {
           telegramMessageId: image.message_id,
@@ -85,8 +91,8 @@ journey(
           text: caption,
         },
         {
-          telegramMessageId: itemAt(messages, 3).message_id,
-          replyToMessageId: itemAt(history, 0).id,
+          telegramMessageId: reply.message_id,
+          replyToMessageId: storedQuestion.id,
         },
       ]);
       await session.plan([{ chunks: ['It is sleeping'] }]);
