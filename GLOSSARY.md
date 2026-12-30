@@ -27,3 +27,14 @@ A separate message confirming that Parmelae scheduled a **Reminder**.
 
 **Reminder delivery**
 Sending the **Reminder** itself to the chat when it comes due.
+
+## Usage and cost
+
+**Spend attribution**
+All token usage and monetary cost for a **Generated reply**, including work done by tools, belong to the message that triggered it and that message's sender. For a spontaneous reply, these are the selected message and its author.
+
+**Direct spend**
+Token usage or monetary cost incurred because a user addressed Parmelae, for example by replying to it or mentioning it.
+
+**Indirect spend**
+Token usage or monetary cost incurred when Parmelae chooses to respond on its own initiative, whether immediately or days later. One message can accrue both **Direct spend** and **Indirect spend** from separate replies.
