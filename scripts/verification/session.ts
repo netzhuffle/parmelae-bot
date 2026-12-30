@@ -136,6 +136,7 @@ export async function launch({
       phase = 'closed';
       worker.kill('SIGKILL');
       const code = await worker.exited;
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- The watchdog can set timedOut while dispatch awaits the worker.
       const detail = timedOut
         ? 'Worker timed out during ' +
           JSON.stringify(action) +

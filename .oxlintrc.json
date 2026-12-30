@@ -51,6 +51,7 @@
     "prefer-rest-params": "error",
     "prefer-spread": "error",
     "@typescript-eslint/no-misused-promises": "error",
+    "@typescript-eslint/no-unnecessary-condition": "error",
     "@typescript-eslint/only-throw-error": "error",
     "@typescript-eslint/prefer-promise-reject-errors": "error",
     "@typescript-eslint/return-await": ["error", "error-handling-correctness-only"],

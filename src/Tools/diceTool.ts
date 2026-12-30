@@ -1,5 +1,6 @@
 import { tool } from '@langchain/core/tools';
 import { LangGraphRunnableConfig } from '@langchain/langgraph';
+import type { Dice } from '@telegraf/types';
 import * as z from 'zod';
 
 import { NotExhaustiveSwitchError } from '../NotExhaustiveSwitchError.js';
@@ -62,7 +63,7 @@ export const diceTool = tool(
     const chatId = context.chatId;
     const telegram = context.telegramService;
 
-    const result = await telegram.sendDice(type, chatId);
+    const result: { dice?: Dice } = await telegram.sendDice(type, chatId);
     const dice = result.dice;
     if (!dice) {
       return 'Error: Telegram could not determine a random result';

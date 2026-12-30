@@ -31,7 +31,7 @@ export async function sendToolCallAnnouncement(
 }
 
 export function formatToolCallAnnouncement(
-  calls: ToolCall[],
+  calls: { name: string; args?: ToolCall['args'] | null }[],
   format: 'plain' | 'quoted' = 'plain',
 ): string {
   return calls
