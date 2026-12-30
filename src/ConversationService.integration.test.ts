@@ -1,4 +1,5 @@
 import { describe, beforeEach, it, afterEach, expect } from 'bun:test';
+import assert from 'node:assert/strict';
 
 import { AIMessage, HumanMessage, ToolMessage } from '@langchain/core/messages';
 
@@ -8,7 +9,6 @@ import { ConversationService } from './ConversationService.js';
 import { MessageRepositoryFake } from './Fakes/MessageRepositoryFake.js';
 import { TelegramServiceFake } from './Fakes/TelegramServiceFake.js';
 import { MessageHistoryService } from './MessageHistoryService.js';
-import { MessageRepository } from './Repositories/MessageRepository.js';
 import { renderTelegramMarkdownSource } from './TelegramMarkdownSource.js';
 
 describe('ConversationService Integration', () => {
@@ -23,9 +23,7 @@ describe('ConversationService Integration', () => {
     telegramService = new TelegramServiceFake();
     botContext = { username: 'testbot' };
 
-    messageHistoryService = new MessageHistoryService(
-      messageRepository as unknown as MessageRepository,
-    );
+    messageHistoryService = new MessageHistoryService(messageRepository);
     conversationService = new ConversationService(messageHistoryService, telegramService);
   });
 
@@ -175,8 +173,8 @@ describe('ConversationService Integration', () => {
       expect(conversation.messages[1]).toMatchObject({ tool_calls: [{ id: 'call-weather-123' }] });
       expect(conversation.messages[1].content).toBe('Calling weather tool for London...');
 
-      expect(conversation.messages[2]).toBeInstanceOf(ToolMessage);
-      const toolMessage1 = conversation.messages[2] as ToolMessage;
+      const toolMessage1 = conversation.messages[2];
+      assert(toolMessage1 instanceof ToolMessage);
       expect(toolMessage1.tool_call_id).toBe('call-weather-123');
       expect(toolMessage1.content).toBe('Weather in London: Sunny, 22°C');
 
@@ -184,13 +182,13 @@ describe('ConversationService Integration', () => {
       expect(conversation.messages[3]).toMatchObject({ tool_calls: [{ id: 'call-time-456' }] });
       expect(conversation.messages[3].content).toBe('Calling time tool for current time...');
 
-      expect(conversation.messages[4]).toBeInstanceOf(ToolMessage);
-      const toolMessage2 = conversation.messages[4] as ToolMessage;
+      const toolMessage2 = conversation.messages[4];
+      assert(toolMessage2 instanceof ToolMessage);
       expect(toolMessage2.tool_call_id).toBe('call-time-456');
       expect(toolMessage2.content).toBe('Current time: 14:30 UTC');
 
-      expect(conversation.messages[5]).toBeInstanceOf(AIMessage);
-      const finalAIMessage = conversation.messages[5] as AIMessage;
+      const finalAIMessage = conversation.messages[5];
+      assert(finalAIMessage instanceof AIMessage);
       expect(finalAIMessage.content).toBe(
         'Based on the weather and time information, here is your answer: It is currently sunny and 22°C in London, and the time is 14:30 UTC.',
       );
@@ -274,15 +272,15 @@ describe('ConversationService Integration', () => {
       expect(conversation.messages[1]).toMatchObject({ tool_calls: [{ id: 'call-search-789' }] });
       expect(conversation.messages[1].content).toBe('Searching for TypeScript information...');
 
-      expect(conversation.messages[2]).toBeInstanceOf(ToolMessage);
-      const toolMessage = conversation.messages[2] as ToolMessage;
+      const toolMessage = conversation.messages[2];
+      assert(toolMessage instanceof ToolMessage);
       expect(toolMessage.tool_call_id).toBe('call-search-789');
       expect(toolMessage.content).toBe(
         'TypeScript is a strongly typed programming language that builds on JavaScript.',
       );
 
-      expect(conversation.messages[3]).toBeInstanceOf(AIMessage);
-      const aiMessage = conversation.messages[3] as AIMessage;
+      const aiMessage = conversation.messages[3];
+      assert(aiMessage instanceof AIMessage);
       expect(aiMessage.content).toBe(
         'Here is what I found about TypeScript: TypeScript is a strongly typed programming language that builds on JavaScript.',
       );

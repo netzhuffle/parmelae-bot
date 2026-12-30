@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 
 import type * as Typegram from '@telegraf/types';
 
-import { TelegramMessageService } from '../TelegramMessageService.js';
 import { TelegramService } from '../TelegramService.js';
 import { BotManagerFake } from './BotManagerFake.js';
 import { ConfigFake } from './ConfigFake.js';
@@ -39,7 +38,11 @@ export class TelegramServiceFake extends TelegramService {
   constructor() {
     const configFake = new ConfigFake();
     const botManagerFake = new BotManagerFake(configFake);
-    super(botManagerFake, undefined as unknown as TelegramMessageService);
+    super(botManagerFake, {
+      store: async () => {
+        throw new Error('Unexpected message storage');
+      },
+    });
   }
 
   async sendDice(emoji: string, chatId: bigint): Promise<Typegram.Message.DiceMessage> {

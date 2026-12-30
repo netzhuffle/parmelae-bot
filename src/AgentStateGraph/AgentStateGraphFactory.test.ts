@@ -1,4 +1,4 @@
-import { describe, it, expect, mock } from 'bun:test';
+import { describe, it, expect, mock, spyOn } from 'bun:test';
 
 import { StructuredTool } from '@langchain/core/tools';
 import { ChatOpenAI } from '@langchain/openai';
@@ -11,20 +11,11 @@ import { ToolsNodeFactory } from './ToolsNodeFactory.js';
 
 describe('AgentStateGraphFactory', () => {
   it('should create factory with dependencies', () => {
-    const agentNodeFactory = mock(() => 'agent-node') as unknown as ModelNodeFactory;
-    const toolsNodeFactory = mock(() => 'tools-node') as unknown as ToolsNodeFactory;
-    const toolCallAnnouncementNodeFactory = mock(
-      () => 'announcement-node',
-    ) as unknown as ToolCallAnnouncementNodeFactory;
-    const toolResponsePersistenceNodeFactory = mock(
-      () => 'persistence-node',
-    ) as unknown as ToolResponsePersistenceNodeFactory;
-
     const factory = new AgentStateGraphFactory(
-      agentNodeFactory,
-      toolsNodeFactory,
-      toolCallAnnouncementNodeFactory,
-      toolResponsePersistenceNodeFactory,
+      new ModelNodeFactory(),
+      new ToolsNodeFactory(),
+      new ToolCallAnnouncementNodeFactory(),
+      new ToolResponsePersistenceNodeFactory({ updateToolCalls: async () => undefined }),
     );
 
     expect(factory).toBeDefined();
@@ -32,31 +23,29 @@ describe('AgentStateGraphFactory', () => {
   });
 
   it('should call factory create methods when building graph', () => {
-    const mockBoundLlm = { invoke: mock(() => Promise.resolve({})) };
-    const mockBindTools = mock(() => mockBoundLlm);
-    const mockLlm = {
-      bindTools: mockBindTools,
-    } as unknown as ChatOpenAI;
+    const mockLlm = new ChatOpenAI({ apiKey: 'fake-key' });
+    const mockBoundLlm = mockLlm.bindTools([]);
+    const mockBindTools = spyOn(mockLlm, 'bindTools').mockReturnValue(mockBoundLlm);
     const tools: StructuredTool[] = [];
     const announceToolCall = mock(() => Promise.resolve(123));
 
-    const mockAgentNodeFactoryCreate = mock(() => () => ({}));
-    const mockToolsNodeFactoryCreate = mock(() => () => ({}));
-    const mockToolCallAnnouncementNodeFactoryCreate = mock(() => () => ({}));
-    const mockToolResponsePersistenceNodeFactoryCreate = mock(() => () => ({}));
+    const agentNodeFactory = new ModelNodeFactory();
+    const toolsNodeFactory = new ToolsNodeFactory();
+    const toolCallAnnouncementNodeFactory = new ToolCallAnnouncementNodeFactory();
+    const toolResponsePersistenceNodeFactory = new ToolResponsePersistenceNodeFactory({
+      updateToolCalls: async () => undefined,
+    });
 
-    const agentNodeFactory = {
-      create: mockAgentNodeFactoryCreate,
-    } as unknown as ModelNodeFactory;
-    const toolsNodeFactory = {
-      create: mockToolsNodeFactoryCreate,
-    } as unknown as ToolsNodeFactory;
-    const toolCallAnnouncementNodeFactory = {
-      create: mockToolCallAnnouncementNodeFactoryCreate,
-    } as unknown as ToolCallAnnouncementNodeFactory;
-    const toolResponsePersistenceNodeFactory = {
-      create: mockToolResponsePersistenceNodeFactoryCreate,
-    } as unknown as ToolResponsePersistenceNodeFactory;
+    const mockAgentNodeFactoryCreate = spyOn(agentNodeFactory, 'create');
+    const mockToolsNodeFactoryCreate = spyOn(toolsNodeFactory, 'create');
+    const mockToolCallAnnouncementNodeFactoryCreate = spyOn(
+      toolCallAnnouncementNodeFactory,
+      'create',
+    );
+    const mockToolResponsePersistenceNodeFactoryCreate = spyOn(
+      toolResponsePersistenceNodeFactory,
+      'create',
+    );
 
     const factory = new AgentStateGraphFactory(
       agentNodeFactory,

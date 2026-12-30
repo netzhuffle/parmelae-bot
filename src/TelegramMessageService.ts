@@ -138,7 +138,10 @@ interface WebAppData {
 @injectable()
 export class TelegramMessageService {
   constructor(
-    private readonly messageStorage: MessageStorageService,
+    @inject(MessageStorageService) private readonly messageStorage: Pick<
+      MessageStorageService,
+      'store'
+    >,
     @inject(Config) private readonly config: BotConfig,
   ) {}
 

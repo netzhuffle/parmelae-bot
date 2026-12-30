@@ -7,24 +7,17 @@ import {
   HumanMessagePromptTemplate,
   SystemMessagePromptTemplate,
 } from '@langchain/core/prompts';
-import { ChatOpenAI, OpenAIEmbeddings } from '@langchain/openai';
 
 import { ChatGptService } from './ChatGptService.js';
 import { ChatOpenAiFake } from './Fakes/ChatOpenAiFake.js';
-import { GptModels, GptModelsProvider } from './GptModelsProvider.js';
+import { GptModels } from './GptModelsProvider.js';
 import { ChatGptRoles } from './MessageGenerators/ChatGptMessage.js';
 import { StreamingTextSink } from './StreamingTextSink.js';
 
 describe('ChatGptService', () => {
   test('generate message', async () => {
     const chatOpenAiFake = new ChatOpenAiFake(new AIMessage('completion'));
-    const sut = new ChatGptService(
-      new GptModelsProvider({
-        cheap: chatOpenAiFake as unknown as ChatOpenAI,
-        advanced: undefined as unknown as ChatOpenAI,
-        embeddings: undefined as unknown as OpenAIEmbeddings,
-      }),
-    );
+    const sut = new ChatGptService(chatOpenAiFake.asProvider());
     const prompt = ChatPromptTemplate.fromMessages([
       SystemMessagePromptTemplate.fromTemplate('System Message'),
       AIMessagePromptTemplate.fromTemplate('Assistant Message'),
@@ -56,13 +49,7 @@ describe('ChatGptService', () => {
       },
     };
     const streamedText: string[] = [];
-    const sut = new ChatGptService(
-      new GptModelsProvider({
-        cheap: chatOpenAiFake as unknown as ChatOpenAI,
-        advanced: undefined as unknown as ChatOpenAI,
-        embeddings: undefined as unknown as OpenAIEmbeddings,
-      }),
-    );
+    const sut = new ChatGptService(chatOpenAiFake.asProvider());
     const prompt = ChatPromptTemplate.fromMessages([
       HumanMessagePromptTemplate.fromTemplate('{text}'),
     ]);

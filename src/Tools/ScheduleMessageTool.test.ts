@@ -1,8 +1,9 @@
 import { describe, it, expect, mock, spyOn } from 'bun:test';
 import assert from 'node:assert/strict';
 
-import { AIMessage, ToolMessage } from '@langchain/core/messages';
-import type { ChatOpenAI } from '@langchain/openai';
+import { AIMessage, AIMessageChunk, ToolMessage } from '@langchain/core/messages';
+import { RunnableLambda } from '@langchain/core/runnables';
+import { ChatOpenAI } from '@langchain/openai';
 import { TelegramError } from 'telegraf';
 
 import { AgentStateGraphFactory } from '../AgentStateGraph/AgentStateGraphFactory.js';
@@ -168,13 +169,14 @@ function createGraph(
     new ModelNodeFactory(),
     new ToolsNodeFactory(),
     new ToolCallAnnouncementNodeFactory(),
-    new ToolResponsePersistenceNodeFactory({ updateToolCalls } as MessageRepository),
+    new ToolResponsePersistenceNodeFactory({ updateToolCalls }),
   );
-  const llm = {
-    bindTools: () => ({
-      invoke: async () => new AIMessage({ content: '', tool_calls: batches.shift() }),
-    }),
-  } as unknown as ChatOpenAI;
+  const llm = new ChatOpenAI({ apiKey: 'fake-key' });
+  spyOn(llm, 'bindTools').mockReturnValue(
+    RunnableLambda.from(
+      async () => new AIMessageChunk({ content: '', tool_calls: batches.shift() }),
+    ),
+  );
   return factory.create({
     tools: [new ScheduleMessageTool(), dateTimeTool],
     announceAfterExecution: new Set(['schedule-message']),

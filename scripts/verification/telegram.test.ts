@@ -123,9 +123,9 @@ test('scripted rejections apply once, in order per method, and are retained with
   expect(() => chat.check()).toThrow('sendMessageDraft');
   await bot.telegram.sendChatAction(-42, 'typing');
   const draft = { chat_id: '-42', draft_id: 1, text: 'Hel' };
-  await expect(
-    bot.telegram.callApi('sendMessageDraft' as never, draft as never),
-  ).rejects.toMatchObject({ response: { error_code: 429, parameters: { retry_after: 2 } } });
+  await expect(bot.telegram.callApi('sendMessageDraft', draft)).rejects.toMatchObject({
+    response: { error_code: 429, parameters: { retry_after: 2 } },
+  });
   await expect(bot.telegram.sendMessage(-42, 'Hello')).rejects.toThrow("can't parse entities");
   await expect(bot.telegram.sendMessage(-42, 'Hello')).rejects.toThrow('Forbidden');
   chat.check();
@@ -160,9 +160,7 @@ test('Telegram validates message lengths after parsing and entity ranges in UTF-
     entities: [{ type: 'bold', offset: 2, length: 2 }],
   });
   const draft = { chat_id: '-42', draft_id: 1, text: 'x'.repeat(4097) };
-  await expect(bot.telegram.callApi('sendMessageDraft' as never, draft as never)).rejects.toThrow(
-    'too long',
-  );
+  await expect(bot.telegram.callApi('sendMessageDraft', draft)).rejects.toThrow('too long');
   await expect(
     bot.telegram.sendPhoto(-42, 'https://image.invalid/', { caption: 'c'.repeat(1025) }),
   ).rejects.toThrow('too long');

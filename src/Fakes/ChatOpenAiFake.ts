@@ -3,11 +3,22 @@ import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { BaseMessage } from '@langchain/core/messages';
 import { ChatResult } from '@langchain/core/outputs';
 
+import { GptModels, type GptModel } from '../GptModelsProvider.js';
+
 export class ChatOpenAiFake extends BaseChatModel {
   request?: BaseMessage[];
 
   constructor(private readonly response?: BaseMessage) {
     super({});
+  }
+
+  asProvider(expectedModel: GptModel = GptModels.Cheap) {
+    return {
+      getModel: (model: GptModel) => {
+        if (model !== expectedModel) throw new Error(`Unexpected model: ${model}`);
+        return this;
+      },
+    };
   }
 
   _llmType(): string {

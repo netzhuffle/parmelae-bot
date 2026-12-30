@@ -1,22 +1,20 @@
 import assert from 'node:assert/strict';
 
-import { Telegraf } from 'telegraf';
-
 import { normalizeUsername } from '../BotIdentityContext.js';
 import { BotManager } from '../BotManager.js';
 import type { BotConfig } from '../ConfigInterfaces.js';
 import { TelegrafStub } from './TelegrafStub.js';
 
 export class BotManagerFake extends BotManager {
-  private readonly fakeBots: Map<string, Telegraf>;
-  private readonly fakePrimaryBot: Telegraf;
+  private readonly fakeBots: Map<string, TelegrafStub>;
+  private readonly fakePrimaryBot: TelegrafStub;
 
   constructor(config: BotConfig) {
     super(config);
     this.fakeBots = new Map();
     for (const botConfig of config.bots) {
       const normalized = normalizeUsername(botConfig.username);
-      const stub = new TelegrafStub() as unknown as Telegraf;
+      const stub = new TelegrafStub();
       this.fakeBots.set(normalized, stub);
     }
     const primaryNormalized = normalizeUsername(config.primaryBot.username);
@@ -28,7 +26,7 @@ export class BotManagerFake extends BotManager {
     this.fakePrimaryBot = primary;
   }
 
-  override getBot(username: string): Telegraf {
+  override getBot(username: string): TelegrafStub {
     const normalized = normalizeUsername(username);
     const bot = this.fakeBots.get(normalized);
     assert(
@@ -38,11 +36,11 @@ export class BotManagerFake extends BotManager {
     return bot;
   }
 
-  override getPrimaryBot(): Telegraf {
+  override getPrimaryBot(): TelegrafStub {
     return this.fakePrimaryBot;
   }
 
-  override getAllBots(): Telegraf[] {
+  override getAllBots(): TelegrafStub[] {
     return Array.from(this.fakeBots.values());
   }
 

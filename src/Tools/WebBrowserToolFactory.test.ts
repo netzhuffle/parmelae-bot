@@ -1,6 +1,7 @@
 import { describe, test, expect, expectTypeOf, beforeEach } from 'bun:test';
 
 import packageJson from '../../package.json' with { type: 'json' };
+import { ConfigFake } from '../Fakes/ConfigFake.js';
 import { createContainer } from '../inversify.config.js';
 import { WebBrowserToolFactory } from './WebBrowserToolFactory.js';
 
@@ -8,14 +9,7 @@ describe('WebBrowserToolFactory', () => {
   let factory: WebBrowserToolFactory;
 
   beforeEach(() => {
-    Bun.env.USERNAME = 'test-bot';
-    Bun.env.TELEGRAM_TOKEN = 'test-token';
-    Bun.env.OPENAI_API_KEY = 'test-openai-key';
-    Bun.env.HELICONE_API_KEY = 'test-helicone-key';
-    Bun.env.SERPAPI_API_KEY = 'test-serpapi-key';
-    Bun.env.CHAT_ALLOWLIST = '123456789';
-
-    factory = createContainer().get(WebBrowserToolFactory);
+    factory = createContainer(undefined, new ConfigFake()).get(WebBrowserToolFactory);
   });
 
   test('should resolve WebBrowserToolFactory from container', () => {
@@ -39,7 +33,7 @@ describe('WebBrowserToolFactory', () => {
   });
 
   test('should have cheerio installed and importable (required dependency for WebBrowser tool)', async () => {
-    let cheerioModule: unknown;
+    let cheerioModule: typeof import('cheerio');
     try {
       cheerioModule = await import('cheerio');
     } catch {
@@ -53,9 +47,9 @@ describe('WebBrowserToolFactory', () => {
     expect(typeof cheerioModule).toBe('object');
     expect(cheerioModule).not.toBeNull();
 
-    const module = cheerioModule as Record<string, unknown>;
-    const hasDefaultExport = 'default' in module && typeof module.default === 'function';
-    const hasLoadExport = 'load' in module && typeof module.load === 'function';
+    const hasDefaultExport =
+      'default' in cheerioModule && typeof cheerioModule.default === 'function';
+    const hasLoadExport = 'load' in cheerioModule && typeof cheerioModule.load === 'function';
 
     expect(hasDefaultExport || hasLoadExport).toBe(true);
   });

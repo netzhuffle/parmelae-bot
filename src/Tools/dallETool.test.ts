@@ -1,14 +1,12 @@
 import { describe, beforeEach, it, expect } from 'bun:test';
 
 import { AIMessage } from '@langchain/core/messages';
-import { OpenAIEmbeddings, ChatOpenAI } from '@langchain/openai';
 
 import { ChatGptService } from '../ChatGptService.js';
 import { ChatOpenAiFake } from '../Fakes/ChatOpenAiFake.js';
 import { createTestToolConfig } from '../Fakes/createTestToolConfig.js';
 import { DallEServiceFake } from '../Fakes/DallEServiceFake.js';
 import { TelegramServiceFake } from '../Fakes/TelegramServiceFake.js';
-import { GptModelsProvider } from '../GptModelsProvider.js';
 import { DallEPromptGenerator } from '../MessageGenerators/DallEPromptGenerator.js';
 import type { ToolContext } from '../ToolContext.js';
 import { dallETool } from './dallETool.js';
@@ -26,13 +24,7 @@ describe('dallETool', () => {
       new AIMessage('A professional photo of a hamster, ultra HD quality'),
     );
     const dallEPromptGenerator = new DallEPromptGenerator(
-      new ChatGptService(
-        new GptModelsProvider({
-          cheap: chatOpenAiFake as unknown as ChatOpenAI,
-          advanced: undefined as unknown as ChatOpenAI,
-          embeddings: undefined as unknown as OpenAIEmbeddings,
-        }),
-      ),
+      new ChatGptService(chatOpenAiFake.asProvider()),
     );
     config = createTestToolConfig({
       chatId: BigInt(TEST_CHAT_ID),

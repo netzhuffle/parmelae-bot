@@ -1,10 +1,12 @@
 import { normalizeUsername } from '../BotIdentityContext.js';
-import type { BotConfig, BotConfiguration, GptConfig } from '../ConfigInterfaces.js';
+import type { Config } from '../Config.js';
+import type { BotConfiguration } from '../ConfigInterfaces.js';
 import { GptModels } from '../GptModelsProvider.js';
+import type { Identity } from '../MessageGenerators/Identities/Identity.js';
 
-export class ConfigFake implements BotConfig, GptConfig {
+export class ConfigFake implements Config {
   public gptModel = GptModels.Cheap;
-  public identityByChatId = new Map();
+  public identityByChatId = new Map<bigint, Identity>();
   public readonly primaryBot: BotConfiguration = {
     username: 'testbot',
     telegramToken: 'fake-telegram-token',

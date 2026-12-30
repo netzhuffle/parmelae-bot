@@ -1,24 +1,14 @@
 import { test, expect } from 'bun:test';
 
 import { AIMessage } from '@langchain/core/messages';
-import { ChatOpenAI, OpenAIEmbeddings } from '@langchain/openai';
 
 import { ChatGptService } from '../ChatGptService.js';
 import { ChatOpenAiFake } from '../Fakes/ChatOpenAiFake.js';
-import { GptModelsProvider } from '../GptModelsProvider.js';
 import { DallEPromptGenerator } from './DallEPromptGenerator.js';
 
 test('generate', async () => {
   const chatOpenAiFake = new ChatOpenAiFake(new AIMessage('DALL-E description'));
-  const sut = new DallEPromptGenerator(
-    new ChatGptService(
-      new GptModelsProvider({
-        cheap: chatOpenAiFake as unknown as ChatOpenAI,
-        advanced: undefined as unknown as ChatOpenAI,
-        embeddings: undefined as unknown as OpenAIEmbeddings,
-      }),
-    ),
-  );
+  const sut = new DallEPromptGenerator(new ChatGptService(chatOpenAiFake.asProvider()));
 
   const response = await sut.generate('image description');
 

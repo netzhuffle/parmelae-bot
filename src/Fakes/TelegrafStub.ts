@@ -1,154 +1,55 @@
+import { spyOn } from 'bun:test';
+
 import type * as Typegram from '@telegraf/types';
+import { Telegraf } from 'telegraf';
 
-interface DateTimeEntity {
-  date_time_format?: string;
-  length: number;
-  offset: number;
-  type: 'date_time';
-  unix_time: number;
-}
-
-interface ExpandableBlockquoteEntity {
-  length: number;
-  offset: number;
-  type: 'expandable_blockquote';
-}
-
-type TelegramRenderableEntity =
-  | Typegram.MessageEntity
-  | DateTimeEntity
-  | ExpandableBlockquoteEntity;
-
-export class TelegrafStub {
-  public callApiCalls: {
-    apiMethod: string;
-    payload: unknown;
-  }[] = [];
-  public callApiErrors: Error[] = [];
-  public sendMessageCalls: {
-    chatId: string;
+export class TelegrafStub extends Telegraf {
+  readonly callApi = spyOn(this.telegram, 'callApi').mockResolvedValue(true);
+  get callApiCalls(): { apiMethod: string; payload: unknown }[] {
+    return this.callApi.mock.calls.map(([apiMethod, payload]) => ({ apiMethod, payload }));
+  }
+  readonly sendMessageCalls: {
+    chatId: string | number;
     text: string;
-    options?: {
-      entities?: TelegramRenderableEntity[];
-      parse_mode?: 'MarkdownV2';
-      reply_parameters?: {
-        message_id: number;
-      };
-    };
+    options?: Parameters<Telegraf['telegram']['sendMessage']>[2];
   }[] = [];
-  public sendMessageErrors: Error[] = [];
-  public readonly telegram: {
-    sendChatAction: (chatId: string, action: string) => Promise<boolean>;
-    sendSticker: (
-      chatId: string,
-      fileId: string,
-      options?: { reply_parameters?: { message_id: number } },
-    ) => Promise<Typegram.Message.StickerMessage>;
-    sendMessage: (
-      chatId: string,
-      text: string,
-      options?: {
-        entities?: TelegramRenderableEntity[];
-        parse_mode?: 'MarkdownV2';
-        reply_parameters?: { message_id: number };
-      },
-    ) => Promise<Typegram.Message.TextMessage>;
-    sendDice: (
-      chatId: string,
-      options?: { emoji?: string; reply_parameters?: { message_id: number } },
-    ) => Promise<Typegram.Message.DiceMessage>;
-    sendPhoto: (
-      chatId: string,
-      url: string,
-      options?: { caption?: string; reply_parameters?: { message_id: number } },
-    ) => Promise<Typegram.Message.PhotoMessage>;
-    callApi: (apiMethod: string, payload?: unknown) => Promise<unknown>;
-    getFileLink: (fileId: string) => Promise<URL>;
-    getMyName: () => Promise<{ name: string }>;
-  };
+  readonly sendMessageErrors: Error[] = [];
 
   constructor() {
-    const privateChat: Typegram.Chat.PrivateChat = {
-      id: 0,
-      type: 'private',
-      first_name: 'Test',
+    super('fake-token');
+    const base = {
+      message_id: 0,
+      date: 0,
+      chat: { id: 0, type: 'private', first_name: 'Test' },
+    } as const;
+
+    this.telegram.sendChatAction = async () => true;
+    this.telegram.sendSticker = async (): Promise<Typegram.Message.StickerMessage> => ({
+      ...base,
+      sticker: {
+        file_id: '',
+        file_unique_id: '',
+        type: 'regular',
+        width: 0,
+        height: 0,
+        is_animated: false,
+        is_video: false,
+      },
+    });
+    this.telegram.sendMessage = async (chatId, text, options) => {
+      if (typeof text !== 'string') throw new Error('Expected plain text');
+      this.sendMessageCalls.push({ chatId, text, options });
+      const error = this.sendMessageErrors.shift();
+      if (error) throw error;
+      return { ...base, text };
     };
-
-    this.telegram = {
-      sendChatAction: async () => {
-        return await Promise.resolve(true);
-      },
-      sendSticker: async () => {
-        return await Promise.resolve({
-          message_id: 0,
-          date: 0,
-          chat: privateChat,
-          sticker: {
-            file_id: '',
-            file_unique_id: '',
-            type: 'regular',
-            width: 0,
-            height: 0,
-            is_animated: false,
-            is_video: false,
-          },
-        } as Typegram.Message.StickerMessage);
-      },
-      sendMessage: async (chatId, text, options) => {
-        this.sendMessageCalls.push({ chatId, text, options });
-        const error = this.sendMessageErrors.shift();
-        if (error) {
-          throw error;
-        }
-        return await Promise.resolve({
-          message_id: 0,
-          date: 0,
-          chat: privateChat,
-          text,
-        } as Typegram.Message.TextMessage);
-      },
-      sendDice: async () => {
-        return await Promise.resolve({
-          message_id: 0,
-          date: 0,
-          chat: privateChat,
-          dice: { emoji: '🎲', value: 1 },
-        } as Typegram.Message.DiceMessage);
-      },
-      sendPhoto: async () => {
-        return await Promise.resolve({
-          message_id: 0,
-          date: 0,
-          chat: privateChat,
-          photo: [],
-        } as Typegram.Message.PhotoMessage);
-      },
-      callApi: async (apiMethod, payload) => {
-        this.callApiCalls.push({ apiMethod, payload });
-        const error = this.callApiErrors.shift();
-        if (error) {
-          throw error;
-        }
-        return true;
-      },
-      getFileLink: async () => {
-        return await Promise.resolve(new URL('https://fake-telegram-file-url.com/'));
-      },
-      getMyName: async () => {
-        return await Promise.resolve({ name: 'testbot' });
-      },
-    };
+    this.telegram.sendDice = async () => ({ ...base, dice: { emoji: '🎲', value: 1 } });
+    this.telegram.sendPhoto = async () => ({ ...base, photo: [] });
+    this.telegram.getFileLink = async () => new URL('https://fake-telegram-file-url.com/');
+    this.telegram.getMyName = async () => ({ name: 'testbot' });
   }
 
-  on(): this {
-    return this;
-  }
-
-  catch(): this {
-    return this;
-  }
-
-  launch(): Promise<void> {
+  override launch(): Promise<void> {
     return Promise.resolve();
   }
 }

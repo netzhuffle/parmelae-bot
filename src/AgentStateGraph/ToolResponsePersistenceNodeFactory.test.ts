@@ -2,7 +2,6 @@ import { describe, beforeEach, it, expect, mock } from 'bun:test';
 
 import { AIMessage, HumanMessage, ToolMessage } from '@langchain/core/messages';
 
-import { MessageRepository } from '../Repositories/MessageRepository.js';
 import { StateAnnotation } from './StateAnnotation.js';
 import { ToolResponsePersistenceNodeFactory } from './ToolResponsePersistenceNodeFactory.js';
 
@@ -10,7 +9,7 @@ const mockUpdateToolCalls = mock(() => Promise.resolve());
 
 const mockMessageRepository = {
   updateToolCalls: mockUpdateToolCalls,
-} as unknown as MessageRepository;
+};
 
 describe('ToolResponsePersistenceNodeFactory', () => {
   let factory: ToolResponsePersistenceNodeFactory;
@@ -248,7 +247,7 @@ describe('ToolResponsePersistenceNodeFactory', () => {
         expect.unreachable('Expected promise to reject');
       } catch (error) {
         expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain('Database error');
+        expect(error instanceof Error && error.message).toContain('Database error');
       }
     });
   });

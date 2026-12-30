@@ -104,7 +104,7 @@ describe('applyPendingMigrations', () => {
       await applyPendingMigrations({ databasePath, migrationsDir });
     } catch (error) {
       expect(error).toBeInstanceOf(Error);
-      expect((error as Error).message).toContain('20251231000000_failed');
+      expect(error instanceof Error && error.message).toContain('20251231000000_failed');
     }
   });
 });
