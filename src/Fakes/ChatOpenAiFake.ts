@@ -36,7 +36,7 @@ export class ChatOpenAiFake extends BaseChatModel {
   ): Promise<ChatResult> {
     this.request = messages;
     if (this.response?.text) {
-      await runManager?.handleLLMNewToken?.(this.response.text);
+      await runManager?.handleLLMNewToken(this.response.text);
     }
 
     return {

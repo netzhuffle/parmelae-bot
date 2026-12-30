@@ -112,13 +112,13 @@ const usage = `bun scripts/verification/cli.ts launch MAILBOX
 bun scripts/verification/cli.ts doctor|inspect|restart|reset|close MAILBOX ID
 bun scripts/verification/cli.ts act MAILBOX ID '{"type":"send","input":{"text":"/info@TestBot"}}'`;
 
-async function main([verb, path, id, json, ...extra]: string[]) {
+async function main(verb?: string, path?: string, id?: string, json?: string, ...extra: string[]) {
   if (!path || extra.length) throw new Error(usage);
   const mailbox = resolve(path);
   if (verb === 'launch' && id === undefined) return serve(mailbox);
   if (!id || (verb === 'act') !== (json !== undefined)) throw new Error(usage);
   const action: unknown =
-    verb === 'act' ? JSON.parse(json) : { type: verb === 'doctor' ? 'ready' : verb };
+    json !== undefined ? JSON.parse(json) : { type: verb === 'doctor' ? 'ready' : verb };
   const request = join(mailbox, crypto.randomUUID() + '.request');
   if (!existsSync(join(mailbox, 'session.json')))
     throw new Error('No active verification session in ' + mailbox);
@@ -141,7 +141,7 @@ async function main([verb, path, id, json, ...extra]: string[]) {
 }
 
 try {
-  await main(process.argv.slice(2));
+  await main(...process.argv.slice(2));
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

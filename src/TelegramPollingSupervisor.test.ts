@@ -46,6 +46,23 @@ describe('TelegramPollingSupervisor', () => {
     supervisor.stop();
   });
 
+  it.each(['resolves', 'rejects'])('stays stopped when pending polling %s', async (outcome) => {
+    jest.useFakeTimers();
+    const supervisor = new TelegramPollingSupervisor();
+    const polling = Promise.withResolvers<void>();
+    const launch = mock(() => polling.promise);
+    supervisor.start(launch, () => undefined);
+    supervisor.stop();
+
+    if (outcome === 'resolves') polling.resolve();
+    else polling.reject(new Error('network failed'));
+    await Promise.resolve();
+
+    assert.equal(consoleError.mock.calls.length, 0);
+    assert.equal(jest.getTimerCount(), 0);
+    assert.equal(launch.mock.calls.length, 1);
+  });
+
   it('reconnects after polling rejects', async () => {
     jest.useFakeTimers();
     const supervisor = new TelegramPollingSupervisor();

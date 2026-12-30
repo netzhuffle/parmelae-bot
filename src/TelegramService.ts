@@ -91,15 +91,10 @@ class TelegramDraftSession implements FinalizableStreamingTextSink {
       if (remainingDelay > 0) {
         // oxlint-disable-next-line no-await-in-loop -- Draft updates are intentionally serialized to enforce Telegram rate limits.
         await this.waitForNextDraftSlot(remainingDelay);
-      }
-
-      if (this.draftsCanceled) {
-        break;
-      }
-      const text = this.queuedDraftText;
-      if (text === null) {
         continue;
       }
+
+      const text = this.queuedDraftText;
       this.queuedDraftText = null;
       // oxlint-disable-next-line no-await-in-loop -- Draft updates must be sent in order for a single draft_id.
       const didSendDraft = await this.sendDraftText(this.chatId, this.draftId, text);

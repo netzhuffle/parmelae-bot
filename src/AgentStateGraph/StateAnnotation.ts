@@ -11,7 +11,7 @@ export const StateAnnotation = Annotation.Root({
   messages: Annotation<BaseMessage[]>({
     reducer: (x, y) => x.concat(y),
   }),
-  toolExecution: Annotation<ToolExecutionState>(),
+  toolExecution: Annotation<ToolExecutionState | undefined>(),
   toolCallMessageIds: Annotation<number[]>({
     reducer: (x, y) => x.concat(y),
     default: () => [],

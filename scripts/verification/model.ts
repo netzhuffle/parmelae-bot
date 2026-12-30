@@ -132,7 +132,7 @@ export class Model {
   }
 
   check() {
-    const next = this.pending[0];
+    const next = this.pending.at(0);
     if (next && ('hold' in next || !next.optional)) {
       throw new Error(
         `Unused model response for turn ${this.turns.length + 1}: ${JSON.stringify(next)}`,
