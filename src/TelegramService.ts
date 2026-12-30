@@ -8,6 +8,7 @@ import { BotManager } from './BotManager.js';
 import { TelegramMessage } from './Repositories/Types.js';
 import { Sticker } from './Sticker.js';
 import { FinalizableStreamingTextSink } from './StreamingTextSink.js';
+import type { SendMessageDraftPayload } from './TelegramApi.js';
 import {
   containsSupportedMarkdownV2,
   escapeTelegramMarkdownV2FallbackText,
@@ -18,14 +19,6 @@ import {
   renderSupportedTelegramEntities,
 } from './TelegramMarkdownV2.js';
 import { TelegramMessageService } from './TelegramMessageService.js';
-
-interface SendMessageDraftPayload {
-  chat_id: string;
-  draft_id: number;
-  text: string;
-  entities?: Typegram.MessageEntity[];
-  parse_mode?: 'MarkdownV2';
-}
 
 const INITIAL_DRAFT_UPDATE_INTERVAL_MS = 30;
 const DRAFT_UPDATE_INTERVAL_STEP_MS = 15;
@@ -485,7 +478,7 @@ export class TelegramService {
         renderedEntities.text,
         {
           ...replyParameters,
-          entities: renderedEntities.entities as Typegram.MessageEntity[],
+          entities: renderedEntities.entities,
         },
       );
       return {
@@ -545,7 +538,7 @@ export class TelegramService {
   }
 
   private async sendMessageDraftPayload(payload: SendMessageDraftPayload): Promise<void> {
-    await this.primaryTelegraf.telegram.callApi('sendMessageDraft' as never, payload as never);
+    await this.primaryTelegraf.telegram.callApi('sendMessageDraft', payload);
   }
 
   private createMessageDraftPayload(
@@ -559,7 +552,7 @@ export class TelegramService {
         chat_id: chatId.toString(),
         draft_id: draftId,
         text: renderedEntities.text,
-        entities: renderedEntities.entities as Typegram.MessageEntity[],
+        entities: renderedEntities.entities,
       });
     }
 

@@ -16,7 +16,7 @@ export async function runMinecraftServerCommand(
     const result = await execute(['sudo', '/usr/local/bin/mscs', action, server]);
     return result.trim();
   } catch (error) {
-    const stderr = (error as { stderr?: string })?.stderr?.trim() ?? 'Unknown error';
-    return `Error: ${stderr}`;
+    const stderr = error && typeof error === 'object' && 'stderr' in error ? error.stderr : null;
+    return `Error: ${typeof stderr === 'string' ? stderr.trim() : 'Unknown error'}`;
   }
 }

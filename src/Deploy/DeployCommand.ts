@@ -1,16 +1,12 @@
 import { cleanupDatabaseBackups, createDatabaseBackup } from './DatabaseBackup.js';
 import { applyPendingMigrations } from './DatabaseMigrator.js';
 
-type DeployCommand = 'backup' | 'cleanup-backups' | 'migrate';
-
 /**
  * Runs deployment maintenance commands from the compiled executable.
  */
 export async function runDeployCommand(args: string[]): Promise<number> {
-  const command = args[0] as DeployCommand | undefined;
-
   try {
-    switch (command) {
+    switch (args[0]) {
       case 'backup': {
         const backupPath = await createDatabaseBackup();
         console.log(`Created SQLite backup: ${backupPath}`);

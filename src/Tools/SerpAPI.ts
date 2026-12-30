@@ -14,6 +14,7 @@
  */
 
 import { Tool } from '@langchain/core/tools';
+import { z } from 'zod';
 
 interface BaseParameters {
   /**
@@ -283,6 +284,24 @@ function buildUrl(path: string, parameters: UrlParameters): string {
   return `https://serpapi.com/${path}?${searchParams.toString()}`;
 }
 
+const resultText = z.preprocess((value) => value || undefined, z.coerce.string().optional());
+const searchResponse = z.object({
+  error: resultText,
+  organic_results: z
+    .array(z.object({ title: z.coerce.string(), link: z.coerce.string() }))
+    .catch([]),
+  answer_box: z
+    .object({
+      answer: resultText,
+      snippet: resultText,
+      snippet_highlighted_words: z.array(z.coerce.string()).optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
+  sports_results: z.object({ game_spotlight: resultText }).optional().catch(undefined),
+  knowledge_graph: z.object({ description: resultText }).optional().catch(undefined),
+});
+
 export class SerpAPI extends Tool {
   protected key: string;
 
@@ -321,32 +340,13 @@ export class SerpAPI extends Tool {
       },
     );
 
-    const res = (await resp.json()) as {
-      error?: string;
-      organic_results?: { title: string; link: string }[];
-      answer_box?: {
-        answer?: string;
-        snippet?: string;
-        snippet_highlighted_words?: string[];
-      };
-      sports_results?: {
-        game_spotlight?: string;
-      };
-      knowledge_graph?: {
-        description?: string;
-      };
-    };
+    const res = searchResponse.parse(await resp.json());
 
     if (res.error) {
       throw new Error(`Got error from serpAPI: ${res.error}`);
     }
 
-    let links = '';
-    if (res.organic_results) {
-      links = res.organic_results
-        .map((r: { title: string; link: string }) => `[${r.title}](${r.link})`)
-        .join();
-    }
+    const links = res.organic_results.map((r) => `[${r.title}](${r.link})`).join();
 
     if (res.answer_box?.answer) {
       return `${res.answer_box.answer}\n${links}`;
@@ -368,7 +368,7 @@ export class SerpAPI extends Tool {
       return `${res.knowledge_graph.description}\n${links}`;
     }
 
-    if (res.organic_results?.length) {
+    if (res.organic_results.length) {
       return links;
     }
 

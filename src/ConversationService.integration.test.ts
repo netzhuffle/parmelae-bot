@@ -98,6 +98,7 @@ describe('ConversationService Integration', () => {
         chatId,
         fromId: botUserId,
         text: 'Calling weather tool for London...',
+        toolCalls: [{ id: 'call-weather-123', name: 'weather', args: { city: 'London' } }],
         from: {
           id: botUserId,
           isBot: true,
@@ -122,6 +123,7 @@ describe('ConversationService Integration', () => {
         chatId,
         fromId: botUserId,
         text: 'Calling time tool for current time...',
+        toolCalls: [{ id: 'call-time-456', name: 'time', args: {} }],
         from: {
           id: botUserId,
           isBot: true,
@@ -170,6 +172,7 @@ describe('ConversationService Integration', () => {
       );
 
       expect(conversation.messages[1]).toBeInstanceOf(AIMessage);
+      expect(conversation.messages[1]).toMatchObject({ tool_calls: [{ id: 'call-weather-123' }] });
       expect(conversation.messages[1].content).toBe('Calling weather tool for London...');
 
       expect(conversation.messages[2]).toBeInstanceOf(ToolMessage);
@@ -178,6 +181,7 @@ describe('ConversationService Integration', () => {
       expect(toolMessage1.content).toBe('Weather in London: Sunny, 22°C');
 
       expect(conversation.messages[3]).toBeInstanceOf(AIMessage);
+      expect(conversation.messages[3]).toMatchObject({ tool_calls: [{ id: 'call-time-456' }] });
       expect(conversation.messages[3].content).toBe('Calling time tool for current time...');
 
       expect(conversation.messages[4]).toBeInstanceOf(ToolMessage);
@@ -220,6 +224,7 @@ describe('ConversationService Integration', () => {
         chatId,
         fromId: botUserId,
         text: 'Searching for TypeScript information...',
+        toolCalls: [{ id: 'call-search-789', name: 'search', args: { query: 'TypeScript' } }],
         from: {
           id: botUserId,
           isBot: true,
@@ -266,6 +271,7 @@ describe('ConversationService Integration', () => {
       expect(conversation.messages[0].content).toBe('Search for information about TypeScript');
 
       expect(conversation.messages[1]).toBeInstanceOf(AIMessage);
+      expect(conversation.messages[1]).toMatchObject({ tool_calls: [{ id: 'call-search-789' }] });
       expect(conversation.messages[1].content).toBe('Searching for TypeScript information...');
 
       expect(conversation.messages[2]).toBeInstanceOf(ToolMessage);

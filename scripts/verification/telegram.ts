@@ -1,14 +1,32 @@
 import type { Message, Update, User, UserFromGetMe } from '@telegraf/types';
 import { TelegramError, type Telegraf } from 'telegraf';
-import type { Opts } from 'telegraf/types';
 import { z } from 'zod';
 
-import { attachments, content, type Content, type Input } from './telegram-input.js';
+import type { TelegramApi, TelegramPayloads } from '../../src/TelegramApi.js';
+import {
+  attachments,
+  content,
+  photoContent,
+  stickerContent,
+  type Content,
+  type Input,
+} from './telegram-input.js';
 import { badRequest, render, validateLength } from './telegram-render.js';
 
 export { inputSchema, messageSchema, type Input } from './telegram-input.js';
 
-type Incoming = Update.MessageUpdate<Message.CommonMessage & Content>;
+type Envelope = Update.New & Update.NonChannel & Message.ServiceMessage;
+type Incoming = Update.AbstractUpdate & {
+  message: Envelope &
+    Content & { reply_to_message?: Envelope & Content & { reply_to_message?: never } };
+};
+
+// Offline fixtures include partial attachments and newer Telegram message variants.
+declare module 'telegraf' {
+  interface Telegraf {
+    handleUpdate(update: Update | Incoming): Promise<void>;
+  }
+}
 
 export const requestSchema = z.object({
   at: z.number(),
@@ -43,10 +61,9 @@ export const rejectionSchema = z.strictObject({
 });
 export type Rejection = z.infer<typeof rejectionSchema>;
 
-type Method = 'getMe' | Exclude<Rejection['method'], 'sendMessageDraft'>;
-type Call =
-  | { [M in Method]: [method: M, payload: Opts<M>] }[Method]
-  | [method: 'sendMessageDraft', payload: Opts<'sendMessage'> & { draft_id: number }];
+type Responses = {
+  [M in keyof TelegramApi]?: (payload: TelegramPayloads[M]) => ReturnType<TelegramApi[M]>;
+};
 
 export class AllowedUpdateFailure extends TelegramError {}
 
@@ -104,11 +121,17 @@ export class Telegram {
       } as const);
     this.bots.set(username, me);
     bot.botInfo = me;
-    const callApi = (async (...args: Call) => {
-      const [method, payload] = args;
+    const responses = this.responses(me);
+    const callApi = async <M extends keyof TelegramApi>(
+      method: M,
+      payload: TelegramPayloads[M],
+    ) => {
       const request = { at: Date.now(), username, method, payload };
       try {
-        const response = this.respond(me, ...args);
+        this.checkRejection(method);
+        const respond = responses[method];
+        if (!respond) throw new Error('Unsupported Telegram method ' + method);
+        const response = respond(payload);
         this.record({ ...request, response: structuredClone(response) });
         return response;
       } catch (error) {
@@ -119,7 +142,7 @@ export class Telegram {
         }
         throw error;
       }
-    }) as typeof bot.telegram.callApi;
+    };
     bot.telegram.callApi = callApi;
     bot.use((ctx, next) => {
       ctx.telegram.callApi = callApi;
@@ -127,7 +150,7 @@ export class Telegram {
     });
   };
 
-  private respond(me: UserFromGetMe, ...[method, payload]: Call) {
+  private checkRejection(method: keyof TelegramApi) {
     const index = this.rejections.findIndex((item) => item.method === method);
     if (index >= 0) {
       const [{ code, description, retryAfter, allowUpdateFailure }] = this.rejections.splice(
@@ -141,10 +164,12 @@ export class Telegram {
         parameters: retryAfter ? { retry_after: retryAfter } : undefined,
       });
     }
-    switch (method) {
-      case 'getMe':
-        return me;
-      case 'getFile': {
+  }
+
+  private responses(me: UserFromGetMe): Responses {
+    return {
+      getMe: () => me,
+      getFile: (payload) => {
         const file = this.messages
           .flatMap(attachments)
           .find((item) => item.file_id === payload.file_id);
@@ -154,27 +179,27 @@ export class Telegram {
           file_unique_id: file.file_unique_id,
           file_path: 'files/' + encodeURIComponent(file.file_id) + '.jpg',
         };
-      }
-      case 'sendMessageDraft':
+      },
+      sendMessageDraft: (payload) => {
         render(payload);
         return true;
-      case 'sendChatAction':
-        return true;
-      case 'sendMessage': {
+      },
+      sendChatAction: () => true,
+      sendMessage: (payload) => {
         const { chat_id, reply_parameters } = payload;
         return this.deliver(Number(chat_id), me, render(payload), reply_parameters?.message_id);
-      }
-      case 'sendSticker': {
+      },
+      sendSticker: (payload) => {
         const { chat_id, sticker, reply_parameters } = payload;
         if (typeof sticker !== 'string') throw new Error('Unsupported Telegram sticker upload');
         return this.deliver(
           Number(chat_id),
           me,
-          content({ sticker }),
+          stickerContent({ sticker }),
           reply_parameters?.message_id,
         );
-      }
-      case 'sendPhoto': {
+      },
+      sendPhoto: (payload) => {
         const { chat_id, photo, caption, reply_parameters } = payload;
         if (typeof photo !== 'string') throw new Error('Unsupported Telegram photo upload');
         if (caption) validateLength(caption, 1024);
@@ -182,11 +207,11 @@ export class Telegram {
         return this.deliver(
           Number(chat_id),
           me,
-          content({ photo: [{ fileId, width: 1024, height: 1024 }], caption }),
+          photoContent({ photo: [{ fileId, width: 1024, height: 1024 }], caption }),
           reply_parameters?.message_id,
         );
-      }
-      case 'sendDice': {
+      },
+      sendDice: (payload) => {
         const { chat_id, emoji = '🎲', reply_parameters } = payload;
         return this.deliver(
           Number(chat_id),
@@ -194,20 +219,18 @@ export class Telegram {
           { dice: { emoji, value: 4 } },
           reply_parameters?.message_id,
         );
-      }
-      default:
-        throw new Error('Unsupported Telegram method ' + (method satisfies never));
-    }
+      },
+    } satisfies Required<Pick<Responses, 'getMe' | Rejection['method']>>;
   }
 
-  private deliver(
+  private deliver<T extends Content>(
     chatId: number,
     from: User,
-    body: Content,
+    body: T,
     replyTo?: number,
-  ): Incoming['message'] {
+  ): Envelope & T {
     const last = this.messages.findLast((message) => message.chat.id === chatId);
-    const message: Incoming['message'] = {
+    const envelope: Envelope = {
       message_id: (last?.message_id ?? 0) + 1,
       date: Math.floor(Date.now() / 1000),
       chat:
@@ -220,13 +243,14 @@ export class Telegram {
               first_name: from.first_name,
             }),
       from,
-      ...body,
     };
+    let reply: Incoming['message']['reply_to_message'];
     if (replyTo !== undefined) {
       const target = this.messages.find((m) => m.chat.id === chatId && m.message_id === replyTo);
       if (!target) badRequest('message to be replied not found');
-      message.reply_to_message = { ...target, reply_to_message: undefined };
+      reply = { ...target, reply_to_message: undefined };
     }
+    const message = { ...envelope, ...body, ...(reply && { reply_to_message: reply }) };
     this.messages.push(message);
     return structuredClone(message);
   }

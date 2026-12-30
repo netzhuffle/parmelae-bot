@@ -58,40 +58,64 @@ describe('ConversationService', () => {
       expect(result.messages[0].content).toBe('Hello world');
     });
 
-    it('should convert bot message to AIMessage', async () => {
-      const messages: MessageWithUserAndToolMessages[] = [
-        {
-          id: 1,
-          telegramMessageId: 123,
-          chatId: BigInt(456),
-          fromId: BigInt(789),
-          sentAt: new Date(),
-          editedAt: null,
-          replyToMessageId: null,
-          text: 'Bot response',
-          imageFileId: null,
-          stickerFileId: null,
-          toolCalls: null,
-          messageAfterToolCallsId: null,
-          from: {
-            id: BigInt(789),
-            isBot: true,
-            firstName: 'Bot',
-            lastName: null,
-            username: 'testbot',
-            languageCode: null,
+    const invalidHistory: Pick<MessageWithUserAndToolMessages, 'toolCalls' | 'toolMessages'>[] = [
+      { toolCalls: null, toolMessages: [] },
+      {
+        toolCalls: null,
+        toolMessages: [{ id: 1, messageId: 1, toolCallId: 'one', text: 'Search result' }],
+      },
+      { toolCalls: '[null]', toolMessages: [] },
+      { toolCalls: '[{"name":"search_tool","args":false}]', toolMessages: [] },
+      {
+        toolCalls: [
+          { id: 'one', name: 'search', args: { query: 'q' } },
+          { id: 'two', name: 'search', args: false },
+        ],
+        toolMessages: [
+          { id: 1, messageId: 1, toolCallId: 'one', text: 'Search result' },
+          { id: 2, messageId: 1, toolCallId: 'two', text: 'Invalid arguments' },
+        ],
+      },
+    ];
+
+    it.each(invalidHistory)(
+      'keeps only the bot text without usable tool calls (case %#)',
+      async ({ toolCalls, toolMessages }) => {
+        const messages: MessageWithUserAndToolMessages[] = [
+          {
+            id: 1,
+            telegramMessageId: 123,
+            chatId: BigInt(456),
+            fromId: BigInt(789),
+            sentAt: new Date(),
+            editedAt: null,
+            replyToMessageId: null,
+            text: 'Bot response',
+            imageFileId: null,
+            stickerFileId: null,
+            toolCalls,
+            messageAfterToolCallsId: null,
+            from: {
+              id: BigInt(789),
+              isBot: true,
+              firstName: 'Bot',
+              lastName: null,
+              username: 'testbot',
+              languageCode: null,
+            },
+            toolMessages,
           },
-          toolMessages: [],
-        },
-      ];
-      messageHistory.setMessages(messages);
+        ];
+        messageHistory.setMessages(messages);
 
-      const result = await service.getConversation(1, 1, botContext);
+        const result = await service.getConversation(1, 1, botContext);
 
-      expect(result.messages).toHaveLength(1);
-      expect(result.messages[0]).toBeInstanceOf(AIMessage);
-      expect(result.messages[0].content).toBe('Bot response');
-    });
+        expect(result.messages).toHaveLength(1);
+        expect(result.messages[0]).toBeInstanceOf(AIMessage);
+        expect(result.messages[0].content).toBe('Bot response');
+        expect(result.messages[0]).toMatchObject({ tool_calls: [] });
+      },
+    );
 
     it('should preserve markdown source in assistant conversation history', async () => {
       const messages: MessageWithUserAndToolMessages[] = [
