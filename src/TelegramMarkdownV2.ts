@@ -847,29 +847,18 @@ export function renderSupportedTelegramDraftEntities(text: string): {
     return null;
   }
 
-  let trailingBlockquoteIndex = -1;
-  let trailingBlockquoteEnd = -1;
-  rendered.entities.forEach((entity, index) => {
-    const entityEnd = entity.offset + entity.length;
-    if (entity.type === 'blockquote' && entityEnd >= trailingBlockquoteEnd) {
-      trailingBlockquoteIndex = index;
-      trailingBlockquoteEnd = entityEnd;
+  let trailing: { entity: TelegramRenderableEntity; end: number; index: number } | undefined;
+  for (const [index, entity] of rendered.entities.entries()) {
+    const end = entity.offset + entity.length;
+    if (entity.type === 'blockquote' && (!trailing || end >= trailing.end)) {
+      trailing = { entity, end, index };
     }
-  });
-
-  if (
-    trailingBlockquoteIndex === -1 ||
-    rendered.text.slice(trailingBlockquoteEnd).trim().length > 0
-  ) {
-    return rendered;
   }
 
-  const entities = [...rendered.entities];
-  entities[trailingBlockquoteIndex] = {
-    ...entities[trailingBlockquoteIndex],
-    type: 'expandable_blockquote',
-  };
-  return { text: rendered.text, entities };
+  if (trailing && rendered.text.slice(trailing.end).trim().length === 0) {
+    rendered.entities[trailing.index] = { ...trailing.entity, type: 'expandable_blockquote' };
+  }
+  return rendered;
 }
 
 export function escapeTelegramMarkdownV2(text: string): string {

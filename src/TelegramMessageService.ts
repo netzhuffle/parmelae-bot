@@ -58,7 +58,7 @@ type CompatibilityAttachmentMessage = Typegram.Message.CommonMessage &
   }>;
 
 type ImageAttachmentMessage =
-  | { photo: Typegram.PhotoSize[] }
+  | { photo: [Typegram.PhotoSize, ...Typegram.PhotoSize[]] }
   | { sticker: { thumbnail: Typegram.PhotoSize } }
   | { video: { thumbnail: Typegram.PhotoSize } }
   | { video_note: { thumbnail: Typegram.PhotoSize } };

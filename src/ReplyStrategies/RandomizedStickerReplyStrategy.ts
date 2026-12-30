@@ -1,5 +1,6 @@
 import { injectable } from 'inversify';
 
+import { randomElement } from '../randomElement.js';
 import { ReplyStrategy } from '../ReplyStrategy.js';
 import { TelegramMessage } from '../Repositories/Types.js';
 import { Sticker } from '../Sticker.js';
@@ -26,7 +27,7 @@ export class RandomizedStickerReplyStrategy implements ReplyStrategy {
   }
 
   async handle(message: TelegramMessage): Promise<void> {
-    const sticker = STICKERS[Math.floor(Math.random() * STICKERS.length)];
+    const sticker = randomElement(STICKERS);
     await this.telegram.reply(sticker, message);
   }
 }

@@ -2,6 +2,7 @@ import assert from 'assert';
 
 import { injectable } from 'inversify';
 
+import { randomElement } from '../randomElement.js';
 import { ReplyStrategy } from '../ReplyStrategy.js';
 import { TelegramMessageWithRelations } from '../Repositories/Types.js';
 import { Sticker } from '../Sticker.js';
@@ -37,7 +38,7 @@ export class NewMembersReplyStrategy implements ReplyStrategy {
     assert(message.newChatMembers.length);
 
     const promises = message.newChatMembers.map((chatEntryMessageUser) => {
-      let randomMessage = MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
+      let randomMessage = randomElement(MESSAGES);
       if (this.isString(randomMessage)) {
         randomMessage = randomMessage.replace(
           USER_REPLACEMENT_REG_EXP,
