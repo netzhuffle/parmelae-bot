@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { match } from './match.js';
 import { withSession } from './session.js';
 
 const request = { chatId: -44, text: '@TestBot Zeichne einen Fuchs' };
@@ -48,7 +49,7 @@ journey(
         {
           chat: { id: -44 },
           from: { is_bot: true },
-          photo: [{ file_id: expect.any(String) }],
+          photo: [{ file_id: match.any(String) }],
           caption,
         },
         { text: 'Here is your fox', reply_to_message: { message_id: messages[0].message_id } },
@@ -89,7 +90,7 @@ journey(
           content: [
             {
               type: 'input_image',
-              image_url: expect.stringContaining('/files/' + fileId + '.jpg'),
+              image_url: match.stringContaining('/files/' + fileId + '.jpg'),
             },
             { type: 'input_text', text: caption },
           ],
@@ -121,7 +122,7 @@ journey(
         { text: '[dall-e: {prompt: Zeichnung eines Fuchses}]' },
         { text: 'Image unavailable', reply_to_message: { message_id: messages[0].message_id } },
       ]);
-      const error = expect.stringContaining('400 Invalid image prompt');
+      const error = match.stringContaining('400 Invalid image prompt');
       expect(turns[2].request.input.at(-1)).toMatchObject({
         type: 'function_call_output',
         call_id: 'call_1',

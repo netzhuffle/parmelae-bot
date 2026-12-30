@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { readInstallation } from './evidence.js';
 import { journey } from './journey.js';
 import { withSession } from './session.js';
 import type { Session } from './session.js';
@@ -19,7 +20,7 @@ const commands = [
 ];
 
 async function evidence(session: Session) {
-  const { scratch } = await Bun.file(join(session.evidenceDir, 'installation.json')).json();
+  const { scratch } = await readInstallation(session.evidenceDir);
   expect(existsSync(scratch)).toBe(false);
   return Bun.file(join(session.evidenceDir, 'events.jsonl')).text();
 }
@@ -51,7 +52,9 @@ journey(
         const { messages, history, events } = await session.inspect();
         expect(messages).toHaveLength((index + 1) * 3);
         expect(history).toHaveLength(messages.length);
-        expect(events.map((event) => event.method)).toEqual(Array(index + 1).fill('sendMessage'));
+        expect(events.map((event) => event.method)).toEqual(
+          Array<string>(index + 1).fill('sendMessage'),
+        );
         const [source, response, denied] = messages.slice(-3);
         expect(source).toMatchObject({ chat: { id: -42 }, from: { id: 2 }, text });
         expect(response).toMatchObject({

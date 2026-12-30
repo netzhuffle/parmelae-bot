@@ -3,6 +3,8 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { z } from 'zod';
+
 import { dependencyVersions } from '../dependency-versions.js';
 
 const repository = join(import.meta.dir, '../..');
@@ -71,7 +73,7 @@ test('Bun enforces release age, scopes exceptions to one version, and replays fr
       stderr: new Response(child.stderr).text(),
       code: child.exited,
     });
-    expect({ code, output: stdout + stderr }).toEqual({ code: 0, output: expect.any(String) });
+    expect(code, stdout + stderr).toBe(0);
   }
   async function project(label: string, config: string) {
     const directory = join(root, label);
@@ -84,9 +86,12 @@ test('Bun enforces release age, scopes exceptions to one version, and replays fr
     return directory;
   }
   async function checkSelection(directory: string, installed: string, eligible = installed) {
-    const version = (await Bun.file(join(directory, 'node_modules', name, 'package.json')).json())
-      .version;
-    const { dependencies } = await Bun.file(join(directory, 'package.json')).json();
+    const { version } = z
+      .object({ version: z.string() })
+      .parse(await Bun.file(join(directory, 'node_modules', name, 'package.json')).json());
+    const { dependencies } = z
+      .object({ dependencies: z.record(z.string(), z.string()) })
+      .parse(await Bun.file(join(directory, 'package.json')).json());
     const config = await Bun.file(join(directory, 'bunfig.toml')).text();
     const [row] = await dependencyVersions(dependencies, [], config, now, async (pkg) =>
       (await fetch(new URL(pkg, server.url))).json(),

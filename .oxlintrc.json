@@ -14,6 +14,11 @@
     "perf": "error"
   },
   "rules": {
+    "@typescript-eslint/no-unsafe-argument": "error",
+    "@typescript-eslint/no-unsafe-assignment": "error",
+    "@typescript-eslint/no-unsafe-call": "error",
+    "@typescript-eslint/no-unsafe-member-access": "error",
+    "@typescript-eslint/no-unsafe-return": "error",
     "eqeqeq": ["error", "smart"],
     "no-case-declarations": "error",
     "import/no-duplicates": "error",
@@ -77,14 +82,6 @@
     ]
   },
   "overrides": [
-    {
-      "files": ["src/**/*.ts"],
-      "rules": {
-        "@typescript-eslint/no-unsafe-call": "error",
-        "@typescript-eslint/no-unsafe-return": "error",
-        "@typescript-eslint/no-unsafe-member-access": "error"
-      }
-    },
     {
       "files": ["src/inversify.config.ts"],
       "rules": {

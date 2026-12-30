@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { match } from './match.js';
 import { withSession } from './session.js';
 
 const searchUrl =
@@ -64,9 +65,10 @@ journey(
         },
       ]);
       expect(turns).toHaveLength(4);
-      expect(turns[0].request.tools.map((tool) => tool.name)).toEqual(
-        expect.arrayContaining(['search', 'web-browser']),
-      );
+      expect(turns[0].request.tools.map((tool) => tool.name)).toContainValues([
+        'search',
+        'web-browser',
+      ]);
       const result = 'A race\n[Details](https://aare.example/event)';
       expect(turns[1].request.input.at(-1)).toMatchObject({
         type: 'function_call_output',
@@ -76,7 +78,7 @@ journey(
       expect(turns[2].request).toMatchObject({
         tools: [],
         input: [
-          { role: 'user', content: expect.stringContaining(parsed + '\n\nI need start time') },
+          { role: 'user', content: match.stringContaining(parsed + '\n\nI need start time') },
         ],
       });
       expect(turns[3].request.input.at(-1)).toMatchObject({
@@ -191,7 +193,7 @@ journey(
       expect(external).toHaveLength(1);
       expect(turns).toHaveLength(3);
       expect(turns[1].request.input).toMatchObject([
-        { role: 'user', content: expect.stringContaining('Text:Race day\n\nI need a summary') },
+        { role: 'user', content: match.stringContaining('Text:Race day\n\nI need a summary') },
       ]);
       expect(turns[2].request.input.at(-1)).toMatchObject({
         type: 'function_call_output',

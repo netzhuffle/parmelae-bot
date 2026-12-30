@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { snapshotSchema } from './protocol.js';
 import { withSession } from './session.js';
 
 journey(
@@ -141,7 +142,9 @@ journey('Telegram accepts a trimmed draft and rejects an oversized final reply',
     });
     await expect(session.advance(10)).rejects.toThrow('message is too long');
   });
-  const state = await Bun.file(join(session.evidenceDir, 'state.json')).json();
+  const state = snapshotSchema.parse(
+    await Bun.file(join(session.evidenceDir, 'state.json')).json(),
+  );
   expect(state.events).toMatchObject([
     { method: 'sendChatAction' },
     { method: 'sendMessageDraft', response: true },

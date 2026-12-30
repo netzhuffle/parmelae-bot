@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { match } from './match.js';
 import { withSession } from './session.js';
 
 journey(
@@ -51,7 +52,7 @@ journey(
       const partial = await session.inspect();
       expect(partial.events.at(-1)).toMatchObject({
         method: 'sendMessageDraft',
-        payload: { chat_id: '-42', draft_id: 1, text: expect.stringContaining('Temporary') },
+        payload: { chat_id: '-42', draft_id: 1, text: match.stringContaining('Temporary') },
       });
       expect(partial.messages).toEqual(concurrent.messages);
       await session.advance(70);
@@ -115,7 +116,7 @@ journey(
         {
           type: 'function_call_output',
           call_id: 'call_1',
-          output: expect.stringContaining('Expected string, received number'),
+          output: match.stringContaining('Expected string, received number'),
         },
       ]);
     });
@@ -135,7 +136,7 @@ journey('an unrepresentable deadline gives the model a recoverable error', async
     expect(messages.slice(1)).toMatchObject([{ text: 'Please choose a shorter delay' }]);
     expect(turns[1].request.input.at(-1)).toMatchObject({
       type: 'function_call_output',
-      output: expect.stringContaining('delay is too long'),
+      output: match.stringContaining('delay is too long'),
     });
   });
 });

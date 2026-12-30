@@ -12,17 +12,14 @@ import { join, resolve } from 'node:path';
 
 import { z } from 'zod';
 
-import { actionSchema, receiptSchema } from './protocol.js';
+import { actionSchema, cliResultSchema } from './protocol.js';
 import { launch, type Session } from './session.js';
 
 const command = z.object({
   id: z.string().min(1),
   action: z.union([actionSchema, z.strictObject({ type: z.literal('reset') })]),
 });
-const response = z.union([
-  z.object({ id: z.string(), evidenceDir: z.string(), receipt: receiptSchema }),
-  z.object({ error: z.string() }),
-]);
+const response = z.union([cliResultSchema, z.object({ error: z.string() })]);
 
 function publish(path: string, data: unknown) {
   writeFileSync(path + '.tmp', JSON.stringify(data), { flag: 'wx', mode: 0o600 });
@@ -120,7 +117,8 @@ async function main([verb, path, id, json, ...extra]: string[]) {
   const mailbox = resolve(path);
   if (verb === 'launch' && id === undefined) return serve(mailbox);
   if (!id || (verb === 'act') !== (json !== undefined)) throw new Error(usage);
-  const action = verb === 'act' ? JSON.parse(json) : { type: verb === 'doctor' ? 'ready' : verb };
+  const action: unknown =
+    verb === 'act' ? JSON.parse(json) : { type: verb === 'doctor' ? 'ready' : verb };
   const request = join(mailbox, crypto.randomUUID() + '.request');
   if (!existsSync(join(mailbox, 'session.json')))
     throw new Error('No active verification session in ' + mailbox);

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { Telegraf, TelegramError } from 'telegraf';
 
+import { match } from './match.js';
 import { Telegram } from './telegram.js';
 
 function setup() {
@@ -45,7 +46,8 @@ test('a missing reply target is a Telegram rejection, an unsupported call fails 
   ).rejects.toBeInstanceOf(TelegramError);
   expect(violations).toEqual([]);
   await expect(bot.telegram.getChat(-42)).rejects.toThrow('getChat');
-  expect(violations).toEqual([expect.stringContaining('getChat')]);
+  expect(violations).toHaveLength(1);
+  expect(violations[0]).toContain('getChat');
   expect(chat.messages).toHaveLength(1);
 });
 
@@ -104,7 +106,7 @@ test('membership, sticker replies, dice and image delivery share chat order', as
   expect(chat.messages.slice(1)).toMatchObject([
     { message_id: 2, sticker: { file_id: 'hello' }, reply_to_message: { message_id: 1 } },
     { message_id: 3, dice: { emoji: '🎯', value: 4 } },
-    { message_id: 4, photo: [{ file_id: expect.any(String) }], caption: 'Trail' },
+    { message_id: 4, photo: [{ file_id: match.any(String) }], caption: 'Trail' },
   ]);
   expect(chat.events.at(-1)?.payload).toMatchObject({ photo: 'https://image.invalid/photo.jpg' });
 });

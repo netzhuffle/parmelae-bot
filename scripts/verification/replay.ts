@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
 import { defaults } from './defaults.js';
+import { readInstallation } from './evidence.js';
 import { actionSchema } from './protocol.js';
 import { launch, withSession } from './session.js';
 
 export async function replay(directory: string, start = launch) {
-  const installation = await Bun.file(join(directory, 'installation.json')).json();
+  const installation = await readInstallation(directory);
   assert.deepEqual(installation.defaults, defaults, 'Incompatible verification defaults');
   const lines = await Bun.file(join(directory, 'actions.jsonl')).text();
   const actions = lines

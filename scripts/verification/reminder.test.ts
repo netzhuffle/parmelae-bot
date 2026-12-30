@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { match } from './match.js';
 import { replay } from './replay.js';
 import { withSession } from './session.js';
 
@@ -60,7 +61,7 @@ journey(
       expect(result).toMatchObject({
         messageId: history[2].id,
         toolCallId: 'call_1',
-        text: expect.stringContaining('Successfully scheduled'),
+        text: match.stringContaining('Successfully scheduled'),
       });
       expect(history[2]).toMatchObject({
         messageAfterToolCallsId: history[3].id,
@@ -183,7 +184,7 @@ journey('a failed follow-up leaves one scheduled reminder for delivery', async (
       messageAfterToolCallsId: null,
       toolCalls: [{ id: 'call_1', name: 'schedule-message' }],
       toolMessages: [
-        { toolCallId: 'call_1', text: expect.stringContaining('Successfully scheduled') },
+        { toolCallId: 'call_1', text: match.stringContaining('Successfully scheduled') },
       ],
     });
     expect(queued.turns).toHaveLength(2);
@@ -282,9 +283,7 @@ journey('parallel duplicates return both results and announce and deliver once',
     const { messages, history, turns, reminders } = await session.inspect();
     const outputs = turns[1].request.input.filter((item) => item.type === 'function_call_output');
     expect(outputs).toHaveLength(2);
-    expect(outputs.map((item) => item.call_id)).toEqual(
-      expect.arrayContaining(['call_1', 'call_1_2']),
-    );
+    expect(outputs.map((item) => item.call_id)).toContainValues(['call_1', 'call_1_2']);
     expect(outputs[0].output).toContain('Successfully scheduled');
     expect(outputs[1].output).toBe(outputs[0].output);
     expect(messages.map((message) => message.text)).toEqual([

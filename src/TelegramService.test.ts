@@ -114,12 +114,10 @@ describe('TelegramService model-authored text', () => {
       },
     });
     expect(storeCalls).toHaveLength(1);
-    expect(storeCalls[0]).toEqual(
-      expect.objectContaining({
-        message_id: 0,
-        text: '*Hallo Welt*',
-      }),
-    );
+    expect(storeCalls[0]).toMatchObject({
+      message_id: 0,
+      text: '*Hallo Welt*',
+    });
   });
 
   it('sends the final message immediately without waiting for the next draft slot', async () => {
@@ -163,12 +161,11 @@ describe('TelegramService model-authored text', () => {
         },
       },
     ]);
-    expect(storeCalls).toEqual([
-      expect.objectContaining({
-        message_id: 0,
-        text: 'Ich habe gerade keine Antwort erzeugen können. Bitte versuchen Sie es noch einmal.',
-      }),
-    ]);
+    expect(storeCalls).toHaveLength(1);
+    expect(storeCalls[0]).toMatchObject({
+      message_id: 0,
+      text: 'Ich habe gerade keine Antwort erzeugen können. Bitte versuchen Sie es noch einmal.',
+    });
   });
 
   it('sends and stores fallback text for whitespace-only final model text', async () => {
@@ -186,12 +183,11 @@ describe('TelegramService model-authored text', () => {
         },
       },
     ]);
-    expect(storeCalls).toEqual([
-      expect.objectContaining({
-        message_id: 0,
-        text: 'Ich habe gerade keine Antwort erzeugen können. Bitte versuchen Sie es noch einmal.',
-      }),
-    ]);
+    expect(storeCalls).toHaveLength(1);
+    expect(storeCalls[0]).toMatchObject({
+      message_id: 0,
+      text: 'Ich habe gerade keine Antwort erzeugen können. Bitte versuchen Sie es noch einmal.',
+    });
   });
 
   it('falls back to final-only sending when drafts are rejected', async () => {
@@ -222,12 +218,10 @@ describe('TelegramService model-authored text', () => {
       },
     ]);
     expect(storeCalls).toHaveLength(1);
-    expect(storeCalls[0]).toEqual(
-      expect.objectContaining({
-        message_id: 0,
-        text: '*Hallo Welt*',
-      }),
-    );
+    expect(storeCalls[0]).toMatchObject({
+      message_id: 0,
+      text: '*Hallo Welt*',
+    });
   });
 
   it('retries draft updates with escaped MarkdownV2 when Telegram rejects raw markdown', async () => {
@@ -284,12 +278,10 @@ describe('TelegramService model-authored text', () => {
       },
     ]);
     expect(storeCalls).toHaveLength(1);
-    expect(storeCalls[0]).toEqual(
-      expect.objectContaining({
-        message_id: 0,
-        text: 'a-b',
-      }),
-    );
+    expect(storeCalls[0]).toMatchObject({
+      message_id: 0,
+      text: 'a-b',
+    });
   });
 
   it('does not show backslashes when fallback escaping partially escaped MarkdownV2', async () => {
@@ -315,12 +307,10 @@ describe('TelegramService model-authored text', () => {
       },
     ]);
     expect(storeCalls).toHaveLength(1);
-    expect(storeCalls[0]).toEqual(
-      expect.objectContaining({
-        message_id: 0,
-        text: 'Telegram\\-Anhangsnachrichten.',
-      }),
-    );
+    expect(storeCalls[0]).toMatchObject({
+      message_id: 0,
+      text: 'Telegram\\-Anhangsnachrichten.',
+    });
   });
 
   it('uses Telegram entities for supported markdown so plain punctuation stays intact', async () => {
@@ -349,12 +339,10 @@ describe('TelegramService model-authored text', () => {
       },
     ]);
     expect(storeCalls).toHaveLength(1);
-    expect(storeCalls[0]).toEqual(
-      expect.objectContaining({
-        message_id: 0,
-        text: '*Kurze Lagebeurteilung*\n\n__Praktischer Nutzen__:\n- kurz',
-      }),
-    );
+    expect(storeCalls[0]).toMatchObject({
+      message_id: 0,
+      text: '*Kurze Lagebeurteilung*\n\n__Praktischer Nutzen__:\n- kurz',
+    });
   });
 
   it('uses Telegram entities for mixed formatting without escaping plain punctuation', async () => {
@@ -395,12 +383,10 @@ describe('TelegramService model-authored text', () => {
       },
     ]);
     expect(storeCalls).toHaveLength(1);
-    expect(storeCalls[0]).toEqual(
-      expect.objectContaining({
-        message_id: 0,
-        text: '*Kurze Lagebeurteilung*\n\nIch halte fest: Wer sauber kommuniziert, spart am Ende Zeit\\.\n\n__Praktischer Nutzen__: Wenn Sie möchten, schreibe ich Ihnen als Nächstes etwas *noch länger*\\.\n\n> Ein guter Text ist wie ein guter Käse\\.',
-      }),
-    );
+    expect(storeCalls[0]).toMatchObject({
+      message_id: 0,
+      text: '*Kurze Lagebeurteilung*\n\nIch halte fest: Wer sauber kommuniziert, spart am Ende Zeit\\.\n\n__Praktischer Nutzen__: Wenn Sie möchten, schreibe ich Ihnen als Nächstes etwas *noch länger*\\.\n\n> Ein guter Text ist wie ein guter Käse\\.',
+    });
   });
 
   it('resets the draft content when requested', async () => {

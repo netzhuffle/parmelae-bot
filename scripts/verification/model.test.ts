@@ -2,6 +2,8 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { match } from './match.js';
+import { snapshotSchema, receiptSchema } from './protocol.js';
 import { withSession } from './session.js';
 
 journey(
@@ -36,14 +38,16 @@ journey(
       const { model, input, tools } = turns[0].request;
       expect(model).toBe('gpt-6-luna/openai');
       expect(input).toMatchObject([
-        { role: 'system', content: expect.stringContaining('Schweizer Bundesrat Schi Parmelä') },
+        { role: 'system', content: match.stringContaining('Schweizer Bundesrat Schi Parmelä') },
         { role: 'user', content: 'Meeting in Bern' },
         { role: 'user', content: '@TestBot where?' },
       ]);
       expect(JSON.stringify(input)).not.toContain('Unrelated conversation');
-      expect(tools.map((tool) => tool.name)).toEqual(
-        expect.arrayContaining(['date-time', 'schedule-message', 'identity-query']),
-      );
+      expect(tools.map((tool) => tool.name)).toContainValues([
+        'date-time',
+        'schedule-message',
+        'identity-query',
+      ]);
     });
   },
   30000,
@@ -73,7 +77,7 @@ journey(
       const calls = transcript
         .trim()
         .split('\n')
-        .map((line) => JSON.parse(line))
+        .map((line) => receiptSchema.parse(JSON.parse(line)))
         .filter((event) => event.type === 'telegram' || event.type === 'model');
       expect(calls).toMatchObject([
         { type: 'telegram', event: { method: 'sendChatAction' } },
@@ -123,7 +127,9 @@ journey(
     const log = await Bun.file(join(session.evidenceDir, 'events.jsonl')).text();
     expect(log).toContain('"type":"function_call_output"');
     expect(log).toContain(time);
-    expect((await Bun.file(join(session.evidenceDir, 'state.json')).json()).turns).toHaveLength(2);
+    expect(
+      snapshotSchema.parse(await Bun.file(join(session.evidenceDir, 'state.json')).json()).turns,
+    ).toHaveLength(2);
     expect(log).toContain('Unexpected model request for turn 2');
   },
   30000,

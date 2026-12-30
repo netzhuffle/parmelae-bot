@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 
 import { journey } from './journey.js';
+import { match } from './match.js';
 import { withSession } from './session.js';
 import type { Session } from './session.js';
 
@@ -96,7 +97,7 @@ journey(
       expect(initial.model).toBe('gpt-6-luna/openai');
       expect(initial.input[0]).toMatchObject({
         role: 'system',
-        content: expect.stringContaining('Bundesrat Schi Parmelä'),
+        content: match.stringContaining('Bundesrat Schi Parmelä'),
       });
       expect(initial.tools.map((t) => t.name).toSorted()).toEqual(
         [
@@ -118,7 +119,7 @@ journey(
         expect(request.model).toBe('gpt-6.1-terra/openai');
         expect(request.input[0]).toMatchObject({
           role: 'system',
-          content: expect.stringContaining('Spiele-Emulator'),
+          content: match.stringContaining('Spiele-Emulator'),
         });
         expect(request.tools.map((t) => t.name).toSorted()).toEqual(commonTools);
       }

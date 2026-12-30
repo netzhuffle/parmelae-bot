@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { join } from 'node:path';
 
 import { journey } from './journey.js';
+import { match } from './match.js';
 import { withSession } from './session.js';
 
 journey(
@@ -55,7 +56,7 @@ journey(
       const { turns, commands } = await session.inspect();
       expect(turns.at(-1)?.request.input[0]).toMatchObject({
         role: 'system',
-        content: expect.stringContaining('Spiele-Emulator'),
+        content: match.stringContaining('Spiele-Emulator'),
       });
       expect(
         turns.at(-1)?.request.tools.filter(({ name }) => name.startsWith('minecraft-')),
@@ -79,12 +80,12 @@ journey(
         events
           .trim()
           .split('\n')
-          .map((line) => JSON.parse(line)),
+          .map((line): unknown => JSON.parse(line)),
       ).toContainEqual({
-        step: expect.any(Number),
+        step: match.any(Number),
         type: 'command',
         command: {
-          at: expect.any(Number),
+          at: match.any(Number),
           argv: ['sudo', '/usr/local/bin/mscs', 'stop', 'offline-world'],
         },
       });

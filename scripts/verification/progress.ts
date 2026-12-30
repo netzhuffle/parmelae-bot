@@ -3,6 +3,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ResponseScript } from './model.js';
 import type { Progress } from './protocol.js';
 
+type TimeoutArgs = [callback: (...args: unknown[]) => void, delay?: number, ...args: unknown[]];
+
 interface Work {
   label: string;
   model?: { id: number; resolve: (answer: ResponseScript) => void };
@@ -11,7 +13,10 @@ interface Work {
 export class Tasks {
   private readonly active = new Set<Work>();
   private readonly current = new AsyncLocalStorage<Work>();
-  private readonly timers = new Map<ReturnType<typeof setTimeout>, { owner: Work; at: number }>();
+  private readonly timers = new Map<
+    Parameters<typeof clearTimeout>[0],
+    { owner: Work; at: number }
+  >();
   private readonly background: Work = { label: 'background' };
   private changed = Promise.withResolvers<void>();
   private failure?: Error;
@@ -19,10 +24,10 @@ export class Tasks {
   constructor() {
     const { timers } = this;
     globalThis.setTimeout = new Proxy(setTimeout, {
-      apply: (schedule, receiver, [callback, delay, ...args]) => {
+      apply: (schedule, receiver, params: TimeoutArgs) => {
         const owner = this.owner();
-        if (!this.active.has(owner))
-          return Reflect.apply(schedule, receiver, [callback, delay, ...args]);
+        if (!this.active.has(owner)) return schedule.apply(receiver, params);
+        const [callback, delay, ...args] = params;
         const timer = schedule(
           (...values: unknown[]) => {
             timers.delete(timer);
@@ -37,9 +42,9 @@ export class Tasks {
       },
     });
     globalThis.clearTimeout = new Proxy(clearTimeout, {
-      apply(cancel, receiver, args) {
+      apply(cancel, receiver, args: Parameters<typeof clearTimeout>) {
         timers.delete(args[0]);
-        return Reflect.apply(cancel, receiver, args);
+        return cancel.apply(receiver, args);
       },
     });
   }
