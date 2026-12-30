@@ -5,19 +5,19 @@ import { ErrorService } from './ErrorService.js';
 export class CallbackHandler extends BaseCallbackHandler {
   name = 'CallbackHandler';
 
-  handleLLMError(err: undefined): void {
+  override handleLLMError(err: unknown): void {
     ErrorService.log(err);
   }
 
-  handleChainError(err: unknown): void {
+  override handleChainError(err: unknown): void {
     ErrorService.log(err);
   }
 
-  handleToolError(err: unknown): void {
+  override handleToolError(err: unknown): void {
     ErrorService.log(err);
   }
 
-  handleRetrieverError(err: unknown): void {
+  override handleRetrieverError(err: unknown): void {
     ErrorService.log(err);
   }
 }

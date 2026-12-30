@@ -10,7 +10,7 @@ export class DallEServiceFake extends DallEService {
     super(new DallEAPIWrapper({ apiKey: 'fake-key' }));
   }
 
-  async generateImage(prompt: string): Promise<string | null> {
+  override async generateImage(prompt: string): Promise<string | null> {
     this.request = { prompt };
     return Promise.resolve(this.result?.url ?? null);
   }

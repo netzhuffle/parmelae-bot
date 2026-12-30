@@ -45,7 +45,7 @@ export class TelegramServiceFake extends TelegramService {
     });
   }
 
-  async sendDice(emoji: string, chatId: bigint): Promise<Typegram.Message.DiceMessage> {
+  override async sendDice(emoji: string, chatId: bigint): Promise<Typegram.Message.DiceMessage> {
     this.request = { method: 'sendDice', emoji, chatId: chatId.toString() };
 
     assert(
@@ -61,7 +61,7 @@ export class TelegramServiceFake extends TelegramService {
     });
   }
 
-  async replyWithImage(url: string, caption: string, chatId: bigint): Promise<void> {
+  override async replyWithImage(url: string, caption: string, chatId: bigint): Promise<void> {
     this.request = {
       method: 'sendImage',
       url,
@@ -71,11 +71,14 @@ export class TelegramServiceFake extends TelegramService {
     return Promise.resolve();
   }
 
-  async getFileUrl(fileId: string): Promise<string> {
+  override async getFileUrl(fileId: string): Promise<string> {
     return Promise.resolve(`https://fake-telegram-file-url.com/${fileId}`);
   }
 
-  async send(message: string | import('../Sticker.js').Sticker, chatId: bigint): Promise<number> {
+  override async send(
+    message: string | import('../Sticker.js').Sticker,
+    chatId: bigint,
+  ): Promise<number> {
     this.sendCallArgs.push({ message, chatId });
 
     if (this.sendShouldThrow) {
@@ -87,7 +90,7 @@ export class TelegramServiceFake extends TelegramService {
     return Promise.resolve(returnValue);
   }
 
-  async sendBotText(text: string, chatId: bigint): Promise<number> {
+  override async sendBotText(text: string, chatId: bigint): Promise<number> {
     this.sendBotTextCallArgs.push({ text, chatId });
 
     if (this.sendShouldThrow) {
