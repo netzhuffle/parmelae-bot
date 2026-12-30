@@ -60,7 +60,6 @@ export async function launch({
         TELEGRAM_TOKEN: '1:offline',
         CHAT_ALLOWLIST: defaults.allowlist,
         OPENAI_API_KEY: 'offline',
-        HELICONE_API_KEY: 'offline',
         SERPAPI_API_KEY: 'offline',
         DATABASE_URL: 'file:' + scratch + '/chat.db',
       },

@@ -37,9 +37,8 @@ export function createContainer(
         model,
         new ChatOpenAI({
           ...GptModelsSettings,
-          model: `${model}/openai`,
-          apiKey: config.heliconeApiKey,
-          configuration: { baseURL: 'https://ai-gateway.helicone.ai/v1' },
+          model,
+          apiKey: config.openAiKey,
         }),
       ]),
     );

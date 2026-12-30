@@ -27,7 +27,7 @@ db="$scratch/test.db"
 bot() {
   env -i PATH="$PATH" DATABASE_URL="file:$db" BACKUP_DIR="$scratch/backups" \
     PRISMA_MIGRATIONS_DIR="$migrations" USERNAME=smoke_bot TELEGRAM_TOKEN=123:fake \
-    OPENAI_API_KEY=fake HELICONE_API_KEY=fake SERPAPI_API_KEY=fake CHAT_ALLOWLIST=42 \
+    OPENAI_API_KEY=fake SERPAPI_API_KEY=fake CHAT_ALLOWLIST=42 \
     "$executable" "$@"
 }
 

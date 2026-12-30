@@ -48,7 +48,7 @@ async function simulatedFetch(input: Request | URL | string, init?: RequestInit)
   try {
     const req =
       input instanceof Request ? new Request(input, init) : new Request(String(input), init);
-    if (req.url === 'https://ai-gateway.helicone.ai/v1/responses' && req.method === 'POST') {
+    if (req.url === 'https://api.openai.com/v1/responses' && req.method === 'POST') {
       return await model.fetch(req);
     }
     return await external.fetch(req);

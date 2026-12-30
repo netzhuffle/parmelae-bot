@@ -11,7 +11,6 @@ function resetTestEnv(): void {
   });
 
   Bun.env.OPENAI_API_KEY = 'test-openai-key';
-  Bun.env.HELICONE_API_KEY = 'test-helicone-key';
   Bun.env.SERPAPI_API_KEY = 'test-serpapi-key';
   Bun.env.CHAT_ALLOWLIST = '123,456';
   Bun.env.USERNAME = 'primarybot';

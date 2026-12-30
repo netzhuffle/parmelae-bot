@@ -14,7 +14,6 @@ export class ConfigFake implements Config {
   };
   public readonly bots: readonly BotConfiguration[] = [this.primaryBot];
   public readonly openAiKey = 'fake-openai-key';
-  public readonly heliconeApiKey = 'fake-helicone-key';
   public readonly sentryDsn = null;
   public readonly serpApiApiKey = 'fake-serpapi-key';
   public readonly chatAllowlist = [BigInt(123), BigInt(456)];
