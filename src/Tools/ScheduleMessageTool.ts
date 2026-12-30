@@ -13,7 +13,7 @@ export const SCHEDULE_MESSAGE_TOOL_NAME = 'schedule-message';
 export class ScheduleMessageTool extends Tool {
   name = SCHEDULE_MESSAGE_TOOL_NAME;
   description = `To schedule a message to send later, for example a reminder. ${INPUT_FORMAT}`;
-  responseFormat = 'content_and_artifact' as const;
+  override responseFormat = 'content_and_artifact' as const;
 
   protected async _call(
     arg = '',

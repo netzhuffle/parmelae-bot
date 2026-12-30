@@ -19,7 +19,7 @@
     "skipLibCheck": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true,
-    //"noImplicitOverride": true,
+    "noImplicitOverride": true,
 
     // Project specific
     "forceConsistentCasingInFileNames": true,

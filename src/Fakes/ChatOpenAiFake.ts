@@ -25,7 +25,7 @@ export class ChatOpenAiFake extends BaseChatModel {
     return 'openai-fake';
   }
 
-  _combineLLMOutput(): object {
+  override _combineLLMOutput(): object {
     return {};
   }
 
