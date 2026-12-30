@@ -31,7 +31,7 @@ export class TelegramPollingSupervisor {
   }
 
   private async run(launch: LaunchTelegramPolling, onLaunch: () => void): Promise<void> {
-    while (this.isRunning) {
+    do {
       try {
         // oxlint-disable-next-line no-await-in-loop -- Polling must finish or fail before a reconnect attempt starts.
         await launch(() => {
@@ -56,7 +56,7 @@ export class TelegramPollingSupervisor {
         // oxlint-disable-next-line no-await-in-loop -- Reconnect attempts are intentionally serialized.
         await this.waitForReconnectDelay();
       }
-    }
+    } while (this.isRunning);
   }
 
   private waitForReconnectDelay(): Promise<void> {
