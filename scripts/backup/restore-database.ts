@@ -117,8 +117,9 @@ async function selectBackup(): Promise<BackupFile | null> {
       }
 
       const selection = parseInt(answer) - 1;
-      if (selection >= 0 && selection < backups.length) {
-        resolve(backups[selection]);
+      const backup = selection >= 0 ? backups.at(selection) : undefined;
+      if (backup) {
+        resolve(backup);
       } else {
         console.log(`❌ Invalid selection. Please try again.`);
         resolve(null);

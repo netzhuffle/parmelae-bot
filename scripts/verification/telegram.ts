@@ -151,12 +151,10 @@ export class Telegram {
   };
 
   private checkRejection(method: keyof TelegramApi) {
-    const index = this.rejections.findIndex((item) => item.method === method);
-    if (index >= 0) {
-      const [{ code, description, retryAfter, allowUpdateFailure }] = this.rejections.splice(
-        index,
-        1,
-      );
+    for (const [index, rejection] of this.rejections.entries()) {
+      if (rejection.method !== method) continue;
+      this.rejections.splice(index, 1);
+      const { code, description, retryAfter, allowUpdateFailure } = rejection;
       const RejectionError = allowUpdateFailure ? AllowedUpdateFailure : TelegramError;
       throw new RejectionError({
         error_code: code,

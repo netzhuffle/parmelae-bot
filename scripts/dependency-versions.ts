@@ -27,10 +27,13 @@ export async function dependencyVersions(
   now = Date.now(),
   metadata = npmMetadata,
 ): Promise<VersionRow[]> {
-  const names = filters.length ? new Set(filters) : Object.keys(declared);
-  for (const name of filters) {
-    if (!Object.hasOwn(declared, name)) throw new Error(`Unknown direct dependency “${name}”`);
-  }
+  const packages = filters.length
+    ? Array.from(new Set(filters), (name) => {
+        const range = Object.hasOwn(declared, name) ? declared[name] : undefined;
+        if (range === undefined) throw new Error(`Unknown direct dependency “${name}”`);
+        return [name, range] as const;
+      })
+    : Object.entries(declared);
 
   const settings = Bun.TOML.parse(config);
   const install = 'install' in settings && settings.install;
@@ -42,8 +45,7 @@ export async function dependencyVersions(
     throw new Error('Expected minimumReleaseAgeExcludes to be a list of strings');
   const cutoff = now - Number.parseInt(age, 10) * 86_400_000;
 
-  return Array.fromAsync(names, async (name) => {
-    const range = declared[name];
+  return Array.fromAsync(packages, async ([name, range]) => {
     const data = await metadata(name);
     if (
       !isRecord(data) ||
