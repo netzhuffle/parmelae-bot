@@ -28,10 +28,10 @@ function markdown(source: string) {
   const entities: MessageEntity[] = [];
   let text = '';
   for (let i = 0; i < source.length; i++) {
-    const char = source[i];
+    const char = source.charAt(i);
     if (char === '\\') {
       if (++i === source.length) malformed();
-      text += source[i];
+      text += source.charAt(i);
       continue;
     }
     const last = stack.at(-1);
@@ -94,8 +94,8 @@ export function render<E extends TelegramRenderableEntity>(
       offset < 0 ||
       length <= 0 ||
       end > text.length ||
-      /[\uDC00-\uDFFF]/.test(text[offset]) ||
-      /[\uDC00-\uDFFF]/.test(text[end])
+      /[\uDC00-\uDFFF]/.test(text.charAt(offset)) ||
+      /[\uDC00-\uDFFF]/.test(text.charAt(end))
     )
       malformed();
   }

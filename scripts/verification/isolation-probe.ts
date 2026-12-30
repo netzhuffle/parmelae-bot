@@ -7,6 +7,7 @@ const attempts: string[] = [];
 installIsolation((detail) => attempts.push(detail));
 
 const [, , mode, url] = process.argv;
+if (!mode || !url) throw new Error('Expected probe mode and URL');
 console.log('ready');
 if (mode === 'network') {
   await rawFetch(url, { signal: AbortSignal.timeout(1500) }).catch(() => undefined);

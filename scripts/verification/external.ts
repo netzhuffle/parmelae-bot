@@ -48,7 +48,8 @@ export class External {
   }
 
   check() {
-    if (this.pending.length) throw new Error('Unused external response for ' + this.pending[0].url);
+    const next = this.pending.at(0);
+    if (next) throw new Error('Unused external response for ' + next.url);
   }
 
   async fetch(request: Request): Promise<Response> {

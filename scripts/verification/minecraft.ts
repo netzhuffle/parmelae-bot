@@ -26,7 +26,8 @@ export class Minecraft {
   }
 
   check() {
-    if (this.pending.length) throw new Error('Unused Minecraft command ' + this.pending[0].action);
+    const next = this.pending.at(0);
+    if (next) throw new Error('Unused Minecraft command ' + next.action);
   }
 
   runCommand = async (argv: string[]): Promise<string> => {
