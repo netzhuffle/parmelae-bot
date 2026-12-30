@@ -1,8 +1,7 @@
 import { describe, beforeEach, it, expect } from 'bun:test';
 
 import { AIMessage } from '@langchain/core/messages';
-import { OpenAIEmbeddings } from '@langchain/openai';
-import { ChatOpenAI } from '@langchain/openai';
+import { OpenAIEmbeddings, ChatOpenAI } from '@langchain/openai';
 
 import { ChatGptService } from '../ChatGptService.js';
 import { ChatOpenAiFake } from '../Fakes/ChatOpenAiFake.js';

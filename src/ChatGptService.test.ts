@@ -7,8 +7,7 @@ import {
   HumanMessagePromptTemplate,
   SystemMessagePromptTemplate,
 } from '@langchain/core/prompts';
-import { ChatOpenAI } from '@langchain/openai';
-import { OpenAIEmbeddings } from '@langchain/openai';
+import { ChatOpenAI, OpenAIEmbeddings } from '@langchain/openai';
 
 import { ChatGptService } from './ChatGptService.js';
 import { ChatOpenAiFake } from './Fakes/ChatOpenAiFake.js';

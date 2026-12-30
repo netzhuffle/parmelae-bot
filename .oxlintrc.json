@@ -16,6 +16,7 @@
   "rules": {
     "eqeqeq": ["error", "smart"],
     "no-case-declarations": "error",
+    "import/no-duplicates": "error",
     "no-empty": "error",
     "no-fallthrough": "error",
     "no-prototype-builtins": "error",

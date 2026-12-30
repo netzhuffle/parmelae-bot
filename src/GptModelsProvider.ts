@@ -1,5 +1,4 @@
-import { ChatOpenAI, ChatOpenAIFields } from '@langchain/openai';
-import { OpenAIEmbeddings } from '@langchain/openai';
+import { ChatOpenAI, ChatOpenAIFields, OpenAIEmbeddings } from '@langchain/openai';
 
 import { NotExhaustiveSwitchError } from './NotExhaustiveSwitchError.js';
 

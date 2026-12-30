@@ -1,6 +1,5 @@
 import 'reflect-metadata/lite';
-import { ChatOpenAI, DallEAPIWrapper } from '@langchain/openai';
-import { OpenAIEmbeddings } from '@langchain/openai';
+import { ChatOpenAI, DallEAPIWrapper, OpenAIEmbeddings } from '@langchain/openai';
 import { PrismaBunSQLite } from '@synapsenwerkstatt/prisma-bun-sqlite-adapter';
 import { Container } from 'inversify';
 
