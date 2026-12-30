@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { journey } from './journey.js';
 import { itemAt, match } from './match.js';
 import { withSession } from './session.js';
+import { storedUsage } from './usage.js';
 
 const searchUrl =
   'https://serpapi.com/search?location=Bern%2CCanton+of+Bern%2CSwitzerland&hl=de&gl=ch&api_key=offline&q=Aare+%26+Bern';
@@ -15,6 +16,7 @@ const vector = {
   url: 'https://api.openai.com/v1/embeddings',
   method: 'POST' as const,
   json: {
+    usage: { prompt_tokens: 7, total_tokens: 7 },
     data: [
       { index: 0, embedding: Buffer.from(new Float32Array([1, 0]).buffer).toString('base64') },
     ],
@@ -50,6 +52,17 @@ journey(
       await session.send({ text: '@TestBot When is the race?' });
       const { messages, history, turns, external } = await session.inspect();
 
+      expect(await storedUsage(session)).toMatchObject([
+        {
+          messageId: 1n,
+          fromId: 2n,
+          kind: 'DIRECT',
+          embeddingTokens: 14n,
+          inputTokens: 20n,
+          outputTokens: 4n,
+          costNanodollars: 101_480n,
+        },
+      ]);
       const parsed = 'Noon [Map](https://aare.example/course)';
       expect(external).toMatchObject([
         { method: 'GET', url: searchUrl },

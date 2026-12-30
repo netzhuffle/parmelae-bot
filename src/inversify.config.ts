@@ -7,10 +7,24 @@ import { BackgroundTasks } from './BackgroundTasks.js';
 import { Config } from './Config.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { gptModelIds, GptModelsProvider, GptModelsSettings } from './GptModelsProvider.js';
+import { MessageUsage } from './MessageUsage.js';
+import { chatPrices, embeddingPrices, imagePrices } from './OpenAiPricing.js';
 import { ReminderService } from './Reminders/ReminderService.js';
 import { getDatabaseUrl } from './RuntimePaths.js';
 import { TelegramService } from './TelegramService.js';
 import { RUN_COMMAND, runCommand, type RunCommand } from './Tools/minecraftServerCommand.js';
+
+const embeddingModel = 'text-embedding-3-small';
+const image = { model: 'dall-e-3', size: '1024x1024', quality: 'hd' } as const;
+
+class MeteredDallE extends DallEAPIWrapper {
+  constructor(apiKey: string, usage: MessageUsage) {
+    super({ ...image, apiKey });
+    this.client = this.client.withOptions({
+      fetch: usage.fetchFor(imagePrices[image.model][image.quality][image.size]),
+    });
+  }
+}
 
 export function createContainer(
   execute: RunCommand = runCommand,
@@ -31,12 +45,14 @@ export function createContainer(
     );
   });
   container.bind<RunCommand>(RUN_COMMAND).toConstantValue(execute);
-  container.bind(GptModelsProvider).toDynamicValue(() => {
+  container.bind(GptModelsProvider).toDynamicValue((context) => {
+    const usage = context.get(MessageUsage);
     const models = new Map(
       gptModelIds.map((model) => [
         model,
         new ChatOpenAI({
           ...GptModelsSettings,
+          configuration: { fetch: usage.fetchFor(chatPrices[model]) },
           model,
           apiKey: config.openAiKey,
         }),
@@ -45,20 +61,15 @@ export function createContainer(
     return new GptModelsProvider(
       models,
       new OpenAIEmbeddings({
-        model: 'text-embedding-3-small',
+        model: embeddingModel,
+        configuration: { fetch: usage.fetchFor(embeddingPrices[embeddingModel]) },
         apiKey: config.openAiKey,
       }),
     );
   });
-  container.bind(DallEAPIWrapper).toDynamicValue(
-    () =>
-      new DallEAPIWrapper({
-        model: 'dall-e-3',
-        size: '1024x1024',
-        quality: 'hd',
-        apiKey: config.openAiKey,
-      }),
-  );
+  container
+    .bind(DallEAPIWrapper)
+    .toDynamicValue((context) => new MeteredDallE(config.openAiKey, context.get(MessageUsage)));
   container.bind(PrismaClient).toDynamicValue(() => {
     const adapter = new PrismaBunSQLite({
       url: getDatabaseUrl(),

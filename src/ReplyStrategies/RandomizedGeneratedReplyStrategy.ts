@@ -3,7 +3,7 @@ import { injectable } from 'inversify';
 import { AllowlistedReplyStrategy } from '../AllowlistedReplyStrategy.js';
 import { Config } from '../Config.js';
 import { GeneratedReplyDelivery } from '../GeneratedReplyDelivery.js';
-import { TelegramMessage } from '../Repositories/Types.js';
+import { TelegramMessageWithRelations } from '../Repositories/Types.js';
 
 const RANDOM_REPLY_PROBABILITY = 0.02;
 
@@ -21,7 +21,10 @@ export class RandomizedGeneratedReplyStrategy extends AllowlistedReplyStrategy {
     return Math.random() < RANDOM_REPLY_PROBABILITY;
   }
 
-  handle(message: TelegramMessage): Promise<void> {
-    return this.delivery.deliver({ trigger: message, conversationEndpointId: message.id });
+  handle(message: TelegramMessageWithRelations): Promise<void> {
+    return this.delivery.deliver(
+      { trigger: message, conversationEndpointId: message.id },
+      'INDIRECT',
+    );
   }
 }

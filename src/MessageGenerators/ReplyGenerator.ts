@@ -4,14 +4,14 @@ import { BotIdentityContext } from '../BotIdentityContext.js';
 import { ChatGptAgentService } from '../ChatGptAgentService.js';
 import { Config } from '../Config.js';
 import { ConversationService } from '../ConversationService.js';
-import type { TelegramMessage } from '../Repositories/Types.js';
+import type { TelegramMessageWithRelations } from '../Repositories/Types.js';
 import { StreamingTextSink } from '../StreamingTextSink.js';
 import type { AnnounceToolCall } from '../ToolCallAnnouncement.js';
 import { Identity } from './Identities/Identity.js';
 import { SchiParmelaeIdentity } from './Identities/SchiParmelaeIdentity.js';
 
 export interface GeneratedReplyRequest {
-  trigger: TelegramMessage;
+  trigger: TelegramMessageWithRelations;
   conversationEndpointId: number;
 }
 
