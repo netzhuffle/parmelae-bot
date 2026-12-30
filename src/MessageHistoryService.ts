@@ -7,6 +7,11 @@ import {
   MessageWithUserReplyToToolMessagesAndToolCallMessages,
 } from './Repositories/Types.js';
 
+type MessageHistory = [
+  MessageWithUserReplyToAndToolMessages,
+  ...MessageWithUserReplyToAndToolMessages[],
+];
+
 @injectable()
 export class MessageHistoryService {
   constructor(
@@ -31,11 +36,11 @@ export class MessageHistoryService {
   ): Promise<MessageWithUserAndToolMessages[]> {
     const message = await this.messageRepository.get(toMessageId);
     const messageWithToolCallMessages = this.expandMessageWithToolCallMessages(message);
-    return this.getHistoryForMessages([...messageWithToolCallMessages], messageCount);
+    return this.getHistoryForMessages(messageWithToolCallMessages, messageCount);
   }
 
   private async getHistoryForMessages(
-    messages: MessageWithUserReplyToAndToolMessages[],
+    messages: MessageHistory,
     totalCount: number,
   ): Promise<MessageWithUserReplyToAndToolMessages[]> {
     if (messages.length >= totalCount) {
@@ -72,17 +77,9 @@ export class MessageHistoryService {
 
   private expandMessageWithToolCallMessages(
     message: MessageWithUserReplyToToolMessagesAndToolCallMessages,
-  ): MessageWithUserReplyToAndToolMessages[] {
-    const expandedMessages: MessageWithUserReplyToAndToolMessages[] = [];
-
-    if (message.toolCallMessages.length > 0) {
-      const sortedToolCallMessages = message.toolCallMessages.toSorted((a, b) => a.id - b.id);
-
-      expandedMessages.push(...sortedToolCallMessages);
-    }
-
-    expandedMessages.push(message);
-
-    return expandedMessages;
+  ): MessageHistory {
+    const history: MessageHistory = [message];
+    history.unshift(...message.toolCallMessages.toSorted((a, b) => a.id - b.id));
+    return history;
   }
 }

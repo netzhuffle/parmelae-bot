@@ -4,6 +4,7 @@ import { ChatGptService } from './ChatGptService.js';
 import { Config } from './Config.js';
 import { MessageModel } from './generated/prisma/models/Message.js';
 import { OldMessageReplyGenerator } from './MessageGenerators/OldMessageReplyGenerator.js';
+import { randomElement } from './randomElement.js';
 import { MessageWithUser, TelegramMessage } from './Repositories/Types.js';
 import { TelegramService } from './TelegramService.js';
 
@@ -28,8 +29,7 @@ export class OldMessageReplyService {
   async reply(oldMessages: MessageWithUser[]): Promise<void> {
     let replyCandidates = oldMessages.filter((message) => this.mayReplyToOldMessage(message));
     while (replyCandidates.length > 0) {
-      const randomMessageIndex = Math.floor(Math.random() * replyCandidates.length);
-      const randomMessage = replyCandidates[randomMessageIndex];
+      const randomMessage = randomElement(replyCandidates);
 
       if (Math.random() < OLD_MESSAGE_REPLY_PROBABILITY) {
         // oxlint-disable-next-line no-await-in-loop -- replies should stay throttled to one random message at a time

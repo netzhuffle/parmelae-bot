@@ -38,9 +38,10 @@ export class Config implements BotConfig {
 
   constructor() {
     const bots = Config.parseBotConfigurations();
-    assert(bots.length > 0, 'At least one bot must be configured');
+    const primaryBot = bots.at(0);
+    assert(primaryBot, 'At least one bot must be configured');
     this.bots = bots;
-    this.primaryBot = bots[0];
+    this.primaryBot = primaryBot;
 
     assert(Bun.env.OPENAI_API_KEY, 'You must define OPENAI_API_KEY in .env');
     this.openAiKey = Bun.env.OPENAI_API_KEY;

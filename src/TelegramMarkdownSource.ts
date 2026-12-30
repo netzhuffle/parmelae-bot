@@ -89,11 +89,12 @@ function buildEntityTree(entities: TelegramMessageEntity[]): EntityNode[] {
       start: entity.offset,
     };
 
-    while (stack.length > 0 && node.start >= stack[stack.length - 1].end) {
+    let parent = stack.at(-1);
+    while (parent && node.start >= parent.end) {
       stack.pop();
+      parent = stack.at(-1);
     }
 
-    const parent = stack.at(-1);
     if (parent) {
       if (node.end > parent.end) {
         continue;
