@@ -133,6 +133,7 @@ model MessageUsage {
   messageId           Int
   message             Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
   kind                SpendKind
+  recordedAt          DateTime
   inputTokens         BigInt
   cachedInputTokens   BigInt
   cacheWrite30mTokens BigInt

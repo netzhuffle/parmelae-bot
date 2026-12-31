@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { MessageUsageModel } from './generated/prisma/models/MessageUsage.js';
 import type { GptModel } from './GptModelsProvider.js';
 
-type Contribution = Omit<MessageUsageModel, 'messageId' | 'kind'>;
+type Contribution = Omit<MessageUsageModel, 'messageId' | 'kind' | 'recordedAt'>;
 
 interface ChatPrice {
   input: bigint;

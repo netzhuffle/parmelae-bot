@@ -1,6 +1,7 @@
 CREATE TABLE "MessageUsage" (
     "messageId" INTEGER NOT NULL,
     "kind" TEXT NOT NULL CHECK ("kind" IN ('DIRECT', 'INDIRECT')),
+    "recordedAt" DATETIME NOT NULL,
     "inputTokens" BIGINT NOT NULL,
     "cachedInputTokens" BIGINT NOT NULL,
     "cacheWrite30mTokens" BIGINT NOT NULL,

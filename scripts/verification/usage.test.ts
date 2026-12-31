@@ -16,13 +16,18 @@ journey(
       expect(await storedUsage(session)).toEqual([]);
       await session.plan([{ chunks: ['First'] }, { chunks: ['Second'] }]);
       await session.send({ text: '/comment@TestBot', replyTo: 1 });
+      expect(await storedUsage(session)).toMatchObject([
+        { recordedAt: '2026-01-01T08:00:00.000Z' },
+      ]);
       await session.restart();
+      await session.advance(123);
       await session.dispatch({ type: 'redeliver' });
       expect(await storedUsage(session)).toMatchObject([
         {
           messageId: 2n,
           fromId: 2n,
           kind: 'DIRECT',
+          recordedAt: '2026-01-01T08:00:00.123Z',
           inputTokens: 10n,
           outputTokens: 2n,
           costNanodollars: 50_600n,
@@ -66,8 +71,20 @@ journey('a reply to Parmelae can also incur indirect spend a week later', async 
     await session.random(0);
     await session.advance((7 * 24 + 3) * 60 * 60 * 1000);
     expect(await storedUsage(session)).toMatchObject([
-      { messageId: 2n, fromId: 2n, kind: 'DIRECT', costNanodollars: 25_300n },
-      { messageId: 2n, fromId: 2n, kind: 'INDIRECT', costNanodollars: 25_300n },
+      {
+        messageId: 2n,
+        fromId: 2n,
+        kind: 'DIRECT',
+        recordedAt: '2026-01-01T08:00:00.000Z',
+        costNanodollars: 25_300n,
+      },
+      {
+        messageId: 2n,
+        fromId: 2n,
+        kind: 'INDIRECT',
+        recordedAt: '2026-01-08T11:00:00.000Z',
+        costNanodollars: 25_300n,
+      },
     ]);
   });
 });

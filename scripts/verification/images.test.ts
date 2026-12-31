@@ -27,6 +27,7 @@ journey(
           messageId: 1n,
           fromId: 2n,
           kind: 'DIRECT',
+          recordedAt: '2026-01-01T08:00:00.000Z',
           inputTokens: 15n,
           cachedInputTokens: 9n,
           cacheWrite30mTokens: 6n,

@@ -93,7 +93,9 @@ test('retries with new IDs add spend but repeated JSON and incomplete stream obs
     expect(partial).toBe(stream);
     expect(missing).toBe(JSON.stringify({ id: 'missing' }));
     expect(log).toHaveBeenCalledTimes(1);
-    expect(await prisma.messageUsage.findMany()).toMatchObject([
+    const rows = await prisma.messageUsage.findMany();
+    expect(rows[0]?.recordedAt).toBeInstanceOf(Date);
+    expect(rows).toMatchObject([
       {
         messageId: id,
         kind: 'DIRECT',
