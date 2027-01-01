@@ -34,7 +34,17 @@ In a disposable checkout replace `usage.fetchFor(imagePrices[image.model][image.
 
 ## Keep coverage current
 
-Last matched to `7b2a3d1600aa29fc986937275b3bdd4a40dd3df4`. Compare against this commit with `git diff 7b2a3d1 -- src scripts/verification prisma bun.lock` and inspect untracked files too. The lexical inventory of known client constructors, credentials and fetch calls is a review alarm. It can match comments or miss aliases and new libraries. Trace new dependencies and outbound calls manually.
+Compare your checkout with the last verified commit on `main`. If a shallow clone lacks the baseline, run `git fetch --unshallow origin main` first.
+
+```sh
+baseline=6d20bbb329f7d16dd66e4abdfa4ff3a722c64ef1
+git diff "$baseline" -- src scripts/verification prisma bun.lock
+git status --short --untracked-files=all
+```
+
+Run `bun test scripts/verification/pricing.test.ts` to check that TypeScript rejects unpriced replacements for the chat provider ID, embedding model, image model, quality and size.
+
+The lexical inventory of known client constructors, credentials and fetch calls is a review alarm. It can match comments or miss aliases and new libraries. Trace new dependencies and outbound calls manually.
 
 | Check                  | Production code under src                                                                                                                                                                                                                                                                   |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -42,4 +52,4 @@ Last matched to `7b2a3d1600aa29fc986937275b3bdd4a40dd3df4`. Compare against this
 | Paid calls             | inversify.config.ts createContainer and MeteredDallE, AgentStateGraph/ModelNodeFactory.create, ChatGptService.generate, MessageGenerators/DallEPromptGenerator.generate and OldMessageReplyGenerator.generate, DallEService.generateImage, Tools/WebBrowserToolFactory.create and dallETool |
 | Observation and totals | MessageUsageService.track, fetchFor, readResponse and record, OpenAiPricing.priceResponse, Repositories/MessageUsageRepository.increment, prisma/schema.prisma MessageUsage and Message.fromId                                                                                              |
 
-For intended changes update the operation alphabet, receipts, independent prices, inventory and bounds together. Check each new paid path with a bypass in a scratch copy. Advance the sync commit only after confirming the mapping at the new commit and rerunning both the clean and broken variants.
+For intended changes update the operation alphabet, receipts, independent prices, inventory and bounds together. Check each new paid path with a bypass in a scratch copy. After a squash merge, use the landed commit on `main` as the next baseline. Confirm the mapping at that commit and rerun both the clean and broken variants before updating `baseline` in a follow-up.
