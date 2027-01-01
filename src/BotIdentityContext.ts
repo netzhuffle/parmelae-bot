@@ -28,6 +28,10 @@ export function normalizeUsername(username: string): string {
   return username.trim().toLowerCase();
 }
 
+export function isBotSender(sender: { username: string | null }, bot: BotIdentityContext): boolean {
+  return normalizeUsername(sender.username ?? '') === normalizeUsername(bot.username);
+}
+
 /**
  * Validates BotIdentityContext and throws if invalid.
  *

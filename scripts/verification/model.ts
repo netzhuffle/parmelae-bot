@@ -92,12 +92,18 @@ function stream(id: number, model: string, script: ResponseScript) {
             output_index: 0,
           })),
         ];
+  const usage = {
+    input_tokens: 10,
+    input_tokens_details: { cached_tokens: 3, cache_write_tokens: 2 },
+    output_tokens: 1,
+    total_tokens: 11,
+  };
   const events = [
     { type: 'response.created', response },
     ...output,
     'interrupt' in script && script.interrupt
       ? { type: 'error', error: { message: script.interrupt } }
-      : { type: 'response.completed', response },
+      : { type: 'response.completed', response: { ...response, usage } },
   ];
   const encode = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({

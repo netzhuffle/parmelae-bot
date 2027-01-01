@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { journey } from './journey.js';
 import { itemAt, match } from './match.js';
 import { withSession } from './session.js';
+import { storedUsage } from './usage.js';
 
 const request = { chatId: -44, text: '@TestBot Zeichne einen Fuchs' };
 const prompt = 'Zeichnung eines Fuchses';
@@ -21,6 +22,21 @@ journey(
       await session.plan([...plan, { chunks: ['Here is your fox'] }]);
       await session.send(request);
       const { external, history, messages, events, turns } = await session.inspect();
+      expect(await storedUsage(session)).toEqual([
+        {
+          messageId: 1n,
+          fromId: 2n,
+          kind: 'DIRECT',
+          recordedAt: '2026-01-01T08:00:00.000Z',
+          inputTokens: 15n,
+          cachedInputTokens: 9n,
+          cacheWrite30mTokens: 6n,
+          cacheWrite12hTokens: 0n,
+          outputTokens: 3n,
+          embeddingTokens: 0n,
+          costNanodollars: 80_051_880n,
+        },
+      ]);
       expect(turns).toHaveLength(3);
       const [initial, expansion, replyTurn] = turns;
       assert(initial && expansion && replyTurn);
@@ -133,6 +149,9 @@ journey(
       const { external, history, messages, events, turns } = await session.inspect();
       expect(external).toMatchObject([
         { ...provider, body: { prompt: caption }, response: { status: 400 } },
+      ]);
+      expect(await storedUsage(session)).toMatchObject([
+        { messageId: 1n, costNanodollars: 51_880n },
       ]);
       expect(events.filter((event) => event.method === 'sendPhoto')).toHaveLength(0);
       expect(messages).toMatchObject([

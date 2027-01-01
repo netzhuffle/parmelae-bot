@@ -55,6 +55,7 @@ model Message {
   messageAfterToolCalls   Message?                 @relation("MessageAfterToolCalls", fields: [messageAfterToolCallsId], references: [id])
   messageAfterToolCallsId Int?
   toolCallMessages        Message[]                @relation("MessageAfterToolCalls")
+  usage                   MessageUsage[]
 
   @@unique([telegramMessageId, chatId])
   @@index([chatId])
@@ -121,4 +122,25 @@ model User {
 
   @@index([isBot])
   @@index([username])
+}
+
+enum SpendKind {
+  DIRECT
+  INDIRECT
+}
+
+model MessageUsage {
+  messageId           Int
+  message             Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  kind                SpendKind
+  recordedAt          DateTime
+  inputTokens         BigInt
+  cachedInputTokens   BigInt
+  cacheWrite30mTokens BigInt
+  cacheWrite12hTokens BigInt
+  outputTokens        BigInt
+  embeddingTokens     BigInt
+  costNanodollars     BigInt
+
+  @@id([messageId, kind])
 }

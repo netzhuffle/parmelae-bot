@@ -5,7 +5,7 @@ import { parseCommand } from '../Command.js';
 import { Config } from '../Config.js';
 import { MessageModel } from '../generated/prisma/models/Message.js';
 import { GeneratedReplyDelivery } from '../GeneratedReplyDelivery.js';
-import { TelegramMessageWithReplyTo } from '../Repositories/Types.js';
+import { TelegramMessageWithRelations } from '../Repositories/Types.js';
 import { renderTelegramMarkdownSource } from '../TelegramMarkdownSource.js';
 import { TelegramService } from '../TelegramService.js';
 
@@ -30,7 +30,7 @@ export class CommentReplyStrategy extends AllowlistedReplyStrategy {
     );
   }
 
-  async handle(message: TelegramMessageWithReplyTo): Promise<void> {
+  async handle(message: TelegramMessageWithRelations): Promise<void> {
     if (!message.replyToMessage) {
       if (this.onlyUsernameRegExp.test(message.text)) void this.telegram.sendTyping(message.chatId);
       await this.telegram.replyBotText(
@@ -39,9 +39,12 @@ export class CommentReplyStrategy extends AllowlistedReplyStrategy {
       );
       return;
     }
-    await this.delivery.deliver({
-      trigger: message,
-      conversationEndpointId: message.replyToMessage.id,
-    });
+    await this.delivery.deliver(
+      {
+        trigger: message,
+        conversationEndpointId: message.replyToMessage.id,
+      },
+      'DIRECT',
+    );
   }
 }

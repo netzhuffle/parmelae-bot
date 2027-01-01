@@ -3,7 +3,7 @@ import { injectable } from 'inversify';
 import { AllowlistedReplyStrategy } from '../AllowlistedReplyStrategy.js';
 import { Config } from '../Config.js';
 import { GeneratedReplyDelivery } from '../GeneratedReplyDelivery.js';
-import { TelegramMessage, TelegramMessageWithRelations } from '../Repositories/Types.js';
+import { TelegramMessageWithRelations } from '../Repositories/Types.js';
 import { renderTelegramMarkdownSource } from '../TelegramMarkdownSource.js';
 
 /**
@@ -27,7 +27,10 @@ export class BotMentionReplyStrategy extends AllowlistedReplyStrategy {
     );
   }
 
-  handle(message: TelegramMessage): Promise<void> {
-    return this.delivery.deliver({ trigger: message, conversationEndpointId: message.id });
+  handle(message: TelegramMessageWithRelations): Promise<void> {
+    return this.delivery.deliver(
+      { trigger: message, conversationEndpointId: message.id },
+      'DIRECT',
+    );
   }
 }
