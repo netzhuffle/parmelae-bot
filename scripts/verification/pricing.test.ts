@@ -12,13 +12,14 @@ import { join } from 'node:path';
 
 const repository = join(import.meta.dir, '../..');
 const bindings = 'src/inversify.config.ts';
+const imageSettings = 'src/ImageSettings.ts';
 
 test.each([
   ['src/GptModelsProvider.ts', 'gpt-6-luna', 'unpriced-chat'],
   [bindings, 'text-embedding-3-small', 'unpriced-embedding'],
-  [bindings, 'gpt-image-2.6-flare', 'unpriced-image'],
-  [bindings, 'high', 'medium'],
-  [bindings, '1024x1024', '1536x1024'],
+  [imageSettings, 'gpt-image-2.6-flare', 'unpriced-image'],
+  [imageSettings, 'high', 'medium'],
+  [imageSettings, '1024x1024', '1536x1024'],
 ] as const)(
   'bun check rejects an unpriced replacement in %s: %s to %s',
   (file, priced, unpriced) => {
