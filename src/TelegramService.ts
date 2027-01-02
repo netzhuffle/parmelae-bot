@@ -301,17 +301,12 @@ export class TelegramService {
     );
   }
 
-  /**
-   * Replies an image to a message.
-   *
-   * @param url - The image URL.
-   * @param caption - The image caption.
-   * @param message - The message to reply to.
-   */
-  async replyWithImage(url: string, caption: string, chatId: bigint): Promise<void> {
-    const sentMessage = await this.primaryTelegraf.telegram.sendPhoto(chatId.toString(), url, {
-      caption: caption,
-    });
+  async replyWithImage(image: Buffer, caption: string, chatId: bigint): Promise<void> {
+    const sentMessage = await this.primaryTelegraf.telegram.sendPhoto(
+      chatId.toString(),
+      { source: image, filename: 'image.png' },
+      { caption },
+    );
     await this.messageService.store(sentMessage);
   }
 

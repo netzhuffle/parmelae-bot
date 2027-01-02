@@ -106,7 +106,7 @@ journey(
       expect(initial.tools.map((t) => t.name).toSorted()).toEqual(
         [
           ...commonTools,
-          'dall-e',
+          'generate-image',
           'minecraft-start',
           'minecraft-status',
           'minecraft-stop',

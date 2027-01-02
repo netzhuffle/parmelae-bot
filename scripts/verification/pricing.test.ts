@@ -16,9 +16,9 @@ const bindings = 'src/inversify.config.ts';
 test.each([
   ['src/GptModelsProvider.ts', 'gpt-6-luna', 'unpriced-chat'],
   [bindings, 'text-embedding-3-small', 'unpriced-embedding'],
-  [bindings, 'dall-e-3', 'dall-e-2'],
-  [bindings, 'hd', 'standard'],
-  [bindings, '1024x1024', '1792x1024'],
+  [bindings, 'gpt-image-2.6-flare', 'unpriced-image'],
+  [bindings, 'high', 'medium'],
+  [bindings, '1024x1024', '1536x1024'],
 ] as const)(
   'bun check rejects an unpriced replacement in %s: %s to %s',
   (file, priced, unpriced) => {

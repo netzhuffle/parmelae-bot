@@ -1,11 +1,11 @@
 import { ChatGptService } from '../ChatGptService.js';
-import { DallEPromptGenerator } from '../MessageGenerators/DallEPromptGenerator.js';
+import { ImageService } from '../ImageService.js';
 import { EmulatorIdentity } from '../MessageGenerators/Identities/EmulatorIdentity.js';
 import type { Identity } from '../MessageGenerators/Identities/Identity.js';
 import { IdentityResolverService } from '../MessageGenerators/Identities/IdentityResolverService.js';
 import { SchiParmelaeIdentity } from '../MessageGenerators/Identities/SchiParmelaeIdentity.js';
+import { ImagePromptGenerator } from '../MessageGenerators/ImagePromptGenerator.js';
 import type { ToolContext } from '../ToolContext.js';
-import { DallEServiceFake } from './DallEServiceFake.js';
 import { TelegramServiceFake } from './TelegramServiceFake.js';
 
 function unexpectedCall(): never {
@@ -29,10 +29,10 @@ export function createTestToolConfig(context: Partial<ToolContext>): { configura
         releaseAnnouncement: unexpectedCall,
       },
       telegramService: context.telegramService ?? new TelegramServiceFake(),
-      dallEService: context.dallEService ?? new DallEServiceFake(),
-      dallEPromptGenerator:
-        context.dallEPromptGenerator ??
-        new DallEPromptGenerator(new ChatGptService({ getModel: unexpectedCall })),
+      imageService: context.imageService ?? new ImageService(unexpectedCall),
+      imagePromptGenerator:
+        context.imagePromptGenerator ??
+        new ImagePromptGenerator(new ChatGptService({ getModel: unexpectedCall })),
       identityByChatId: context.identityByChatId ?? new Map<bigint, Identity>(),
       identities,
       identityResolver:

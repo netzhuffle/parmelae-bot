@@ -13,7 +13,15 @@ interface ChatPrice {
   output: bigint;
 }
 
-export type Price = ChatPrice | { embedding: bigint } | { image: bigint };
+interface ImagePrice {
+  textInput: bigint;
+  cachedTextInput: bigint;
+  imageInput: bigint;
+  cachedImageInput: bigint;
+  imageOutput: bigint;
+}
+
+export type Price = ChatPrice | { embedding: bigint } | ImagePrice;
 
 export const chatPrices = {
   'gpt-6-luna': { input: 100n, cached: 10n, write30m: 125n, write12h: 250n, output: 500n },
@@ -29,7 +37,19 @@ export const chatPrices = {
 } satisfies Record<GptModel, ChatPrice>;
 
 export const embeddingPrices = { 'text-embedding-3-small': { embedding: 20n } };
-export const imagePrices = { 'dall-e-3': { hd: { '1024x1024': { image: 80_000_000n } } } };
+export const imagePrices = {
+  'gpt-image-2.6-flare': {
+    high: {
+      '1024x1024': {
+        textInput: 5000n,
+        cachedTextInput: 1250n,
+        imageInput: 8000n,
+        cachedImageInput: 2000n,
+        imageOutput: 30000n,
+      } satisfies ImagePrice,
+    },
+  },
+};
 
 const empty = {
   inputTokens: 0n,
@@ -42,7 +62,21 @@ const empty = {
 };
 const tokens = z.int().nonnegative().transform(BigInt);
 const embedding = z.object({ usage: z.object({ prompt_tokens: tokens }) });
-const images = z.object({ data: z.array(z.object({ url: z.string().min(1) })).min(1) });
+const images = z.object({
+  usage: z.object({
+    input_tokens: tokens,
+    input_tokens_details: z.object({
+      text_tokens: tokens,
+      image_tokens: tokens,
+      cached_tokens: tokens.nullish(),
+    }),
+    cached_tokens: tokens.nullish(),
+    cached_tokens_details: z
+      .object({ cached_text_tokens: tokens, cached_image_tokens: tokens })
+      .nullish(),
+    output_tokens: tokens,
+  }),
+});
 const chat = z.object({
   service_tier: z.string().nullish(),
   created_at: z.number().optional(),
@@ -83,11 +117,43 @@ function tierCost(
   }
 }
 
-export function priceResponse(raw: unknown, price: Price): Contribution {
-  if ('image' in price) {
-    const count = images.parse(raw).data.length;
-    return { ...empty, costNanodollars: BigInt(count) * price.image };
+function priceImageResponse(raw: unknown, price: ImagePrice): Contribution {
+  const { usage } = images.parse(raw);
+  const { text_tokens: text, image_tokens: image } = usage.input_tokens_details;
+  if (text + image !== usage.input_tokens) {
+    throw new Error('OpenAI image input counts disagree');
   }
+
+  const cached = usage.cached_tokens ?? usage.input_tokens_details.cached_tokens;
+  const total = cached ?? 0n;
+  const details = usage.cached_tokens_details;
+  const cachedText = details?.cached_text_tokens ?? (image === 0n ? total : 0n);
+  const cachedImage = details?.cached_image_tokens ?? (text === 0n ? total : 0n);
+  const cachedInputTokens = cachedText + cachedImage;
+  if (
+    cachedText > text ||
+    cachedImage > image ||
+    (cached != null && cachedInputTokens !== cached)
+  ) {
+    throw new Error('OpenAI image cache counts disagree');
+  }
+
+  return {
+    ...empty,
+    inputTokens: usage.input_tokens - cachedInputTokens,
+    cachedInputTokens,
+    outputTokens: usage.output_tokens,
+    costNanodollars:
+      (text - cachedText) * price.textInput +
+      cachedText * price.cachedTextInput +
+      (image - cachedImage) * price.imageInput +
+      cachedImage * price.cachedImageInput +
+      usage.output_tokens * price.imageOutput,
+  };
+}
+
+export function priceResponse(raw: unknown, price: Price): Contribution {
+  if ('imageOutput' in price) return priceImageResponse(raw, price);
   if ('embedding' in price) {
     const embeddingTokens = embedding.parse(raw).usage.prompt_tokens;
     return { ...empty, embeddingTokens, costNanodollars: embeddingTokens * price.embedding };

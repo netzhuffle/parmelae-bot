@@ -11,7 +11,7 @@ import { GptModels } from '../GptModelsProvider.js';
 
 const PROMPT = ChatPromptTemplate.fromMessages([
   SystemMessagePromptTemplate.fromTemplate(
-    'Generiere einen Dall-E-Prompt für wunderschöne Kunst oder Fotos basierend auf einer simplen Anfrage. Dall-E-Prompts sind englisch, übertrieben detailliert beschrieben, mit hohen Qualitätsforderungen, jedoch nah an der ursprünglichen Anfrage.',
+    'Generiere einen Bildprompt für wunderschöne Kunst oder Fotos basierend auf einer simplen Anfrage. Bildprompts sind englisch, übertrieben detailliert beschrieben, mit hohen Qualitätsforderungen, jedoch nah an der ursprünglichen Anfrage.',
   ),
   HumanMessagePromptTemplate.fromTemplate('Zeichnung eines Hamsters'),
   AIMessagePromptTemplate.fromTemplate(
@@ -25,14 +25,9 @@ const PROMPT = ChatPromptTemplate.fromMessages([
 ]);
 
 @injectable()
-export class DallEPromptGenerator {
+export class ImagePromptGenerator {
   constructor(private readonly chatGpt: ChatGptService) {}
 
-  /**
-   * Generates a DALL-E prompt.
-   * @param description - The image description.
-   * @return The prompt.
-   */
   async generate(description: string): Promise<string> {
     const message = await this.chatGpt.generate(PROMPT, GptModels.Luna, {
       description,

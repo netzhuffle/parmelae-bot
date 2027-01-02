@@ -199,7 +199,12 @@ export class Telegram {
       },
       sendPhoto: (payload) => {
         const { chat_id, photo, caption, reply_parameters } = payload;
-        if (typeof photo !== 'string') throw new Error('Unsupported Telegram photo upload');
+        if (
+          typeof photo !== 'string' &&
+          (!('source' in photo) || !Buffer.isBuffer(photo.source) || photo.source.length === 0)
+        ) {
+          throw new Error('Unsupported Telegram photo upload');
+        }
         if (caption) validateLength(caption, 1024);
         const fileId = 'sent-photo-' + (this.messages.length + 1);
         return this.deliver(

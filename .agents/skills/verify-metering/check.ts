@@ -30,7 +30,7 @@ for (const path of new Glob('src/**/*.ts').scanSync('.')) {
     continue;
   const source = readFileSync(path, 'utf8');
   for (const [site] of source.matchAll(
-    /\b(?:new\s+(?:ChatOpenAI|OpenAI\w*|DallEAPIWrapper|MeteredDallE)|fetch\s*\(|openAiKey|OPENAI_API_KEY|api\.openai\.com)/g,
+    /\b(?:new\s+(?:ChatOpenAI|OpenAI\w*)|fetch\s*\(|openAiKey|OPENAI_API_KEY|api\.openai\.com)/g,
   ))
     sites.push(path + ' ' + site);
 }
@@ -45,7 +45,7 @@ assert.deepEqual(
     'src/Tools/SerpAPI.ts fetch(',
     'src/inversify.config.ts new ChatOpenAI',
     'src/inversify.config.ts new OpenAIEmbeddings',
-    'src/inversify.config.ts new MeteredDallE',
+    'src/inversify.config.ts new OpenAI',
     ...Array<string>(3).fill('src/inversify.config.ts openAiKey'),
   ].toSorted(),
 );
@@ -64,10 +64,23 @@ const vector = {
 const image = {
   url: 'https://api.openai.com/v1/images/generations',
   method: 'POST' as const,
-  json: { data: [{ url: 'https://proof.example/fox.png' }] },
+  json: {
+    data: [
+      {
+        b64_json:
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jIfoAAAAASUVORK5CYII=',
+      },
+    ],
+    usage: {
+      input_tokens: 16,
+      input_tokens_details: { text_tokens: 12, image_tokens: 4 },
+      output_tokens: 100,
+      total_tokens: 116,
+    },
+  },
 };
 const tools = {
-  image: { call: { name: 'dall-e', arguments: { prompt: 'Fox' } }, external: [image] },
+  image: { call: { name: 'generate-image', arguments: { prompt: 'Fox' } }, external: [image] },
   summary: {
     call: { name: 'web-browser', arguments: { input: page } },
     external: [{ url: page, html: '<body>Page</body>' }],
@@ -121,11 +134,11 @@ function expected(
     telegramMessageId,
     fromId,
     kind,
-    inputTokens: calls * 5,
+    inputTokens: calls * 5 + images * 16,
     cachedInputTokens: calls * 3,
     cacheWrite30mTokens: calls * 2,
     cacheWrite12hTokens: 0,
-    outputTokens: calls,
+    outputTokens: calls + images * 100,
     embeddingTokens: embeddings * 7,
     costNanodollars:
       models.reduce((sum, m) => {
@@ -134,7 +147,7 @@ function expected(
         return sum + amount;
       }, 0) +
       embeddings * 140 +
-      images * 80_000_000,
+      images * 3_092_000,
   };
 }
 async function select(s: Session, model: string) {

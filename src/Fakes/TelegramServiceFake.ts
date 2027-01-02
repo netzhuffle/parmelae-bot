@@ -23,7 +23,7 @@ export class TelegramServiceFake extends TelegramService {
       }
     | {
         method: 'sendImage';
-        url: string;
+        image: Buffer;
         caption: string;
         chatId: string;
       };
@@ -61,10 +61,10 @@ export class TelegramServiceFake extends TelegramService {
     });
   }
 
-  override async replyWithImage(url: string, caption: string, chatId: bigint): Promise<void> {
+  override async replyWithImage(image: Buffer, caption: string, chatId: bigint): Promise<void> {
     this.request = {
       method: 'sendImage',
-      url,
+      image,
       caption,
       chatId: chatId.toString(),
     };

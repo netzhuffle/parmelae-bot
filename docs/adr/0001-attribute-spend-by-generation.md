@@ -12,7 +12,7 @@ Tracking starts at deployment, including new work on older messages. Historical 
 
 Create a `MessageUsage` row on first use. Each contribution updates the counters and sets `recordedAt` to the current UTC time in one atomic write. Each spend category retains only its latest contribution time. The primary key is `(messageId, kind)`, where `messageId` references `Message.id` and `kind` is `DIRECT` or `INDIRECT`. Sum rows by `Message.fromId` for user totals to avoid maintaining a second set of counters that could drift.
 
-Use BigInt counters for mutually exclusive `inputTokens` (ordinary input), `cachedInputTokens`, `cacheWrite30mTokens`, `cacheWrite12hTokens`, `outputTokens` and `embeddingTokens`. Add all monetary contributions, including per-image charges, to `costNanodollars` (BigInt). Price each call before combining usage across models.
+Use BigInt counters for mutually exclusive `inputTokens` (ordinary input), `cachedInputTokens`, `cacheWrite30mTokens`, `cacheWrite12hTokens`, `outputTokens` and `embeddingTokens`. Add all monetary contributions to `costNanodollars` (BigInt). For Flare, apply separate text and image input rates before combining their token counts in the existing counters. Price each call before combining usage across models.
 
 ## Pricing coverage
 

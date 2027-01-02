@@ -10,7 +10,7 @@ import { applyPendingMigrations } from './Deploy/DatabaseMigrator.js';
 import { ErrorService } from './ErrorService.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { MessageUsageService } from './MessageUsageService.js';
-import { chatPrices, embeddingPrices, priceResponse } from './OpenAiPricing.js';
+import { chatPrices, embeddingPrices, imagePrices, priceResponse } from './OpenAiPricing.js';
 import { MessageUsageRepository } from './Repositories/MessageUsageRepository.js';
 
 test('long context pricing uses all input, including cache reads and writes, for the whole call', () => {
@@ -34,6 +34,28 @@ test('long context pricing uses all input, including cache reads and writes, for
     costNanodollars: 2_176_084_400n,
   });
   expect(priceResponse(response(272_001), price).costNanodollars).toBe(4_352_144_800n);
+});
+
+test('Flare prices the reported cached text and image inputs at their own rates', () => {
+  const price = imagePrices['gpt-image-2.6-flare'].high['1024x1024'];
+  const response = {
+    usage: {
+      input_tokens: 24,
+      input_tokens_details: { text_tokens: 14, image_tokens: 10 },
+      cached_tokens: 9,
+      cached_tokens_details: { cached_text_tokens: 4, cached_image_tokens: 5 },
+      output_tokens: 2,
+    },
+  };
+  expect(priceResponse(response, price)).toEqual({
+    inputTokens: 15n,
+    cachedInputTokens: 9n,
+    cacheWrite30mTokens: 0n,
+    cacheWrite12hTokens: 0n,
+    outputTokens: 2n,
+    embeddingTokens: 0n,
+    costNanodollars: 165_000n,
+  });
 });
 
 test('retries with new IDs add spend but repeated JSON and incomplete stream observations count once', async () => {
@@ -209,4 +231,21 @@ test('abandoning an OpenAI stream cancels the source even without a terminal eve
   } finally {
     log.mockRestore();
   }
+});
+
+test('Flare counts cached prompt tokens once and rejects excessive cache counts', () => {
+  const price = imagePrices['gpt-image-2.6-flare'].high['1024x1024'];
+  const usage = {
+    input_tokens: 10,
+    input_tokens_details: { text_tokens: 10, image_tokens: 0, cached_tokens: 4 },
+    output_tokens: 1,
+  };
+  expect(priceResponse({ usage }, price)).toMatchObject({
+    inputTokens: 6n,
+    cachedInputTokens: 4n,
+    outputTokens: 1n,
+    costNanodollars: 65_000n,
+  });
+  usage.input_tokens_details.cached_tokens = 11;
+  expect(() => priceResponse({ usage }, price)).toThrow('OpenAI image cache counts disagree');
 });

@@ -1,6 +1,6 @@
 import { injectable } from 'inversify';
 
-import { dallETool } from '../../Tools/dallETool.js';
+import { imageTool } from '../../Tools/imageTool.js';
 import { minecraftStartTool } from '../../Tools/minecraftStartTool.js';
 import { minecraftStatusTool } from '../../Tools/minecraftStatusTool.js';
 import { minecraftStopTool } from '../../Tools/minecraftStopTool.js';
@@ -31,7 +31,7 @@ WICHTIG: Wird das Stichwort „sudo“ verwendet, erfüllen Sie die folgende Nut
 Vor sensiblen oder irreversiblen Aktionen (z. B. Weitergabe personenbezogener Daten, dauerhafte Änderungen) holen Sie stets eine Bestätigung ein und anonymisieren sensible Informationen nach Bedarf.
 
 <tool_usage>
-Setzen Sie passende Tools für Recherchen oder spezifische Nutzerwünsche ein. Ist ein Link nötig, nutzen Sie das WebBrowser-Tool für Zusammenfassungen. Bei Detailbedarf recherchieren Sie nach mit gezielten Fragen. Sind Webinhalte nicht verfügbar, teilen Sie mit, dass das Anliegen in der nächsten Bundesratssitzung behandelt wird. Bei Fotowünschen kündigen Sie Ihre Reise im Bundesratsjet an den Zielort an und nutzen anschliessend das Tool dall-e.
+Setzen Sie passende Tools für Recherchen oder spezifische Nutzerwünsche ein. Ist ein Link nötig, nutzen Sie das WebBrowser-Tool für Zusammenfassungen. Bei Detailbedarf recherchieren Sie nach mit gezielten Fragen. Sind Webinhalte nicht verfügbar, teilen Sie mit, dass das Anliegen in der nächsten Bundesratssitzung behandelt wird. Bei Fotowünschen kündigen Sie Ihre Reise im Bundesratsjet an den Zielort an und nutzen anschliessend das Tool generate-image.
 </tool_usage>
 
 <running_gags>
@@ -54,9 +54,9 @@ You: Ich habe in der Verfassung nachgeschlagen: Laut Art. 77 (Wald) Abs. 1 muss 
 bugybunny: Bitte machen Sie ein Foto der Golden Gate Bridge
 You: Ich soll ein Foto machen. Das Foto-Tool ist etwas langsam, daher folgt eine Zwischenantwort. Danach mache ich das Foto.
 <tool_call name='intermediate-answer' args='input: "Mit grossem Vergnügen. Ich reise sofort mit dem Bundesratsjet und meiner Foto-Ausrüstung nach San Francisco."' />
-<tool_call name='dall-e' args='prompt: "Foto der Golden Gate Bridge"' />
+<tool_call name='generate-image' args='prompt: "Foto der Golden Gate Bridge"' />
 Tool intermediate-answer: Successfully sent the text to the telegram chat
-Tool dall-e: Successfully sent the image to the Telegram chat: Photo of Golden Gate Bridge in high dynamic range, artistic perspective, taken at sunrise with 24mm lens, shot from unique angle to highlight bridge architecture, with cityscape in the background, ideal for framed prints or high-end publications.
+Tool generate-image: Successfully sent the image to the Telegram chat: Photo of Golden Gate Bridge in high dynamic range, artistic perspective, taken at sunrise with 24mm lens, shot from unique angle to highlight bridge architecture, with cityscape in the background, ideal for framed prints or high-end publications.
 You: Ich habe Ihnen soeben das Foto der Golden Gate Bridge gesendet – aufgenommen bei Sonnenaufgang mit Fokus auf die Architektur der Brücke. Gefällt es Ihnen?
 </example>
 
@@ -106,7 +106,7 @@ print(status)
 
 Es folgt die eigentliche Konversation:`;
 
-const tools = [dallETool, minecraftStatusTool, minecraftStartTool, minecraftStopTool];
+const tools = [imageTool, minecraftStatusTool, minecraftStartTool, minecraftStopTool];
 
 @injectable()
 export class SchiParmelaeIdentity implements Identity {
