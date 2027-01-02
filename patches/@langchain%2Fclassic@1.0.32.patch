@@ -1,0 +1,26 @@
+diff --git a/dist/tools/webbrowser.cjs b/dist/tools/webbrowser.cjs
+index d9a5be84cbe4f9d832fa9144018b954f89be25f0..78d9b6ddfeb6358bfecf1e18a2f135c54e3e5560 100644
+--- a/dist/tools/webbrowser.cjs
++++ b/dist/tools/webbrowser.cjs
+@@ -136,7 +136,1 @@ var WebBrowser = class extends _langchain_core_tools.Tool {
+-		let text;
+-		try {
+-			text = getText(await getHtml(baseUrl, this.headers, this.requestConfig), baseUrl, doSummary);
+-		} catch (e) {
+-			if (e) return e.toString();
+-			return "There was a problem connecting to the site";
+-		}
++		const text = getText(await getHtml(baseUrl, this.headers, this.requestConfig), baseUrl, doSummary);
+diff --git a/dist/tools/webbrowser.js b/dist/tools/webbrowser.js
+index 8884f88782ae09f7ddd5bb48bfb6e05375915813..eefdef0b8a955781f15ce328b52960a6f5352d5a 100644
+--- a/dist/tools/webbrowser.js
++++ b/dist/tools/webbrowser.js
+@@ -134,7 +134,1 @@ var WebBrowser = class extends Tool {
+-		let text;
+-		try {
+-			text = getText(await getHtml(baseUrl, this.headers, this.requestConfig), baseUrl, doSummary);
+-		} catch (e) {
+-			if (e) return e.toString();
+-			return "There was a problem connecting to the site";
+-		}
++		const text = getText(await getHtml(baseUrl, this.headers, this.requestConfig), baseUrl, doSummary);

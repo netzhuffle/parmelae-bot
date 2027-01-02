@@ -31,7 +31,7 @@ for (const [text, failed] of [
       expect(messages.slice(2)).toMatchObject([
         { text: '[schedule-message: {input: 600,Meeting}]' },
         {
-          text: failed ? 'Fehler: 400 Request rejected' : 'Saved',
+          text: failed ? 'Ich konnte keine Antwort erstellen.' : 'Saved',
           reply_to_message: { message_id: 2 },
         },
       ]);
@@ -186,7 +186,7 @@ journey('a failed follow-up leaves one scheduled reminder for delivery', async (
     expect(queued.messages.map((m) => m.text)).toEqual([
       question,
       announcement,
-      'Fehler: 400 Request rejected',
+      'Ich konnte keine Antwort erstellen.',
     ]);
     expect(queued.history).toHaveLength(3);
     const [, original] = first.history;
@@ -207,7 +207,7 @@ journey('a failed follow-up leaves one scheduled reminder for delivery', async (
       output: itemAt(stored.toolMessages, 0).text,
     });
     expect(queued.messages.at(-1)).toMatchObject({
-      text: 'Fehler: 400 Request rejected',
+      text: 'Ich konnte keine Antwort erstellen.',
       reply_to_message: { message_id: 1 },
     });
     await session.advance(600000);

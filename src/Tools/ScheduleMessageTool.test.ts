@@ -101,7 +101,7 @@ describe('ScheduleMessageTool', () => {
       'invalid',
     ]);
     const [failed, first, time, duplicate, invalid] = results.map((message) => message.content);
-    expect(failed).toMatch(/Failed scheduling the message\./);
+    expect(failed).toBe('Error: The tool failed.');
     expect(first).toBe(success);
     assert(typeof time === 'string');
     expect(time).toContain('Switzerland');

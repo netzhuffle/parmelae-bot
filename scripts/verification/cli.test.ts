@@ -121,7 +121,7 @@ test('an agent inspects the request and replies with a tool, chunks or an error 
       clock: [now + 30],
     });
     expect(act({ type: 'advance', milliseconds: 30 })).toEqual({ type: 'settled' });
-    expect(inspect(mailbox, id).messages.at(-1)?.text).toBe('Fehler: 400 Temporarily unavailable');
+    expect(inspect(mailbox, id).messages.at(-1)?.text).toBe('Ich konnte keine Antwort erstellen.');
     invoke('close', mailbox, id);
   }, 0);
 }, 30000);
