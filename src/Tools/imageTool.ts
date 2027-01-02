@@ -8,7 +8,7 @@ const parameterSchema = z.object({
   prompt: z
     .string()
     .describe(
-      'A brief image description, make sure to say if it should be a drawing or a photo and do not include other text. Example: "Foto eines Hamsters".',
+      'Describe the requested image. Preserve the medium, counts, placement, exclusions, and any text to appear in the image exactly as written. Omit chat commentary.',
     ),
 });
 

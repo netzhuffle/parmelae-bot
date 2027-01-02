@@ -6,9 +6,13 @@ import { itemAt, match } from './match.js';
 import { withSession } from './session.js';
 import { storedUsage } from './usage.js';
 
-const request = { chatId: -44, text: '@TestBot Zeichne einen Fuchs' };
-const prompt = 'Zeichnung eines Fuchses';
-const caption = 'Detailed ink drawing of a sleepy red fox';
+const request = {
+  chatId: -44,
+  text: '@TestBot Zeichne zwei rote Velos links neben einem Schild mit «Grüezi».',
+};
+const prompt = 'Zeichnung von zwei roten Velos links neben einem Schild mit «Grüezi»';
+const caption =
+  'A drawing of two red bicycles to the left of a sign. The sign reads "Grüezi" in bold, centered black letters. No other text.';
 const plan = [{ tool: { name: 'generate-image', arguments: { prompt } } }, { chunks: [caption] }];
 const provider = { url: 'https://api.openai.com/v1/images/generations', method: 'POST' as const };
 const photo = Buffer.from(
@@ -29,12 +33,12 @@ const generated = {
 };
 
 journey(
-  'the image tool expands the prompt and uploads decoded Flare bytes to the requesting chat',
+  'the image tool preserves quoted lettering in the Flare request, Telegram caption and follow-up',
   async (launch) => {
     const session = await launch();
     await withSession(session, async () => {
       await session.external([generated]);
-      await session.plan([...plan, { chunks: ['Here is your fox'] }]);
+      await session.plan([...plan, { chunks: ['Here are your bicycles'] }]);
       await session.send(request);
       const { external, history, messages, events, turns } = await session.inspect();
       expect(await storedUsage(session)).toEqual([
@@ -83,7 +87,7 @@ journey(
       assert(question && announcement && image && reply);
       expect(messages).toMatchObject([
         { text: request.text },
-        { text: '[generate-image: {prompt: Zeichnung eines Fuchses}]' },
+        { text: `[generate-image: {prompt: ${prompt}}]` },
         {
           chat: { id: -44 },
           from: { is_bot: true },
@@ -91,7 +95,7 @@ journey(
           caption,
         },
         {
-          text: 'Here is your fox',
+          text: 'Here are your bicycles',
           reply_to_message: { message_id: question.message_id },
         },
       ]);
@@ -125,11 +129,11 @@ journey(
           replyToMessageId: storedQuestion.id,
         },
       ]);
-      await session.plan([{ chunks: ['It is sleeping'] }]);
+      await session.plan([{ chunks: ['Grüezi'] }]);
       await session.send({
         chatId: request.chatId,
         replyTo: image.message_id,
-        text: 'What is it doing?',
+        text: 'What does the sign say?',
       });
       const followUp = await session.inspect();
       expect(itemAt(followUp.turns, 3).request.input.slice(-2)).toMatchObject([
@@ -143,7 +147,7 @@ journey(
             { type: 'input_text', text: caption },
           ],
         },
-        { role: 'user', content: 'What is it doing?' },
+        { role: 'user', content: 'What does the sign say?' },
       ]);
     });
   },
@@ -183,7 +187,7 @@ journey(
       expect(events.filter((event) => event.method === 'sendPhoto')).toHaveLength(0);
       expect(messages).toMatchObject([
         { text: request.text },
-        { text: '[generate-image: {prompt: Zeichnung eines Fuchses}]' },
+        { text: `[generate-image: {prompt: ${prompt}}]` },
         {
           text: 'Image unavailable',
           reply_to_message: { message_id: itemAt(messages, 0).message_id },

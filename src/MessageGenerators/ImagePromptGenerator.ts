@@ -11,15 +11,15 @@ import { GptModels } from '../GptModelsProvider.js';
 
 const PROMPT = ChatPromptTemplate.fromMessages([
   SystemMessagePromptTemplate.fromTemplate(
-    'Generiere einen Bildprompt für wunderschöne Kunst oder Fotos basierend auf einer simplen Anfrage. Bildprompts sind englisch, übertrieben detailliert beschrieben, mit hohen Qualitätsforderungen, jedoch nah an der ursprünglichen Anfrage.',
+    'Schreibe nur eine kurze englische Bildbeschreibung für das quadratische Bild. Übernimm Medium, Motiv, Anzahl, Anordnung und alle ausdrücklichen Vorgaben. Beachte auch, was im Bild fehlen soll. Ergänze bei Bedarf wenige sichtbare Details zu Bildausschnitt, Licht oder Material. Übernimm gewünschten Bildtext wortgetreu in Anführungszeichen und beschreibe seine Platzierung und Schrift. Lass zusätzliche Beschriftungen, Qualitätsfloskeln und erfundene Kameradaten weg.',
   ),
   HumanMessagePromptTemplate.fromTemplate('Zeichnung eines Hamsters'),
   AIMessagePromptTemplate.fromTemplate(
-    'Drawing of a hamster, high quality, professional drawing, highly detailed epic, trending on art station.',
+    'A pencil drawing of a hamster seen from the side. Fine strokes trace the fur against plain white paper.',
   ),
-  HumanMessagePromptTemplate.fromTemplate('Foto des Bundeshaus in Bern'),
+  HumanMessagePromptTemplate.fromTemplate('Foto des Bundeshauses in Bern'),
   AIMessagePromptTemplate.fromTemplate(
-    'Photo of the Swiss Federal Palace, in 4k high resolution, professional photo for magazine, 35mm camera 3.4f, hyper detailed.',
+    'A photograph of the Bundeshaus in Bern, framed from the square with the entire green dome visible above the sunlit facade.',
   ),
   HumanMessagePromptTemplate.fromTemplate('{description}'),
 ]);
