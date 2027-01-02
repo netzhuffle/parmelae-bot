@@ -28,7 +28,7 @@ for (const code of [403, 500]) {
           const before = await session.inspect();
           expect(
             before.messages.filter((message) => message.from.is_bot).map((message) => message.text),
-          ).toEqual([code === 403 ? 'Saved' : 'Fehler: 500: Announcement unavailable']);
+          ).toEqual([code === 403 ? 'Saved' : 'Ich konnte keine Antwort erstellen.']);
           expect(before.reminders).toHaveLength(1);
           expect(before.events.find((event) => event.error)).toMatchObject({
             method: 'sendMessage',

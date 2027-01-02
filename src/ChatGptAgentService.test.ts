@@ -117,7 +117,7 @@ describe('ChatGptAgentService.generate', () => {
         expect(log.mock.calls).toEqual([[failure]]);
         expect(sink.reset).toHaveBeenCalledTimes(1);
         expect(result).toEqual({
-          message: { role: ChatGptRoles.Assistant, content: 'Fehler: Request rejected' },
+          message: { role: ChatGptRoles.Assistant, content: 'Ich konnte keine Antwort erstellen.' },
           toolCallMessageIds: [],
         });
       } finally {

@@ -76,7 +76,7 @@ journey(
         ...concurrent.messages,
         {
           chat: { id: -42 },
-          text: 'Fehler: Stream interrupted',
+          text: 'Ich konnte keine Antwort erstellen.',
           reply_to_message: { message_id: original.message_id },
         },
       ]);
@@ -84,7 +84,7 @@ journey(
         ...concurrent.history,
         {
           chatId: '-42',
-          text: 'Fehler: Stream interrupted',
+          text: 'Ich konnte keine Antwort erstellen.',
           replyToMessageId: storedQuestion.id,
         },
       ]);
@@ -154,9 +154,11 @@ journey('an unrepresentable deadline gives the model a recoverable error', async
 journey('a rejected request gives the sender one error', async (launch) => {
   const session = await launch();
   await withSession(session, async () => {
-    await session.plan([{ error: 'Request rejected' }]);
+    await session.plan([
+      { error: 'Invalid key demo-****-abcd. See https://diagnostic.example/request' },
+    ]);
     const question = '@TestBot hello';
-    const error = 'Fehler: 400 Request rejected';
+    const error = 'Ich konnte keine Antwort erstellen.';
     await session.send({ text: question });
     expect(await session.advance(30)).toEqual({ type: 'settled' });
     const { messages, history, turns, events } = await session.inspect();
@@ -216,7 +218,7 @@ journey('a failed follow-up leaves one intermediate answer in chat and history',
     expect(await session.advance(30)).toEqual({ type: 'settled' });
     const { messages, history, turns } = await session.inspect();
     expect(turns).toHaveLength(2);
-    const expected = [question, 'Checking', 'Fehler: 400 Request rejected'];
+    const expected = [question, 'Checking', 'Ich konnte keine Antwort erstellen.'];
     expect(messages.map((m) => m.text)).toEqual(expected);
     expect(history.map((m) => m.text)).toEqual(expected);
   });

@@ -178,7 +178,7 @@ journey(
       const { history, messages, turns, external } = await session.inspect();
       expect(external).toHaveLength(2);
       expect(turns).toHaveLength(3);
-      const results = ['No good search result found', 'Error: http response 503'];
+      const results = ['No good search result found', 'Error: The tool failed.'];
       expect(history.flatMap((row) => row.toolMessages.map((m) => m.text))).toEqual(results);
       expect(turns.slice(1).map((t) => t.request.input.at(-1)?.output)).toEqual(results);
       expect(messages.at(-1)).toMatchObject({
@@ -262,4 +262,27 @@ journey(
     });
   },
   30000,
+);
+
+journey(
+  'a failed search keeps provider diagnostics out of the next turn and history',
+  async (launch) => {
+    const session = await launch();
+    await withSession(session, async () => {
+      const error = 'Invalid key demo-****-abcd. See https://diagnostic.example/request';
+      await session.external([{ url: searchUrl, json: { error } }]);
+      await session.plan([search, { chunks: ['Search unavailable'] }]);
+      await session.send({ text: '@TestBot Search for the race' });
+      const { turns, history, messages } = await session.inspect();
+      const failure = 'Error: The tool failed.';
+      expect(itemAt(turns, 1).request.input.at(-1)).toMatchObject({ output: failure });
+      expect(itemAt(history, 1).toolMessages).toMatchObject([{ text: failure }]);
+      expect(messages.map((message) => message.text)).toEqual([
+        '@TestBot Search for the race',
+        '[search: {input: Aare & Bern}]',
+        'Search unavailable',
+      ]);
+      expect(await Bun.file(join(session.evidenceDir, 'worker.log')).text()).toContain(error);
+    });
+  },
 );

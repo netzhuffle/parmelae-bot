@@ -219,7 +219,7 @@ journey('a paid Flare response still counts when Telegram rejects the upload', a
     const { history, turns } = await session.inspect();
     expect(history.some((message) => message.imageFileId)).toBeFalse();
     expect(itemAt(turns, 2).request.input.at(-1)).toMatchObject({
-      output: match.stringContaining('Bad photo'),
+      output: 'Error: The tool failed.',
     });
     expect(await storedUsage(session)).toMatchObject([
       {
