@@ -1,0 +1,32 @@
+diff --git a/dist/sandwich-stream.js b/dist/sandwich-stream.js
+index e9b2f8b572a603b502408812fb95183b5cf4fdc6..fcb1fa91015acc438bc8079bf62e18a41f9841e5 100644
+--- a/dist/sandwich-stream.js
++++ b/dist/sandwich-stream.js
+@@ -138,9 +138,8 @@ class SandwichStream extends stream.Readable {
+      * @returns This instance of Sandwich Stream
+      */
+     currentStreamOnReadable() {
+-        const tmp = this.currentStream.read();
+-        const data = (undefined !== tmp && null !== tmp) ? tmp : '';
+-        this.push(data);
++        let chunk;
++        while ((chunk = this.currentStream.read()) !== null) this.push(chunk);
+     }
+     /**
+      * Handles the tagging once a stream is finished
+diff --git a/dist/sandwich-stream.mjs b/dist/sandwich-stream.mjs
+index 2d59a98cf59b6c87b1f7953edaad36fb6c2be807..ac553db528c1fc1fb4373e3d6629247fe360fd32 100644
+--- a/dist/sandwich-stream.mjs
++++ b/dist/sandwich-stream.mjs
+@@ -134,9 +134,8 @@ class SandwichStream extends Readable {
+      * @returns This instance of Sandwich Stream
+      */
+     currentStreamOnReadable() {
+-        const tmp = this.currentStream.read();
+-        const data = (undefined !== tmp && null !== tmp) ? tmp : '';
+-        this.push(data);
++        let chunk;
++        while ((chunk = this.currentStream.read()) !== null) this.push(chunk);
+     }
+     /**
+      * Handles the tagging once a stream is finished

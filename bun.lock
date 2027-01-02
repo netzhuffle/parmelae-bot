@@ -26,6 +26,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "sandwich-stream@2.0.2": "patches/sandwich-stream@2.0.2.patch",
+  },
   "packages": {
     "@cfworker/json-schema": ["@cfworker/json-schema@4.1.1", "", {}, "sha512-gAmrUZSGtKc3AiBL71iNWxDsyUC5uMaKKGdvzYsBoTW/xi42JQHl7eKV2OYzCUqvc+D2RCcf7EXY2iCyFIk6og=="],
 
