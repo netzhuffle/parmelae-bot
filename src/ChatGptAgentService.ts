@@ -107,7 +107,7 @@ export class ChatGptAgentService {
       return {
         message: {
           role: ChatGptRoles.Assistant,
-          content: `Fehler: ${error instanceof Error ? error.message : 'Unbekannter Fehler'}`,
+          content: 'Ich konnte keine Antwort erstellen.',
         },
         toolCallMessageIds: [],
       };

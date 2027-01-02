@@ -27,6 +27,7 @@
     },
   },
   "patchedDependencies": {
+    "@langchain/classic@1.0.32": "patches/@langchain%2Fclassic@1.0.32.patch",
     "sandwich-stream@2.0.2": "patches/sandwich-stream@2.0.2.patch",
   },
   "packages": {

@@ -191,7 +191,7 @@ journey(
 );
 
 journey(
-  'an unscripted follow-up page fails verification even when the browser catches it',
+  'an unscripted follow-up page fails verification even when the graph handles the error',
   async (launch) => {
     const session = await launch();
     await withSession(session, async () => {
