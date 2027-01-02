@@ -36,6 +36,12 @@ Run `bun run checks:fast` while editing for incremental type checking and type-a
 
 Pull requests run the full checks, build the Linux x64 executable, and verify its embedded Bun version. Only pushes and manual runs on `main` can deploy.
 
+### Check OpenAI access
+
+Set `OPENAI_API_KEY` and run `bun run check:openai` to look up the bot's image model on OpenAI. This optional command needs no Telegram credentials or database. It runs separately from `bun run checks` and CI.
+
+Exit code 0 means OpenAI accepted the key and returned the expected model ID. The command exits with code 1 if the key is missing or the lookup fails. It sends no generation request, so it cannot verify image generation permissions, quota, or output.
+
 ## Dependencies
 
 Run `bun run deps:versions` for all direct and development dependencies, or pass package names such as `bun run deps:versions @sentry/node prisma`. This reads public npm metadata without updating the lockfile.
