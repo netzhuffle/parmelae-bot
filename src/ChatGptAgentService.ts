@@ -12,15 +12,15 @@ import {
 import { CallbackHandler } from './CallbackHandler.js';
 import { Config } from './Config.js';
 import { Conversation } from './Conversation.js';
-import { DallEService } from './DallEService.js';
 import { ErrorService } from './ErrorService.js';
 import { GptModelsProvider } from './GptModelsProvider.js';
+import { ImageService } from './ImageService.js';
 import { ChatGptMessage, ChatGptRoles } from './MessageGenerators/ChatGptMessage.js';
-import { DallEPromptGenerator } from './MessageGenerators/DallEPromptGenerator.js';
 import { EmulatorIdentity } from './MessageGenerators/Identities/EmulatorIdentity.js';
 import { Identity } from './MessageGenerators/Identities/Identity.js';
 import { IdentityResolverService } from './MessageGenerators/Identities/IdentityResolverService.js';
 import { SchiParmelaeIdentity } from './MessageGenerators/Identities/SchiParmelaeIdentity.js';
+import { ImagePromptGenerator } from './MessageGenerators/ImagePromptGenerator.js';
 import { ReminderService } from './Reminders/ReminderService.js';
 import type { TelegramMessage } from './Repositories/Types.js';
 import { StreamingTextSink } from './StreamingTextSink.js';
@@ -61,8 +61,8 @@ export class ChatGptAgentService {
     private readonly models: GptModelsProvider,
     private readonly config: Config,
     private readonly telegramService: TelegramService,
-    private readonly dallEService: DallEService,
-    private readonly dallEPromptGenerator: DallEPromptGenerator,
+    private readonly imageService: ImageService,
+    private readonly imagePromptGenerator: ImagePromptGenerator,
     private readonly callbackHandler: CallbackHandler,
     private readonly schiParmelaeIdentity: SchiParmelaeIdentity,
     private readonly emulatorIdentity: EmulatorIdentity,
@@ -160,8 +160,8 @@ export class ChatGptAgentService {
         telegramMessageId: trigger.telegramMessageId,
         reminders: this.reminders,
         telegramService: this.telegramService,
-        dallEService: this.dallEService,
-        dallEPromptGenerator: this.dallEPromptGenerator,
+        imageService: this.imageService,
+        imagePromptGenerator: this.imagePromptGenerator,
         identityByChatId: this.config.identityByChatId,
         identities: {
           schiParmelae: this.schiParmelaeIdentity,

@@ -9,16 +9,27 @@ import { storedUsage } from './usage.js';
 const request = { chatId: -44, text: '@TestBot Zeichne einen Fuchs' };
 const prompt = 'Zeichnung eines Fuchses';
 const caption = 'Detailed ink drawing of a sleepy red fox';
-const plan = [{ tool: { name: 'dall-e', arguments: { prompt } } }, { chunks: [caption] }];
+const plan = [{ tool: { name: 'generate-image', arguments: { prompt } } }, { chunks: [caption] }];
 const provider = { url: 'https://api.openai.com/v1/images/generations', method: 'POST' as const };
-const photo = 'https://images.example/fox.png';
+const photo = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  'base64',
+);
+const usage = {
+  input_tokens: 18,
+  input_tokens_details: { text_tokens: 18, image_tokens: 0 },
+  output_tokens: 1100,
+  total_tokens: 1118,
+};
 
 journey(
-  'the image tool expands the prompt and sends the provider URL to the requesting chat',
+  'the image tool expands the prompt and uploads decoded Flare bytes to the requesting chat',
   async (launch) => {
     const session = await launch();
     await withSession(session, async () => {
-      await session.external([{ ...provider, json: { data: [{ url: photo }] } }]);
+      await session.external([
+        { ...provider, json: { usage, data: [{ b64_json: photo.toString('base64') }] } },
+      ]);
       await session.plan([...plan, { chunks: ['Here is your fox'] }]);
       await session.send(request);
       const { external, history, messages, events, turns } = await session.inspect();
@@ -28,48 +39,47 @@ journey(
           fromId: 2n,
           kind: 'DIRECT',
           recordedAt: '2026-01-01T08:00:00.000Z',
-          inputTokens: 15n,
+          inputTokens: 33n,
           cachedInputTokens: 9n,
           cacheWrite30mTokens: 6n,
           cacheWrite12hTokens: 0n,
-          outputTokens: 3n,
+          outputTokens: 1103n,
           embeddingTokens: 0n,
-          costNanodollars: 80_051_880n,
+          costNanodollars: 33_141_880n,
         },
       ]);
       expect(turns).toHaveLength(3);
       const [initial, expansion, replyTurn] = turns;
       assert(initial && expansion && replyTurn);
-      expect(initial.request.tools.map((tool) => tool.name)).toContain('dall-e');
+      expect(initial.request.tools.map((tool) => tool.name)).toContain('generate-image');
       expect(expansion.request.input.at(-1)).toMatchObject({
         role: 'user',
         content: prompt,
       });
-      expect(external).toMatchObject([
-        {
-          ...provider,
-          body: {
-            model: 'dall-e-3',
-            prompt: caption,
-            n: 1,
-            size: '1024x1024',
-            response_format: 'url',
-            quality: 'hd',
-            style: 'vivid',
-          },
-        },
-      ]);
+      expect(external).toMatchObject([provider]);
+      expect(itemAt(external, 0).body).toEqual({
+        model: 'gpt-image-2.6-flare',
+        prompt: caption,
+        n: 1,
+        size: '1024x1024',
+        quality: 'high',
+        output_format: 'png',
+      });
       expect(events.filter((event) => event.method === 'sendPhoto')).toMatchObject([
         {
           username: 'TestBot',
-          payload: { chat_id: '-44', photo, caption },
+          payload: {
+            chat_id: '-44',
+            photo: { source: photo.toJSON(), filename: 'image.png' },
+            caption,
+          },
         },
       ]);
       const [question, announcement, image, reply] = messages;
       assert(question && announcement && image && reply);
       expect(messages).toMatchObject([
         { text: request.text },
-        { text: '[dall-e: {prompt: Zeichnung eines Fuchses}]' },
+        { text: '[generate-image: {prompt: Zeichnung eines Fuchses}]' },
         {
           chat: { id: -44 },
           from: { is_bot: true },
@@ -96,7 +106,7 @@ journey(
         { telegramMessageId: question.message_id },
         {
           telegramMessageId: announcement.message_id,
-          toolCalls: [{ name: 'dall-e', id: 'call_1', args: { prompt } }],
+          toolCalls: [{ name: 'generate-image', id: 'call_1', args: { prompt } }],
           toolMessages: [{ toolCallId: 'call_1', text: result }],
           messageAfterToolCallsId: storedReply.id,
         },
@@ -151,18 +161,27 @@ journey(
         { ...provider, body: { prompt: caption }, response: { status: 400 } },
       ]);
       expect(await storedUsage(session)).toMatchObject([
-        { messageId: 1n, costNanodollars: 51_880n },
+        {
+          messageId: 1n,
+          fromId: 2n,
+          kind: 'DIRECT',
+          inputTokens: 15n,
+          cachedInputTokens: 9n,
+          cacheWrite30mTokens: 6n,
+          outputTokens: 3n,
+          costNanodollars: 51_880n,
+        },
       ]);
       expect(events.filter((event) => event.method === 'sendPhoto')).toHaveLength(0);
       expect(messages).toMatchObject([
         { text: request.text },
-        { text: '[dall-e: {prompt: Zeichnung eines Fuchses}]' },
+        { text: '[generate-image: {prompt: Zeichnung eines Fuchses}]' },
         {
           text: 'Image unavailable',
           reply_to_message: { message_id: itemAt(messages, 0).message_id },
         },
       ]);
-      const error = match.stringContaining('400 Invalid image prompt');
+      const error = 'No image was sent. Tell the requester that image generation failed.';
       expect(itemAt(turns, 2).request.input.at(-1)).toMatchObject({
         type: 'function_call_output',
         call_id: 'call_1',
@@ -177,3 +196,30 @@ journey(
   },
   30000,
 );
+
+journey('a paid Flare response still counts when Telegram rejects the upload', async (launch) => {
+  const session = await launch();
+  await withSession(session, async () => {
+    await session.reject({ method: 'sendPhoto', code: 400, description: 'Bad photo' });
+    await session.external([
+      { ...provider, json: { usage, data: [{ b64_json: photo.toString('base64') }] } },
+    ]);
+    await session.plan([...plan, { chunks: ['Upload failed'] }]);
+    await session.send(request);
+    const { history, turns } = await session.inspect();
+    expect(history.some((message) => message.imageFileId)).toBeFalse();
+    expect(itemAt(turns, 2).request.input.at(-1)).toMatchObject({
+      output: match.stringContaining('Bad photo'),
+    });
+    expect(await storedUsage(session)).toMatchObject([
+      {
+        messageId: 1n,
+        fromId: 2n,
+        kind: 'DIRECT',
+        inputTokens: 33n,
+        outputTokens: 1103n,
+        costNanodollars: 33_141_880n,
+      },
+    ]);
+  });
+});

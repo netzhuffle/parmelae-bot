@@ -1,12 +1,15 @@
 import 'reflect-metadata/lite';
-import { ChatOpenAI, DallEAPIWrapper, OpenAIEmbeddings } from '@langchain/openai';
+import { ChatOpenAI, OpenAIEmbeddings } from '@langchain/openai';
 import { PrismaBunSQLite } from '@synapsenwerkstatt/prisma-bun-sqlite-adapter';
 import { Container } from 'inversify';
+import OpenAI from 'openai';
+import type { ImageGenerateParamsNonStreaming } from 'openai/resources/images';
 
 import { BackgroundTasks } from './BackgroundTasks.js';
 import { Config } from './Config.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { gptModelIds, GptModelsProvider, GptModelsSettings } from './GptModelsProvider.js';
+import { ImageService } from './ImageService.js';
 import { MessageUsageService } from './MessageUsageService.js';
 import { chatPrices, embeddingPrices, imagePrices } from './OpenAiPricing.js';
 import { ReminderService } from './Reminders/ReminderService.js';
@@ -15,16 +18,13 @@ import { TelegramService } from './TelegramService.js';
 import { RUN_COMMAND, runCommand, type RunCommand } from './Tools/minecraftServerCommand.js';
 
 const embeddingModel = 'text-embedding-3-small';
-const image = { model: 'dall-e-3', size: '1024x1024', quality: 'hd' } as const;
-
-class MeteredDallE extends DallEAPIWrapper {
-  constructor(apiKey: string, usage: MessageUsageService) {
-    super({ ...image, apiKey });
-    this.client = this.client.withOptions({
-      fetch: usage.fetchFor(imagePrices[image.model][image.quality][image.size]),
-    });
-  }
-}
+const image = {
+  model: 'gpt-image-2.6-flare',
+  size: '1024x1024',
+  quality: 'high',
+  output_format: 'png',
+  n: 1,
+} as const satisfies Omit<ImageGenerateParamsNonStreaming, 'prompt'>;
 
 export function createContainer(
   execute: RunCommand = runCommand,
@@ -67,11 +67,14 @@ export function createContainer(
       }),
     );
   });
-  container
-    .bind(DallEAPIWrapper)
-    .toDynamicValue(
-      (context) => new MeteredDallE(config.openAiKey, context.get(MessageUsageService)),
-    );
+  container.bind(ImageService).toDynamicValue((context) => {
+    const usage = context.get(MessageUsageService);
+    const client = new OpenAI({
+      apiKey: config.openAiKey,
+      fetch: usage.fetchFor(imagePrices[image.model][image.quality][image.size]),
+    });
+    return new ImageService((prompt) => client.images.generate({ ...image, prompt }));
+  });
   container.bind(PrismaClient).toDynamicValue(() => {
     const adapter = new PrismaBunSQLite({
       url: getDatabaseUrl(),
