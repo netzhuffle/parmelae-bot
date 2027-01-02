@@ -29,7 +29,7 @@
     "inversify": "^8.3.1",
     "inversify-inject-decorators": "^3.1.0",
     "langchain": "^1.4.0",
-    "openai": "^7.82.1",
+    "openai": "^6.49.0",
     "reflect-metadata": "^0.2.2",
     "telegraf": "^4.16.3",
     "zod": "^4.6.7"
