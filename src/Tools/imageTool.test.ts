@@ -1,6 +1,7 @@
 import { describe, beforeEach, it, expect } from 'bun:test';
 
 import { AIMessage } from '@langchain/core/messages';
+import { APIConnectionError } from 'openai';
 
 import { ChatGptService } from '../ChatGptService.js';
 import { ChatOpenAiFake } from '../Fakes/ChatOpenAiFake.js';
@@ -56,17 +57,18 @@ describe('imageTool', () => {
     });
   });
 
-  it('should handle failed image generation', async () => {
+  it('reports malformed image data through the tool error path', async () => {
     encoded = 'invalid base64';
+    await expect(imageTool.invoke({ prompt: 'Foto eines Hamsters' }, config)).rejects.toThrow();
+    expect(telegramFake.request).toBeUndefined();
+  });
 
-    const result = await imageTool.invoke(
-      {
-        prompt: 'Foto eines Hamsters',
-      },
-      config,
-    );
-
-    expect(result).toBe('No image was sent. Tell the requester that image generation failed.');
+  it('propagates OpenAI connection failures without attempting delivery', async () => {
+    const failure = new APIConnectionError({});
+    config.configurable.imageService = new ImageService(async () => {
+      throw failure;
+    });
+    await expect(imageTool.invoke({ prompt: 'Foto eines Hamsters' }, config)).rejects.toBe(failure);
     expect(telegramFake.request).toBeUndefined();
   });
 });

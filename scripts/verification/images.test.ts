@@ -15,11 +15,17 @@ const photo = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
   'base64',
 );
-const usage = {
-  input_tokens: 18,
-  input_tokens_details: { text_tokens: 18, image_tokens: 0 },
-  output_tokens: 1100,
-  total_tokens: 1118,
+const generated = {
+  ...provider,
+  json: {
+    data: [{ b64_json: photo.toString('base64') }],
+    usage: {
+      input_tokens: 18,
+      input_tokens_details: { text_tokens: 18, image_tokens: 0 },
+      output_tokens: 1100,
+      total_tokens: 1118,
+    },
+  },
 };
 
 journey(
@@ -27,9 +33,7 @@ journey(
   async (launch) => {
     const session = await launch();
     await withSession(session, async () => {
-      await session.external([
-        { ...provider, json: { usage, data: [{ b64_json: photo.toString('base64') }] } },
-      ]);
+      await session.external([generated]);
       await session.plan([...plan, { chunks: ['Here is your fox'] }]);
       await session.send(request);
       const { external, history, messages, events, turns } = await session.inspect();
@@ -152,7 +156,11 @@ journey(
     const session = await launch();
     await withSession(session, async () => {
       await session.external([
-        { ...provider, status: 400, json: { error: { message: 'Invalid image prompt' } } },
+        {
+          ...provider,
+          status: 400,
+          json: { error: { message: 'Invalid image prompt', param: 'prompt' } },
+        },
       ]);
       await session.plan([...plan, { chunks: ['Image unavailable'] }]);
       await session.send(request);
@@ -201,9 +209,7 @@ journey('a paid Flare response still counts when Telegram rejects the upload', a
   const session = await launch();
   await withSession(session, async () => {
     await session.reject({ method: 'sendPhoto', code: 400, description: 'Bad photo' });
-    await session.external([
-      { ...provider, json: { usage, data: [{ b64_json: photo.toString('base64') }] } },
-    ]);
+    await session.external([generated]);
     await session.plan([...plan, { chunks: ['Upload failed'] }]);
     await session.send(request);
     const { history, turns } = await session.inspect();

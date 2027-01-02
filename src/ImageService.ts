@@ -1,6 +1,8 @@
-import { APIError } from 'openai';
+import { BadRequestError } from 'openai';
 import type { ImagesResponse } from 'openai/resources/images';
 import { z } from 'zod';
+
+const encodedImage = z.base64().min(1);
 
 export class ImageService {
   constructor(
@@ -10,10 +12,15 @@ export class ImageService {
   async generateImage(prompt: string): Promise<Buffer | null> {
     try {
       const response = await this.generate(prompt);
-      const encoded = z.base64().min(1).safeParse(response.data?.[0]?.b64_json);
-      return encoded.success ? Buffer.from(encoded.data, 'base64') : null;
+      return Buffer.from(encodedImage.parse(response.data?.[0]?.b64_json), 'base64');
     } catch (error) {
-      if (error instanceof APIError) return null;
+      if (
+        error instanceof BadRequestError &&
+        (error.param === 'prompt' ||
+          error.code === 'moderation_blocked' ||
+          error.code === 'content_policy_violation')
+      )
+        return null;
       throw error;
     }
   }
