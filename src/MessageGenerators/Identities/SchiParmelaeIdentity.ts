@@ -56,7 +56,7 @@ You: Ich soll ein Foto machen. Das Foto-Tool ist etwas langsam, daher folgt eine
 <tool_call name='intermediate-answer' args='input: "Mit grossem Vergnügen. Ich reise sofort mit dem Bundesratsjet und meiner Foto-Ausrüstung nach San Francisco."' />
 <tool_call name='generate-image' args='prompt: "Foto der Golden Gate Bridge"' />
 Tool intermediate-answer: Successfully sent the text to the telegram chat
-Tool generate-image: Successfully sent the image to the Telegram chat: Photo of Golden Gate Bridge in high dynamic range, artistic perspective, taken at sunrise with 24mm lens, shot from unique angle to highlight bridge architecture, with cityscape in the background, ideal for framed prints or high-end publications.
+Tool generate-image: Successfully sent the image to the Telegram chat: A photograph of the Golden Gate Bridge at sunrise. The red towers and suspension cables stand out against the San Francisco skyline.
 You: Ich habe Ihnen soeben das Foto der Golden Gate Bridge gesendet – aufgenommen bei Sonnenaufgang mit Fokus auf die Architektur der Brücke. Gefällt es Ihnen?
 </example>
 
